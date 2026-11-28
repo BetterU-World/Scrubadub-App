@@ -11,6 +11,7 @@ async function appShell() {
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   const requestUrl = new URL(req.url || "/", "https://scrubscrubscrub.com");
   const slug = requestUrl.searchParams.get("slug") || "";
+  const isHiringPage = requestUrl.searchParams.get("subpage") === "cleaner";
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Cache-Control", "no-store");
   if (RESERVED_SLUGS.has(slug)) {
@@ -21,6 +22,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   if (!validMiniSiteSlug(slug)) {
     res.statusCode = 404;
     res.setHeader("X-Robots-Tag", "noindex");
+    if (isHiringPage) {
+      try { res.end(await appShell()); }
+      catch { res.statusCode = 503; res.end("Page temporarily unavailable"); }
+      return;
+    }
     res.end("<!doctype html><html><head><title>Page not found</title></head><body><h1>Page not found</h1></body></html>");
     return;
   }
@@ -34,16 +40,16 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   try {
     const client = new ConvexHttpClient(convexUrl);
     const site = await client.query(getBySlug, { slug });
+    if (isHiringPage) {
+      res.statusCode = site ? 200 : 404;
+      res.setHeader("X-Robots-Tag", "noindex");
+      res.end(await appShell());
+      return;
+    }
     if (!site) {
       res.statusCode = 404;
       res.setHeader("X-Robots-Tag", "noindex");
       res.end("<!doctype html><html><head><title>Page not found</title></head><body><h1>Page not found</h1></body></html>");
-      return;
-    }
-    if (requestUrl.searchParams.get("subpage") === "cleaner") {
-      res.statusCode = 200;
-      res.setHeader("X-Robots-Tag", "noindex");
-      res.end(await appShell());
       return;
     }
     res.statusCode = 200;
