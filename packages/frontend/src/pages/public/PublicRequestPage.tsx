@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useParams } from "wouter";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../../../../convex/_generated/api";
@@ -29,6 +29,16 @@ const SERVICE_OPTIONS = [
   { value: "Maintenance", label: "maintenance" },
   { value: "Other", label: "other" },
 ] as const;
+
+function validationMessageKey(field: HTMLInputElement) {
+  const { valueMissing, typeMismatch, rangeUnderflow, rangeOverflow, stepMismatch, badInput } = field.validity;
+  if (valueMissing) return "publicQuote.required";
+  if (typeMismatch && field.type === "email") return "publicQuote.invalidEmail";
+  if (field.type === "date" && (rangeUnderflow || badInput)) return "publicQuote.invalidDate";
+  if (field.type === "number" && (rangeUnderflow || rangeOverflow || stepMismatch || badInput)) {
+    return "publicQuote.invalidQuantity";
+  }
+}
 
 export function PublicRequestPage() {
   const { t, i18n } = useTranslation();
@@ -70,10 +80,11 @@ export function PublicRequestPage() {
     );
     return match ? match.value : "Other";
   });
-  const [notes, setNotes] = useState(() =>
+  const [editedNotes, setEditedNotes] = useState<string>();
+  const notes = editedNotes ?? (
     serviceFromParam && !SERVICE_OPTIONS.some((option) => option.value.toLowerCase() === serviceFromParam.toLowerCase())
       ? t("publicQuote.interest", { name: serviceFromParam })
-      : "",
+      : ""
   );
   const [specialInstructions, setSpecialInstructions] = useState("");
   const [selectedAddOns, setSelectedAddOns] = useState<Record<string, { selectionVersion: string; quantity?: number }>>(() =>
@@ -81,8 +92,16 @@ export function PublicRequestPage() {
   );
 
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [errorKey, setErrorKey] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    for (const field of formRef.current?.querySelectorAll("input") ?? []) {
+      if (!field.validity.customError) continue;
+      const key = validationMessageKey(field);
+      field.setCustomValidity(key ? t(key) : "");
+    }
+  }, [t]);
   const addOnById = new Map((availableAddOns ?? []).map((addOn) => [addOn.addOnId, addOn]));
   const staleSelectionIds = Object.keys(selectedAddOns).filter((id) => {
     const current = addOnById.get(id);
@@ -153,9 +172,9 @@ export function PublicRequestPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setError("");
+    setErrorKey("");
     if (staleSelectionIds.length) {
-      setError(t("publicSite.addOns.reviewChanged"));
+      setErrorKey("publicSite.addOns.reviewChanged");
       return;
     }
     setLoading(true);
@@ -184,7 +203,7 @@ export function PublicRequestPage() {
       });
       setSubmitted(true);
     } catch (err) {
-      setError(toFriendlyMessage(err, t("publicQuote.submissionError"), t));
+      setErrorKey(toFriendlyMessage(err, "publicQuote.submissionError", (key) => key));
     } finally {
       setLoading(false);
     }
@@ -192,24 +211,20 @@ export function PublicRequestPage() {
 
   return (
     <Shell companyName={company.companyName}>
-      {error && (
+      {errorKey && (
         <div role="alert" className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-          {error}
+          {t(errorKey)}
         </div>
       )}
 
       <form
+        ref={formRef}
         onSubmit={handleSubmit}
         onInvalid={(event) => {
           const field = event.target;
           if (!(field instanceof HTMLInputElement)) return;
-          const { valueMissing, typeMismatch, rangeUnderflow, rangeOverflow, stepMismatch, badInput } = field.validity;
-          if (valueMissing) field.setCustomValidity(t("publicQuote.required"));
-          else if (typeMismatch && field.type === "email") field.setCustomValidity(t("publicQuote.invalidEmail"));
-          else if (field.type === "date" && (rangeUnderflow || badInput)) field.setCustomValidity(t("publicQuote.invalidDate"));
-          else if (field.type === "number" && (rangeUnderflow || rangeOverflow || stepMismatch || badInput)) {
-            field.setCustomValidity(t("publicQuote.invalidQuantity"));
-          }
+          const key = validationMessageKey(field);
+          if (key) field.setCustomValidity(t(key));
         }}
         onInput={(event) => {
           if (event.target instanceof HTMLInputElement) event.target.setCustomValidity("");
@@ -419,7 +434,7 @@ export function PublicRequestPage() {
             className="input-field"
             rows={3}
             value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            onChange={(e) => setEditedNotes(e.target.value)}
             placeholder={t("publicQuote.notesPlaceholder")}
           />
         </div>

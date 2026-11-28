@@ -143,5 +143,33 @@ describe("public quote localization", () => {
     createRequest.mockRejectedValueOnce(new Error("private backend detail"));
     await submit();
     expect(host.querySelector('[role="alert"]')?.textContent).toBe("Algo salió mal. Inténtalo de nuevo.");
+    await act(async () => { await i18n.changeLanguage("en"); });
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe("Something went wrong. Please try again.");
+  });
+
+  it("updates generated text and validation messages without replacing notes edited by the visitor", async () => {
+    await i18n.changeLanguage("en");
+    await renderQuote("/r/synthetic-token?service=Owner%20cleaning");
+    const name = host.querySelector<HTMLInputElement>("#quote-name")!;
+    const notes = host.querySelector<HTMLTextAreaElement>("#quote-notes")!;
+    const submit = host.querySelector<HTMLButtonElement>("button[type=submit]")!;
+    await act(async () => submit.click());
+    expect(name.validationMessage).toBe("Fill out this field.");
+    expect(notes.value).toBe("Interested in: Owner cleaning");
+    await act(async () => { await i18n.changeLanguage("es"); });
+    expect(name.validationMessage).toBe("Completa este campo.");
+    expect(notes.value).toBe("Me interesa: Owner cleaning");
+    expect(host.querySelector("form strong")?.textContent).toBe("Owner cleaning");
+
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(notes, "");
+      notes.dispatchEvent(new Event("input", { bubbles: true }));
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, "Visitor");
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(name.validationMessage).toBe("");
+    await act(async () => { await i18n.changeLanguage("en"); });
+    expect(notes.value).toBe("");
+    expect(name.validationMessage).toBe("");
   });
 });
