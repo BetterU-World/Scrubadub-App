@@ -32,7 +32,7 @@ vi.mock("@/hooks/useAuth", () => ({
 }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { number?: number }) => options?.number ? `${key} ${options.number}` : key,
+    t: (key: string, options?: { number?: number; name?: string }) => options?.number ? `${key} ${options.number}` : options?.name ? `${key} ${options.name}` : key,
     i18n: { resolvedLanguage: "en" },
   }),
 }));
@@ -112,13 +112,13 @@ describe("My Site service detail associations", () => {
     window.history.replaceState(null, "", url);
     try {
       await act(async () => quoteRoot.render(createElement(Route, { path: "/r/:token", component: PublicRequestPage })));
-      const group = [...quoteHost.querySelectorAll("fieldset")].find((section) => section.querySelector("legend")?.textContent === "Service type")!;
+      const group = [...quoteHost.querySelectorAll("fieldset")].find((section) => section.querySelector("legend")?.textContent === "publicQuote.service")!;
       const picker = group.querySelector("select")!;
       const builtIn = [...picker.options].find((item) => item.value.toLowerCase() === name.toLowerCase());
       expect(picker.value).toBe(builtIn?.value ?? "Other");
       if (!builtIn) {
         expect(group.querySelector("strong")?.textContent).toBe(name);
-        expect([...quoteHost.querySelectorAll("textarea")].some((field) => field.value === `Interested in: ${name}`)).toBe(true);
+        expect([...quoteHost.querySelectorAll("textarea")].some((field) => field.value === `publicQuote.interest ${name}`)).toBe(true);
       }
     } finally {
       await act(async () => quoteRoot.unmount());

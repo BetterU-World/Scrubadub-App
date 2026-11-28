@@ -1,4 +1,4 @@
-import { useState, FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useParams } from "wouter";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../../../../convex/_generated/api";
@@ -14,21 +14,21 @@ type RequestAddOn = {
 };
 
 const TIME_WINDOWS = [
-  { value: "", label: "No preference" },
-  { value: "morning", label: "Morning (8am\u201312pm)" },
-  { value: "afternoon", label: "Afternoon (12pm\u20135pm)" },
-  { value: "evening", label: "Evening (5pm\u20138pm)" },
-];
+  { value: "", label: "any" },
+  { value: "morning", label: "morning" },
+  { value: "afternoon", label: "afternoon" },
+  { value: "evening", label: "evening" },
+] as const;
 
 const SERVICE_OPTIONS = [
-  { value: "", label: "Select a service..." },
-  { value: "Standard Clean", label: "Standard Clean" },
-  { value: "Deep Clean", label: "Deep Clean" },
-  { value: "Turnover", label: "Turnover" },
-  { value: "Move In/Out", label: "Move In / Move Out" },
-  { value: "Maintenance", label: "Maintenance" },
-  { value: "Other", label: "Other" },
-];
+  { value: "", label: "choose" },
+  { value: "Standard Clean", label: "standard" },
+  { value: "Deep Clean", label: "deep" },
+  { value: "Turnover", label: "turnover" },
+  { value: "Move In/Out", label: "move" },
+  { value: "Maintenance", label: "maintenance" },
+  { value: "Other", label: "other" },
+] as const;
 
 export function PublicRequestPage() {
   const { t, i18n } = useTranslation();
@@ -62,7 +62,7 @@ export function PublicRequestPage() {
   const [propertyName, setPropertyName] = useState("");
   const [requestedDate, setRequestedDate] = useState("");
   const [timeWindow, setTimeWindow] = useState("");
-  const [selectedService, setSelectedService] = useState(() => {
+  const [selectedService, setSelectedService] = useState<string>(() => {
     if (!serviceFromParam) return "";
     // Try to match to a known service option
     const match = SERVICE_OPTIONS.find(
@@ -70,18 +70,11 @@ export function PublicRequestPage() {
     );
     return match ? match.value : "Other";
   });
-  const [notes, setNotes] = useState(() => {
-    const sp = new URLSearchParams(window.location.search);
-    const svc = sp.get("service");
-    // If param doesn't match a known option, prefill notes with it
-    if (svc) {
-      const match = SERVICE_OPTIONS.find(
-        (o) => o.value.toLowerCase() === svc.toLowerCase()
-      );
-      if (!match) return `Interested in: ${svc}`;
-    }
-    return "";
-  });
+  const [notes, setNotes] = useState(() =>
+    serviceFromParam && !SERVICE_OPTIONS.some((option) => option.value.toLowerCase() === serviceFromParam.toLowerCase())
+      ? t("publicQuote.interest", { name: serviceFromParam })
+      : "",
+  );
   const [specialInstructions, setSpecialInstructions] = useState("");
   const [selectedAddOns, setSelectedAddOns] = useState<Record<string, { selectionVersion: string; quantity?: number }>>(() =>
     Object.fromEntries(parsePublicAddOnSelections(window.location.search).slice(0, 20).map((selection) => [selection.companyAddOnId, { selectionVersion: selection.selectionVersion, quantity: selection.quantity }]))
@@ -104,7 +97,7 @@ export function PublicRequestPage() {
   if (company === undefined) {
     return (
       <Shell>
-        <div className="flex justify-center py-20">
+        <div className="flex justify-center py-20" role="status" aria-label={t("publicQuote.loading")}>
           <LoadingSpinner size="lg" />
         </div>
       </Shell>
@@ -117,10 +110,10 @@ export function PublicRequestPage() {
       <Shell>
         <div className="card text-center py-12">
           <h2 className="text-xl font-semibold text-gray-900 mb-2">
-            This link has expired
+            {t("publicQuote.expired")}
           </h2>
           <p className="text-gray-500">
-            Ask your provider to resend a new link.
+            {t("publicQuote.expiredHelp")}
           </p>
         </div>
       </Shell>
@@ -148,10 +141,10 @@ export function PublicRequestPage() {
             </svg>
           </div>
           <h2 className="text-xl font-semibold text-gray-900 mb-2">
-            Request received
+            {t("publicQuote.received")}
           </h2>
           <p className="text-gray-500">
-            We'll contact you soon to confirm the details.
+            {t("publicQuote.receivedHelp")}
           </p>
         </div>
       </Shell>
@@ -161,9 +154,12 @@ export function PublicRequestPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
+    if (staleSelectionIds.length) {
+      setError(t("publicSite.addOns.reviewChanged"));
+      return;
+    }
     setLoading(true);
     try {
-      if (staleSelectionIds.length) throw new Error(t("publicSite.addOns.reviewChanged"));
       // Resolve the final service value
       const finalService =
         selectedService === "Other"
@@ -187,8 +183,8 @@ export function PublicRequestPage() {
         clientNotes: specialInstructions.trim() || undefined,
       });
       setSubmitted(true);
-    } catch (err: any) {
-      setError(toFriendlyMessage(err, "Something went wrong. Please try again."));
+    } catch (err) {
+      setError(toFriendlyMessage(err, t("publicQuote.submissionError"), t));
     } finally {
       setLoading(false);
     }
@@ -197,51 +193,71 @@ export function PublicRequestPage() {
   return (
     <Shell companyName={company.companyName}>
       {error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+        <div role="alert" className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
           {error}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="card space-y-5">
+      <form
+        onSubmit={handleSubmit}
+        onInvalid={(event) => {
+          const field = event.target;
+          if (!(field instanceof HTMLInputElement)) return;
+          const { valueMissing, typeMismatch, rangeUnderflow, rangeOverflow, stepMismatch, badInput } = field.validity;
+          if (valueMissing) field.setCustomValidity(t("publicQuote.required"));
+          else if (typeMismatch && field.type === "email") field.setCustomValidity(t("publicQuote.invalidEmail"));
+          else if (field.type === "date" && (rangeUnderflow || badInput)) field.setCustomValidity(t("publicQuote.invalidDate"));
+          else if (field.type === "number" && (rangeUnderflow || rangeOverflow || stepMismatch || badInput)) {
+            field.setCustomValidity(t("publicQuote.invalidQuantity"));
+          }
+        }}
+        onInput={(event) => {
+          if (event.target instanceof HTMLInputElement) event.target.setCustomValidity("");
+        }}
+        className="card space-y-5"
+      >
         {/* Contact info */}
         <fieldset className="space-y-4">
           <legend className="text-sm font-semibold text-gray-900">
-            Your contact info
+            {t("publicQuote.contact")}
           </legend>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Name
+            <label htmlFor="quote-name" className="block text-sm font-medium text-gray-700 mb-1">
+              {t("publicQuote.name")}
             </label>
             <input
+              id="quote-name"
               className="input-field"
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
-              placeholder="Jane Smith"
+              placeholder={t("publicQuote.namePlaceholder")}
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Email
+            <label htmlFor="quote-email" className="block text-sm font-medium text-gray-700 mb-1">
+              {t("publicQuote.email")}
             </label>
             <input
+              id="quote-email"
               type="email"
               className="input-field"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              placeholder="jane@example.com"
+              placeholder={t("publicQuote.emailPlaceholder")}
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Phone{" "}
-              <span className="font-normal text-gray-400">(optional)</span>
+            <label htmlFor="quote-phone" className="block text-sm font-medium text-gray-700 mb-1">
+              {t("publicQuote.phone")}{" "}
+              <span className="font-normal text-gray-400">{t("publicQuote.optional")}</span>
             </label>
             <input
+              id="quote-phone"
               type="tel"
               className="input-field"
               value={phone}
@@ -253,15 +269,15 @@ export function PublicRequestPage() {
 
         {/* Service selection */}
         <fieldset className="space-y-4">
-          <legend className="text-sm font-semibold text-gray-900">Service type</legend>
+          <legend className="text-sm font-semibold text-gray-900">{t("publicQuote.service")}</legend>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">What do you need?</label>
-            <select className="input-field" value={selectedService} onChange={(e) => setSelectedService(e.target.value)}>
-              {SERVICE_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+            <label htmlFor="quote-servicePrompt" className="block text-sm font-medium text-gray-700 mb-1">{t("publicQuote.servicePrompt")}</label>
+            <select id="quote-servicePrompt" className="input-field" value={selectedService} onChange={(e) => setSelectedService(e.target.value)}>
+              {SERVICE_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{t("publicQuote.services." + opt.label)}</option>)}
             </select>
           </div>
           {serviceFromParam && selectedService === "Other" && (
-            <div className="p-3 bg-primary-50 border border-primary-200 rounded-lg text-sm text-primary-800">Requested: <strong>{serviceFromParam}</strong></div>
+            <div className="p-3 bg-primary-50 border border-primary-200 rounded-lg text-sm text-primary-800">{t("publicQuote.requested")} <strong>{serviceFromParam}</strong></div>
           )}
         </fieldset>
 
@@ -319,32 +335,34 @@ export function PublicRequestPage() {
         {/* Property info */}
         <fieldset className="space-y-4">
           <legend className="text-sm font-semibold text-gray-900">
-            Property details
+            {t("publicQuote.property")}
           </legend>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Address
+            <label htmlFor="quote-address" className="block text-sm font-medium text-gray-700 mb-1">
+              {t("publicQuote.address")}
             </label>
             <input
+              id="quote-address"
               className="input-field"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               required
-              placeholder="123 Main St, City, State"
+              placeholder={t("publicQuote.addressPlaceholder")}
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Property name{" "}
-              <span className="font-normal text-gray-400">(optional)</span>
+            <label htmlFor="quote-propertyName" className="block text-sm font-medium text-gray-700 mb-1">
+              {t("publicQuote.propertyName")}{" "}
+              <span className="font-normal text-gray-400">{t("publicQuote.optional")}</span>
             </label>
             <input
+              id="quote-propertyName"
               className="input-field"
               value={propertyName}
               onChange={(e) => setPropertyName(e.target.value)}
-              placeholder='e.g. "Lake House", "Unit 4B"'
+              placeholder={t("publicQuote.propertyPlaceholder")}
             />
           </div>
         </fieldset>
@@ -352,14 +370,15 @@ export function PublicRequestPage() {
         {/* Scheduling */}
         <fieldset className="space-y-4">
           <legend className="text-sm font-semibold text-gray-900">
-            Preferred schedule
+            {t("publicQuote.schedule")}
           </legend>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Date
+            <label htmlFor="quote-date" className="block text-sm font-medium text-gray-700 mb-1">
+              {t("publicQuote.date")}
             </label>
             <input
+              id="quote-date"
               type="date"
               className="input-field"
               value={requestedDate}
@@ -370,18 +389,19 @@ export function PublicRequestPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Time window{" "}
-              <span className="font-normal text-gray-400">(optional)</span>
+            <label htmlFor="quote-timeWindow" className="block text-sm font-medium text-gray-700 mb-1">
+              {t("publicQuote.timeWindow")}{" "}
+              <span className="font-normal text-gray-400">{t("publicQuote.optional")}</span>
             </label>
             <select
+              id="quote-timeWindow"
               className="input-field"
               value={timeWindow}
               onChange={(e) => setTimeWindow(e.target.value)}
             >
               {TIME_WINDOWS.map((tw) => (
                 <option key={tw.value} value={tw.value}>
-                  {tw.label}
+                  {t("publicQuote.windows." + tw.label)}
                 </option>
               ))}
             </select>
@@ -390,31 +410,33 @@ export function PublicRequestPage() {
 
         {/* Notes */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Notes{" "}
-            <span className="font-normal text-gray-400">(optional)</span>
+          <label htmlFor="quote-notes" className="block text-sm font-medium text-gray-700 mb-1">
+            {t("publicQuote.notes")}{" "}
+            <span className="font-normal text-gray-400">{t("publicQuote.optional")}</span>
           </label>
           <textarea
+            id="quote-notes"
             className="input-field"
             rows={3}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Anything else we should know?"
+            placeholder={t("publicQuote.notesPlaceholder")}
           />
         </div>
 
         {/* Special instructions */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Special instructions{" "}
-            <span className="font-normal text-gray-400">(optional)</span>
+          <label htmlFor="quote-instructions" className="block text-sm font-medium text-gray-700 mb-1">
+            {t("publicQuote.instructions")}{" "}
+            <span className="font-normal text-gray-400">{t("publicQuote.optional")}</span>
           </label>
           <textarea
+            id="quote-instructions"
             className="input-field"
             rows={2}
             value={specialInstructions}
             onChange={(e) => setSpecialInstructions(e.target.value)}
-            placeholder="e.g. Gate code is 1234, please use side entrance..."
+            placeholder={t("publicQuote.instructionsPlaceholder")}
             maxLength={2000}
           />
         </div>
@@ -427,7 +449,7 @@ export function PublicRequestPage() {
             className="btn-primary w-full flex items-center justify-center gap-2"
           >
             {loading && <LoadingSpinner size="sm" />}
-            Submit request
+            {t(loading ? "publicQuote.submitting" : "publicQuote.submit")}
           </button>
         </div>
       </form>
@@ -443,12 +465,13 @@ function Shell({
   companyName?: string;
   children: React.ReactNode;
 }) {
+  const { t, i18n } = useTranslation();
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50" lang={i18n.resolvedLanguage ?? i18n.language}>
       <header className="bg-white border-b border-gray-200">
         <div className="max-w-lg mx-auto px-4 py-4">
           <h1 className="text-lg font-bold text-gray-900">
-            Request a Clean
+            {t("publicQuote.title")}
             {companyName && (
               <span className="font-normal text-gray-500">
                 {" "}
