@@ -85,6 +85,7 @@ describe("public hiring localization", () => {
   }
 
   it("keeps visitor edits when switching locales and submits the original payload after validation", async () => {
+    siteResult = { ...company, appearance: { theme: "dark", accent: "#FFFFFF" } };
     await render();
     const submit = host.querySelector<HTMLButtonElement>("button[type=submit]")!;
     const email = host.querySelector<HTMLInputElement>("#hiring-email")!;
@@ -108,6 +109,7 @@ describe("public hiring localization", () => {
     createLead.mockImplementation(() => new Promise<void>((resolve) => { complete = resolve; }));
     await act(async () => submit.click());
     expect(submit.disabled).toBe(true);
+    expect(submit.closest('[data-site-appearance="dark"]')).not.toBeNull();
     expect(submit.textContent).toBe("Enviando solicitud de empleo…");
     expect(createLead).toHaveBeenCalledExactlyOnceWith({
       slug: "synthetic", name: "Synthetic Visitor", email: "visitor@example.test", hasCar: true,
@@ -115,6 +117,7 @@ describe("public hiring localization", () => {
     });
     await act(async () => complete());
     expect(host.textContent).toContain("Solicitud recibida");
+    expect(host.querySelector('[data-site-appearance="dark"] main')).not.toBeNull();
     expect(host.querySelector("main a")?.getAttribute("href")).toBe("/synthetic");
   });
 
@@ -123,10 +126,12 @@ describe("public hiring localization", () => {
     siteResult = undefined;
     await render();
     expect(host.querySelector('[role="status"]')?.getAttribute("aria-label")).toBe("Cargando la solicitud de empleo…");
+    expect(host.querySelector("[data-site-appearance]")).toBeNull();
     siteResult = null;
     await render();
     expect(host.textContent).toContain("Página no encontrada");
     expect(host.querySelector("form")).toBeNull();
+    expect(host.querySelector("[data-site-appearance]")).toBeNull();
 
     siteResult = company;
     await render();

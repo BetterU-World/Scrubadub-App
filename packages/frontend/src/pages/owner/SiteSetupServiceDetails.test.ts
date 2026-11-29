@@ -74,6 +74,15 @@ describe("My Site service detail associations", () => {
     vi.unstubAllGlobals();
   });
 
+  it("switches a legacy template without creating appearance settings", async () => {
+    await act(async () => root.render(createElement(SiteSetupPage)));
+    await act(async () => [...host.querySelectorAll("button")].find(node => node.textContent?.includes("siteBuilder.templateBDesc"))!.click());
+    expect(host.querySelector<HTMLInputElement>('input[name="mini-site-theme"][value="dark"]')?.checked).toBe(true);
+    await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    expect(savedSite.templateId).toBe("B");
+    expect(savedSite).not.toHaveProperty("appearance");
+  });
+
   it("previews unsaved appearance, preserves it across template changes, and resets it without changing authored data", async () => {
     await act(async () => root.render(createElement(SiteSetupPage)));
     const button = (label: string) => [...host.querySelectorAll("button")].find(node => node.textContent?.trim() === label)!;
@@ -99,6 +108,11 @@ describe("My Site service detail associations", () => {
     expect(savedSite.appearance).toBeNull();
     expect(savedSite.brandName).toBe("Association Test");
     expect(savedSite.templateId).toBe("B");
+    await act(async () => root.unmount());
+    root = createRoot(host);
+    await act(async () => root.render(createElement(SiteSetupPage)));
+    expect(host.querySelector<HTMLInputElement>('input[name="mini-site-theme"][value="dark"]')?.checked).toBe(true);
+    expect(button("siteAppearance.presets.blue").getAttribute("aria-pressed")).toBe("false");
   });
 
   const rows = (host: HTMLElement) =>

@@ -532,7 +532,7 @@ function HeroSection({
           </SiteLink>
         </div>
         {!requestHref && (
-          <p className="mt-3 text-xs text-gray-400">
+          <p className={`mt-3 text-xs ${site.appearance && useLightOnDark ? "text-gray-200" : "text-gray-400"}`}>
             {t("sitePresentation.quoteUnavailable")}
           </p>
         )}

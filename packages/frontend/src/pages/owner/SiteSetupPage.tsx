@@ -342,7 +342,6 @@ export function SiteSetupPage() {
                 aria-pressed={templateId === tpl}
                 onClick={() => {
                   if (tpl === templateId) return;
-                  if (!appearance) updateAppearance({ theme: legacySiteTheme(templateId) });
                   setTemplateId(tpl);
                   markDirty();
                 }}

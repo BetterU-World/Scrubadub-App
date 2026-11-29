@@ -94,6 +94,7 @@ describe("public quote localization", () => {
   }
 
   it("localizes native validation, pending submission and success while preserving request values", async () => {
+    companyResult = { ...company, appearance: { theme: "dark", accent: "#FFFFFF" } };
     await i18n.changeLanguage("es");
     await renderQuote("/r/synthetic-token?service=Owner%20cleaning");
     const form = host.querySelector("form")!;
@@ -124,6 +125,7 @@ describe("public quote localization", () => {
     createRequest.mockImplementation(() => new Promise<void>((resolve) => { finish = resolve; }));
     await act(async () => submit.click());
     expect(submit.disabled).toBe(true);
+    expect(submit.closest('[data-site-appearance="dark"]')).not.toBeNull();
     expect(submit.textContent).toBe("Enviando solicitud…");
     expect(createRequest).toHaveBeenCalledWith(expect.objectContaining({
       token: "synthetic-token", requesterEmail: "ana@example.test", requestedService: "Owner cleaning",
@@ -132,6 +134,7 @@ describe("public quote localization", () => {
     }));
     await act(async () => finish());
     expect(host.textContent).toContain("Solicitud recibida");
+    expect(host.querySelector('[data-site-appearance="dark"] main')).not.toBeNull();
   });
 
   it("localizes loading, expired links, and safe submission failures", async () => {
@@ -139,10 +142,12 @@ describe("public quote localization", () => {
     companyResult = undefined;
     await renderQuote("/r/synthetic-token");
     expect(host.querySelector('[role="status"]')?.getAttribute("aria-label")).toBe("Cargando el formulario de solicitud…");
+    expect(host.querySelector("[data-site-appearance]")).toBeNull();
     companyResult = null;
     await renderQuote("/r/synthetic-token");
     expect(host.textContent).toContain("Este enlace ha caducado");
-    companyResult = company;
+    expect(host.querySelector("[data-site-appearance]")).toBeNull();
+    companyResult = { ...company, appearance: { theme: "light", accent: "#000000" } };
     await renderQuote("/r/synthetic-token");
     const submit = async () => act(async () => {
       host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
@@ -153,6 +158,7 @@ describe("public quote localization", () => {
     createRequest.mockRejectedValueOnce(new Error("private backend detail"));
     await submit();
     expect(host.querySelector('[role="alert"]')?.textContent).toBe("Algo salió mal. Inténtalo de nuevo.");
+    expect(host.querySelector('[data-site-appearance="light"] [role="alert"]')).not.toBeNull();
     await act(async () => { await i18n.changeLanguage("en"); });
     expect(host.querySelector('[role="alert"]')?.textContent).toBe("Something went wrong. Please try again.");
   });
