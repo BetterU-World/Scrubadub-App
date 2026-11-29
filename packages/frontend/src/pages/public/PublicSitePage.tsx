@@ -523,7 +523,7 @@ function HeroSection({
                 : "btn-secondary"
             }`}
           >
-            Join Our Team
+            {t("publicHiring.joinTeam")}
           </SiteLink>
         </div>
         {!requestHref && (
@@ -1071,7 +1071,7 @@ function CTASection({
             href={cleanerHref}
             className="px-6 py-3 rounded-lg font-medium border border-white/30 text-white hover:bg-white/10 transition-colors"
           >
-            Join Our Team
+            {t("publicHiring.joinTeam")}
           </SiteLink>
         </div>
         {!requestHref && (

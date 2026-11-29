@@ -109,6 +109,14 @@ describe("raw mini-site HTTP response", () => {
     expect(result.body).toContain('<div id="root"></div>');
   });
 
+  it.each(["draft-example", "missing-example", "bad_slug"])("keeps hiring route %s as a non-indexed 404 with the localized app shell", async (slug) => {
+    const result = await request(slug, "cleaner");
+    expect(result.statusCode).toBe(404);
+    expect(result.headers["X-Robots-Tag"]).toBe("noindex");
+    expect(result.body).toContain('<div id="root"></div>');
+    expect(result.body).toContain('src="/assets/index-test.js"');
+  });
+
   it("reports unavailable if the Convex URL is missing at function runtime", async () => {
     delete process.env.VITE_CONVEX_URL;
     const result = await request("cleaning-example");
