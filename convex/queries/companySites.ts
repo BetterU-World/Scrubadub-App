@@ -1,4 +1,5 @@
 import { query, type QueryCtx } from "../_generated/server";
+import { miniSiteAppearanceValidator } from "../lib/miniSiteAppearance";
 import { v } from "convex/values";
 import { requireOwnerSession } from "../lib/sessionAuth";
 import { isMiniSitePublished, normalizedAdditionalAreas, validMiniSiteSlug } from "../lib/miniSiteSeo";
@@ -37,6 +38,7 @@ export const getBySlug = query({
   returns: v.union(v.null(), v.object({
     slug: v.string(),
     templateId: v.union(v.literal("A"), v.literal("B")),
+    appearance: v.optional(miniSiteAppearanceValidator),
     brandName: v.string(),
     bio: v.string(),
     serviceArea: v.string(),
@@ -73,6 +75,7 @@ export const getBySlug = query({
     return {
       slug: site.slug,
       templateId: site.templateId,
+      ...(site.appearance ? { appearance: site.appearance } : {}),
       brandName: site.brandName,
       bio: site.bio,
       serviceArea: site.serviceArea,

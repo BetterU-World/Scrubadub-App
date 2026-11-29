@@ -33,6 +33,21 @@ const getPage = (templateId: "A" | "B", area: string, additionalServiceAreas: st
 describe("public microsite generated copy", () => {
   afterEach(async () => { await i18n.changeLanguage("en"); });
 
+  it.each([
+    ["A", "light"], ["A", "dark"], ["B", "light"], ["B", "dark"],
+  ] as const)("renders %s in %s without changing its legacy default", (templateId, theme) => {
+    const site = { templateId, brandName: "Authored brand", bio: "Authored biography", serviceArea: "Tampa", additionalServiceAreas: [], services: [] };
+    const props = { site, slug: "synthetic", publicRequestToken: null, sections: publicMiniSiteSections(undefined), reviews: [], addOns: [] };
+    const legacy = renderToStaticMarkup(createElement(MiniSiteContent, props));
+    expect(legacy).not.toContain("data-site-appearance=");
+    expect(legacy).toContain(templateId === "B" ? "bg-gray-950" : "bg-white");
+    const customized = renderToStaticMarkup(createElement(MiniSiteContent, { ...props, site: { ...site, appearance: { theme, accent: "#FFFFFF" } } }));
+    expect(customized).toContain(`data-site-template="${templateId}"`);
+    expect(customized).toContain(`data-site-appearance="${theme}"`);
+    expect(customized).toContain("--site-brand:#FFFFFF");
+    expect(customized).toContain("Authored biography");
+  });
+
   for (const locale of locales) {
     it.each(["A", "B"] as const)("localizes template %s for " + locale.lang + " and keeps authored areas literal", async (templateId) => {
       await i18n.changeLanguage(locale.lang);

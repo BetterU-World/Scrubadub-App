@@ -19,6 +19,8 @@ import { EMPTY_MEDIA, projectMicrositeMedia, type MediaConfig } from "../../../.
 import { GalleryFields, TeamFields } from "./MicrositeMediaFields";
 import { MicrositeResourceFields } from "./MicrositeResourceFields";
 import type { ResourceEntry } from "../../../../../convex/lib/micrositeResourcesModel";
+import { legacySiteTheme, normalizeSiteAccent, type MiniSiteAppearance } from "../../../api/_miniSiteAppearance";
+import { MiniSiteAppearanceFields } from "./MiniSiteAppearanceFields";
 import { useMicrositeImages } from "./useMicrositeImages";
 
 type ServiceDraft = Pick<NonNullable<MiniSitePresentation["serviceDetails"]>[number], "name" | "description" | "included" | "excluded">;
@@ -56,6 +58,9 @@ export function SiteSetupPage() {
   // Form state
   const [slug, setSlug] = useState("");
   const [templateId, setTemplateId] = useState<"A" | "B">("A");
+  const [appearance, setAppearance] = useState<MiniSiteAppearance | null>(null);
+  const [appearanceEdited, setAppearanceEdited] = useState(false);
+  const [accentHex, setAccentHex] = useState<string | null>(null);
   const [brandName, setBrandName] = useState("");
   const [bio, setBio] = useState("");
   const [serviceArea, setServiceArea] = useState("");
@@ -108,6 +113,9 @@ export function SiteSetupPage() {
     if (site && !dirty) {
       setSlug(site.slug);
       setTemplateId(site.templateId);
+      setAppearance(site.appearance ?? null);
+      setAppearanceEdited(false);
+      setAccentHex(null);
       setBrandName(site.brandName);
       setBio(site.bio);
       setServiceArea(site.serviceArea);
@@ -141,9 +149,16 @@ export function SiteSetupPage() {
       .filter(({ description, included, excluded }) => description?.trim() || included?.trim() || excluded?.trim()),
   };
 
+  const invalidAccent = accentHex !== null && !normalizeSiteAccent(accentHex);
+  const updateAppearance = (next: MiniSiteAppearance | null) => {
+    setAppearance(next);
+    setAppearanceEdited(true);
+    setAccentHex(null);
+    markDirty();
+  };
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!user.companyId || saving || images.blocked) return;
+    if (!user.companyId || saving || images.blocked || invalidAccent) return;
     setError("");
     setSaving(true);
     setSaved(false);
@@ -154,6 +169,7 @@ export function SiteSetupPage() {
         companyId: user.companyId,
         slug: slug.trim().toLowerCase(),
         templateId,
+        ...(appearanceEdited ? { appearance } : {}),
         brandName: brandName.trim(),
         bio: bio.trim(),
         serviceArea: serviceArea.trim(),
@@ -323,7 +339,13 @@ export function SiteSetupPage() {
               <button
                 key={tpl}
                 type="button"
-                onClick={() => { setTemplateId(tpl); markDirty(); }}
+                aria-pressed={templateId === tpl}
+                onClick={() => {
+                  if (tpl === templateId) return;
+                  if (!appearance) updateAppearance({ theme: legacySiteTheme(templateId) });
+                  setTemplateId(tpl);
+                  markDirty();
+                }}
                 className={
                   templateId === tpl
                     ? "flex-1 p-4 border-2 border-primary-500 rounded-lg bg-primary-50 text-center"
@@ -340,6 +362,14 @@ export function SiteSetupPage() {
             ))}
           </div>
         </div>
+
+        <MiniSiteAppearanceFields template={templateId} appearance={appearance} hex={accentHex} invalid={invalidAccent}
+          onChange={updateAppearance} onHexChange={value => {
+            const accent = normalizeSiteAccent(value);
+            if (accent) updateAppearance({ theme: appearance?.theme ?? legacySiteTheme(templateId), accent });
+            setAccentHex(value);
+            markDirty();
+          }} />
 
         {/* Brand name */}
         <div>
@@ -590,7 +620,7 @@ export function SiteSetupPage() {
           </p>
           <button
             type="submit"
-            disabled={saving || images.blocked}
+            disabled={saving || images.blocked || invalidAccent}
             className="btn-primary touch-target w-full flex items-center justify-center gap-2"
           >
             {saving && <LoadingSpinner size="sm" />}
@@ -614,7 +644,7 @@ export function SiteSetupPage() {
             slug={slug}
             publicRequestToken={site?.publicRequestToken ?? null}
             site={{
-              templateId, brandName: brandName.trim(), bio: bio.trim(), serviceArea: serviceArea.trim(),
+              templateId, appearance: appearance ?? undefined, brandName: brandName.trim(), bio: bio.trim(), serviceArea: serviceArea.trim(),
               additionalServiceAreas: normalizedAdditionalAreas(additionalServiceAreas, serviceArea),
               services: serviceNames,
               resources: resourceEntries.flatMap((entry) => {

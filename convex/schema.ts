@@ -1,4 +1,5 @@
 import { billingSnapshot, noticeKind, noticeStatus } from "./lib/subscriptionNoticeModel";
+import { miniSiteAppearanceValidator } from "./lib/miniSiteAppearance";
 import { adminPresenceTables } from "./lib/adminPresenceSchema";
 import { clientSchedulingEventFields } from "./lib/clientSchedulingEventModel";
 import { jobScheduleChange } from "./lib/jobScheduleModel";
@@ -1468,6 +1469,7 @@ export default defineSchema({
   // Owner Mini Sites (v1)
 
   companySites: defineTable({
+    appearance: v.optional(miniSiteAppearanceValidator),
     companyId: v.id("companies"),
     slug: v.string(),
     isPublished: v.optional(v.boolean()),

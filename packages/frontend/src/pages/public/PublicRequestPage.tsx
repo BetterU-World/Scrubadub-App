@@ -1,3 +1,5 @@
+import { siteAppearanceScope } from "@/lib/siteAppearanceScope";
+import type { MiniSiteAppearance } from "../../../api/_miniSiteAppearance";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useParams } from "wouter";
 import { useQuery, useMutation } from "convex/react";
@@ -142,7 +144,7 @@ export function PublicRequestPage() {
   // Success state
   if (submitted) {
     return (
-      <Shell companyName={company.companyName}>
+      <Shell companyName={company.companyName} appearance={company.appearance}>
         <div className="card text-center py-12">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary-100">
             <svg
@@ -210,7 +212,7 @@ export function PublicRequestPage() {
   };
 
   return (
-    <Shell companyName={company.companyName}>
+    <Shell companyName={company.companyName} appearance={company.appearance}>
       {errorKey && (
         <div role="alert" className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
           {t(errorKey)}
@@ -475,14 +477,16 @@ export function PublicRequestPage() {
 /** Minimal page shell \u2014 no sidebar, no auth chrome. */
 function Shell({
   companyName,
+  appearance,
   children,
 }: {
   companyName?: string;
+  appearance?: MiniSiteAppearance;
   children: React.ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   return (
-    <div className="min-h-screen bg-gray-50" lang={i18n.resolvedLanguage ?? i18n.language}>
+    <div {...siteAppearanceScope(appearance)} className="site-form min-h-screen bg-gray-50" lang={i18n.resolvedLanguage ?? i18n.language}>
       <header className="bg-white border-b border-gray-200">
         <div className="max-w-lg mx-auto px-4 py-4">
           <h1 className="text-lg font-bold text-gray-900">

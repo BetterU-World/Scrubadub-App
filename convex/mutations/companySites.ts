@@ -1,4 +1,5 @@
 import { mutation } from "../_generated/server";
+import { miniSiteAppearanceValidator, validateMiniSiteAppearance } from "../lib/miniSiteAppearance";
 import { v } from "convex/values";
 import { requireOwnerSession } from "../lib/sessionAuth";
 import { validateSlug } from "../lib/slugs";
@@ -30,6 +31,7 @@ export const upsertSite = mutation({
     companyId: v.id("companies"),
     slug: v.string(),
     templateId: v.union(v.literal("A"), v.literal("B")),
+    appearance: v.optional(v.union(v.null(), miniSiteAppearanceValidator)),
     brandName: v.string(),
     bio: v.string(),
     serviceArea: v.string(),
@@ -73,6 +75,9 @@ export const upsertSite = mutation({
     if (slugHolder && slugHolder._id !== existing?._id) {
       throw new Error("This slug is already taken.");
     }
+    const appearanceUpdate = args.appearance === undefined ? {} : {
+      appearance: args.appearance === null ? undefined : validateMiniSiteAppearance(args.appearance),
+    };
     if (args.media) await commitMicrositeMedia(ctx, args.companyId, user._id, existing?.media, args.media);
     if (args.resources) await validateResourceEntries(ctx, args.companyId, args.resources, existing?.resources);
 
@@ -86,6 +91,7 @@ export const upsertSite = mutation({
       companyId: args.companyId,
       slug,
       templateId: args.templateId,
+      ...appearanceUpdate,
       brandName: args.brandName.trim(),
       bio: args.bio.trim(),
       serviceArea: args.serviceArea.trim(),

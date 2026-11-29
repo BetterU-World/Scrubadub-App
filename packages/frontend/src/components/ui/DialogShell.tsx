@@ -1,7 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { clsx } from "clsx";
 import { X } from "lucide-react";
-import { ReactNode, useRef } from "react";
+import { type CSSProperties, ReactNode, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 type DialogShellProps = {
@@ -15,6 +15,8 @@ type DialogShellProps = {
   showCloseButton?: boolean;
   className?: string;
   bodyClassName?: string;
+  style?: CSSProperties;
+  "data-site-appearance"?: "light" | "dark";
   footer?: ReactNode;
 };
 
@@ -29,6 +31,8 @@ export function DialogShell({
   showCloseButton = true,
   className,
   bodyClassName,
+  style,
+  "data-site-appearance": appearance,
   footer,
 }: DialogShellProps) {
   const { t } = useTranslation();
@@ -43,7 +47,7 @@ export function DialogShell({
     <Dialog.Root open={open} onOpenChange={handleOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
-        <Dialog.Content
+        <Dialog.Content style={style} data-site-appearance={appearance}
           onOpenAutoFocus={() => {
             // Controlled dialogs often have no Radix Trigger; preserve their actual opener.
             opener.current = document.activeElement instanceof HTMLElement

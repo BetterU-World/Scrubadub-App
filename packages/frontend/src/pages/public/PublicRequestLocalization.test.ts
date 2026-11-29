@@ -13,7 +13,7 @@ import { MiniSiteContent } from "./PublicSitePage";
 const { createRequest } = vi.hoisted(() => ({ createRequest: vi.fn() }));
 const company = { companyName: "Synthetic Cleaning" };
 const addOn = { addOnId: "windows", name: "Interior windows", pricingMethod: "per_unit", priceCents: 800, unitLabel: "window", selectionVersion: "v1" };
-let companyResult: typeof company | null | undefined;
+let companyResult: (typeof company & { appearance?: { theme: "light" | "dark"; accent?: string } }) | null | undefined;
 
 vi.mock("convex/react", () => ({
   useQuery: (ref: Parameters<typeof getFunctionName>[0]) =>
@@ -51,6 +51,16 @@ describe("public quote localization", () => {
     window.history.replaceState(null, "", href);
     await act(async () => root.render(createElement(Route, { path: "/r/:token", component: PublicRequestPage })));
   }
+
+  it("scopes the quote appearance to the public company and preserves legacy defaults", async () => {
+    companyResult = { ...company, appearance: { theme: "light", accent: "#000000" } };
+    await renderQuote("/r/synthetic-token");
+    expect(host.querySelector("[data-site-appearance=light]")?.getAttribute("style")).toContain("--site-brand: #000000");
+    expect(document.body.hasAttribute("data-site-appearance")).toBe(false);
+    companyResult = company;
+    await renderQuote("/r/synthetic-token");
+    expect(host.querySelector("[data-site-appearance]")).toBeNull();
+  });
 
   for (const locale of cases) {
     it.each(["A", "B"] as const)("carries " + locale.lang + " into template %s general and service quote routes", async (templateId) => {

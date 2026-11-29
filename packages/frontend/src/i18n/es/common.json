@@ -2201,6 +2201,29 @@
       "extras": "¿Puedo solicitar servicios adicionales?"
     }
   },
+  "siteAppearance": {
+    "theme": "Apariencia",
+    "light": "Clara",
+    "dark": "Oscura",
+    "accent": "Color de marca",
+    "picker": "Color personalizado",
+    "hex": "Color hexadecimal",
+    "invalid": "Escribe un color hexadecimal como #2563EB.",
+    "reset": "Restablecer apariencia",
+    "resetHelp": "Restaura la apariencia clara u oscura original de la plantilla actual y el color de SCRUB. Conserva tu plantilla y contenido.",
+    "presets": {
+      "green": "Verde",
+      "blue": "Azul",
+      "purple": "Morado",
+      "pink": "Rosa",
+      "red": "Rojo",
+      "orange": "Naranja",
+      "teal": "Verde azulado",
+      "gold": "Dorado",
+      "slate": "Pizarra",
+      "black": "Negro"
+    }
+  },
   "siteBuilder": {
     "title": "Mi sitio",
     "description": "Configura tu mini-sitio público para que los clientes te encuentren",

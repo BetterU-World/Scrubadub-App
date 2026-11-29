@@ -23,6 +23,7 @@ vi.mock("convex/react", () => ({
   useQuery: (ref: Parameters<typeof getFunctionName>[0]) => {
     const name = getFunctionName(ref);
     if (name === "queries/companySites:getMySite") return persistedSite;
+    if (name === "queries/companySites:getPreviewContent") return { reviews: [], addOns: [] };
     if (name === "queries/clientRequests:getCompanyByRequestToken") return requestCompany;
   },
   useMutation: (ref: Parameters<typeof getFunctionName>[0]) => getFunctionName(ref) === "mutations/companySites:upsertSite" ? upsert : ensureToken,
@@ -71,6 +72,33 @@ describe("My Site service detail associations", () => {
     await act(async () => root.unmount());
     host.remove();
     vi.unstubAllGlobals();
+  });
+
+  it("previews unsaved appearance, preserves it across template changes, and resets it without changing authored data", async () => {
+    await act(async () => root.render(createElement(SiteSetupPage)));
+    const button = (label: string) => [...host.querySelectorAll("button")].find(node => node.textContent?.trim() === label)!;
+    const preview = () => document.querySelector("[data-site-template]");
+    await act(async () => button("siteAppearance.presets.blue").click());
+    await act(async () => host.querySelector<HTMLInputElement>('input[value="dark"]')!.click());
+    await act(async () => [...host.querySelectorAll("button")].find(node => node.textContent?.includes("siteBuilder.templateBDesc"))!.click());
+    await act(async () => button("miniSiteSections.preview").click());
+    expect(preview()?.getAttribute("data-site-appearance")).toBe("dark");
+    expect(preview()?.getAttribute("data-site-template")).toBe("B");
+    expect(preview()?.getAttribute("style")).toContain("--site-brand: #2563EB");
+    expect(savedSite.appearance).toBeUndefined();
+    expect(upsert).not.toHaveBeenCalled();
+    await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    expect(savedSite.appearance).toEqual({ theme: "dark", accent: "#2563EB" });
+    expect(savedSite.templateId).toBe("B");
+    await act(async () => root.unmount());
+    root = createRoot(host);
+    await act(async () => root.render(createElement(SiteSetupPage)));
+    expect(button("siteAppearance.presets.blue").getAttribute("aria-pressed")).toBe("true");
+    await act(async () => button("siteAppearance.reset").click());
+    await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    expect(savedSite.appearance).toBeNull();
+    expect(savedSite.brandName).toBe("Association Test");
+    expect(savedSite.templateId).toBe("B");
   });
 
   const rows = (host: HTMLElement) =>

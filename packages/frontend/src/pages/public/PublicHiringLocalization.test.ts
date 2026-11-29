@@ -11,7 +11,7 @@ import { MiniSiteContent } from "./PublicSitePage";
 
 const { createLead } = vi.hoisted(() => ({ createLead: vi.fn() }));
 const company = { brandName: "Fictional & Co. — Limpieza", bio: "Owner-authored copy." };
-let siteResult: typeof company | undefined | null;
+let siteResult: (typeof company & { appearance?: { theme: "light" | "dark"; accent?: string } }) | undefined | null;
 
 vi.mock("convex/react", () => ({ useQuery: () => siteResult, useMutation: () => createLead }));
 
@@ -45,6 +45,13 @@ describe("public hiring localization", () => {
     window.history.replaceState(null, "", href);
     await act(async () => root.render(createElement(Route, { path: "/:slug/cleaner", component: CleanerStubPage })));
   }
+
+  it("scopes the company's appearance to the hiring form", async () => {
+    siteResult = { ...company, appearance: { theme: "dark", accent: "#FFFFFF" } };
+    await render();
+    expect(host.querySelector("[data-site-appearance=dark]")?.getAttribute("style")).toContain("--site-brand: #FFFFFF");
+    expect(document.body.hasAttribute("data-site-appearance")).toBe(false);
+  });
 
   for (const locale of locales) {
     it.each(["A", "B"] as const)("opens the template %s hiring form in " + locale.lang, async (templateId) => {

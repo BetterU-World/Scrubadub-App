@@ -11,6 +11,9 @@ import {
   isExistingClientServiceRequest,
 } from "../lib/requestContext";
 
+import { isMiniSitePublished } from "../lib/miniSiteSeo";
+import { miniSiteAppearanceValidator } from "../lib/miniSiteAppearance";
+
 const REQUEST_LIST_CAP = 2_000;
 const PIPELINE_LINKED_RECORD_CAP = 5_000;
 
@@ -21,6 +24,7 @@ const PIPELINE_LINKED_RECORD_CAP = 5_000;
  */
 export const getCompanyByRequestToken = query({
   args: { token: v.string() },
+  returns: v.union(v.null(), v.object({ companyName: v.string(), appearance: v.optional(miniSiteAppearanceValidator) })),
   handler: async (ctx, args) => {
     const company = await ctx.db
       .query("companies")
@@ -31,7 +35,12 @@ export const getCompanyByRequestToken = query({
 
     if (!company) return null;
 
-    return { companyName: company.name };
+    const site = await ctx.db.query("companySites")
+      .withIndex("by_companyId", q => q.eq("companyId", company._id)).first();
+    return {
+      companyName: company.name,
+      ...(site?.appearance && isMiniSitePublished(site) ? { appearance: site.appearance } : {}),
+    };
   },
 });
 

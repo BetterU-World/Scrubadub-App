@@ -2200,6 +2200,29 @@
       "extras": "Can I request additional services?"
     }
   },
+  "siteAppearance": {
+    "theme": "Appearance",
+    "light": "Light",
+    "dark": "Dark",
+    "accent": "Brand accent",
+    "picker": "Custom color",
+    "hex": "Hex color",
+    "invalid": "Enter a hex color such as #2563EB.",
+    "reset": "Reset appearance",
+    "resetHelp": "Restores the current template’s original light or dark appearance and SCRUB accent. Your template and content stay selected.",
+    "presets": {
+      "green": "Green",
+      "blue": "Blue",
+      "purple": "Purple",
+      "pink": "Pink",
+      "red": "Red",
+      "orange": "Orange",
+      "teal": "Teal",
+      "gold": "Gold",
+      "slate": "Slate",
+      "black": "Black"
+    }
+  },
   "siteBuilder": {
     "title": "My Site",
     "description": "Set up your public mini-site so clients can find you",
