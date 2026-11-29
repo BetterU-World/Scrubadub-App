@@ -7,6 +7,7 @@ import { renderMiniSiteHtml } from "../../../api/_miniSiteHtml";
 import { MiniSiteContent } from "./PublicSitePage";
 
 vi.mock("react-i18next", () => ({
+  Trans: ({ components }: { components: { areas: unknown } }) => components.areas,
   useTranslation: () => ({ t: (key: string) => key, i18n: { resolvedLanguage: "en-US" } }),
 }));
 

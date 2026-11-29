@@ -31,6 +31,7 @@ vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => ({ user: { _id: "owner", companyId: "company" }, sessionToken: "test-session" }),
 }));
 vi.mock("react-i18next", () => ({
+  Trans: ({ components }: { components: { areas: unknown } }) => components.areas,
   useTranslation: () => ({
     t: (key: string, options?: { number?: number; name?: string }) => options?.number ? `${key} ${options.number}` : options?.name ? `${key} ${options.name}` : key,
     i18n: { resolvedLanguage: "en" },

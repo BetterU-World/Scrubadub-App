@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ComponentPropsWithoutRef } from "react";
 import { useParams } from "wouter";
 import { useQuery } from "convex/react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { api } from "../../../../../convex/_generated/api";
 import { miniSiteSectionHeadingKey, publicMiniSiteSections, supportedHighlightIcon, type HighlightIcon, type PublicMiniSiteSections } from "../../../../../convex/lib/miniSiteSections";
 import { SITE_CONTENT_LIMITS, type MiniSiteHours, type MiniSiteProfile, type PublicMiniSitePresentation } from "../../../../../convex/lib/miniSitePresentation";
@@ -148,6 +148,8 @@ interface PublicAddOnData {
 // ── Page component ───────────────────────────────────────────────────
 
 export function PublicSitePage() {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage ?? i18n.language;
   const params = useParams<{ slug: string }>();
   const slug = params.slug ?? "";
 
@@ -180,7 +182,7 @@ export function PublicSitePage() {
 
   if (site === undefined) {
     return (
-      <div className="min-h-screen bg-white flex justify-center items-center">
+      <div className="min-h-screen bg-white flex justify-center items-center" lang={locale} role="status" aria-label={t("publicSite.loading")}>
         <LoadingSpinner size="lg" />
       </div>
     );
@@ -188,18 +190,18 @@ export function PublicSitePage() {
 
   if (site === null) {
     return (
-      <div className="min-h-screen bg-white flex flex-col items-center justify-center text-center px-4">
+      <div className="min-h-screen bg-white flex flex-col items-center justify-center text-center px-4" lang={locale}>
         <h2 className="text-2xl font-bold text-gray-900 mb-3">
-          Page not found
+          {t("publicSite.missing")}
         </h2>
         <p className="text-gray-500 mb-6">
-          This site doesn&rsquo;t exist or has been removed.
+          {t("publicSite.missingHelp")}
         </p>
         <a
           href="/"
           className="text-primary-600 hover:underline font-medium"
         >
-          &larr; Back to home
+          <span aria-hidden="true">&larr;</span> {t("publicSite.backHome")}
         </a>
       </div>
     );
@@ -246,7 +248,7 @@ export function MiniSiteContent({
 
   return (
     <MiniSitePreviewContext.Provider value={preview}>
-    <div className={`min-h-screen [overflow-wrap:anywhere] ${isDark ? "bg-gray-950" : "bg-white"}`}>
+    <div lang={i18n.resolvedLanguage ?? i18n.language} className={`min-h-screen [overflow-wrap:anywhere] ${isDark ? "bg-gray-950" : "bg-white"}`}>
       {/* ── Navigation bar ─────────────────────────────────────── */}
       <nav
         className={`${preview ? "" : "sticky top-0 z-50"} backdrop-blur-sm border-b ${
@@ -288,7 +290,7 @@ export function MiniSiteContent({
                 }`}
               >
                 <PhoneCall className="w-4 h-4" />
-                Call / Text
+                {t("publicSite.callOrText")}
               </SiteLink>
             )}
             <QuoteButton href={requestHref} label={quoteLabel ?? t("sitePresentation.quoteNav")} size="sm" />
@@ -374,7 +376,7 @@ export function MiniSiteContent({
               }`}
             >
               <PhoneCall className="w-4 h-4" />
-              Call
+              {t("publicSite.call")}
             </SiteLink>
           )}
           {requestHref ? (
@@ -498,7 +500,7 @@ function HeroSection({
           }`}
         >
           <MapPin className="w-4 h-4" />
-          {site.serviceArea ? `Serving ${site.serviceArea}` : "Contact us about your area"}
+          {site.serviceArea ? t("publicSite.serving", { area: site.serviceArea }) : t("publicSite.noAreaHero")}
         </p>
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
           {requestHref ? (
@@ -750,6 +752,8 @@ function ServiceAreaSection({
   additionalServiceAreas: string[];
   isDark: boolean;
 }) {
+  const { t } = useTranslation();
+  const areas = [serviceArea, ...additionalServiceAreas].filter(Boolean).join(", ");
   return (
     <section className={`py-16 sm:py-20 ${isDark ? "bg-gray-950" : ""}`}>
       <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center">
@@ -766,7 +770,7 @@ function ServiceAreaSection({
           {heading}
         </h2>
         <p className={`text-lg ${isDark ? "text-gray-300" : "text-gray-600"}`}>
-          Serving <span className="font-semibold">{[serviceArea, ...additionalServiceAreas].filter(Boolean).join(", ")}</span>.
+          <Trans t={t} i18nKey="publicSite.servingAreas" components={{ areas: <span className="font-semibold">{areas}</span> }} />
         </p>
       </div>
     </section>
@@ -786,8 +790,9 @@ function ReviewsSection({
   profiles?: MiniSiteProfile[];
   isDark: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const avgRating = reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length;
+  const locale = i18n.resolvedLanguage ?? i18n.language;
 
   return (
     <section
@@ -803,7 +808,10 @@ function ReviewsSection({
           {!!reviews.length && <div className="flex items-center justify-center gap-2">
             <StarRating rating={Math.round(avgRating)} />
             <span className={`text-sm ${isDark ? "text-gray-400" : "text-gray-500"}`}>
-              {avgRating.toFixed(1)} average from {reviews.length} review{reviews.length !== 1 ? "s" : ""}
+              {t("publicSite.reviewAverage", {
+                count: reviews.length,
+                rating: avgRating.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+              })}
             </span>
           </div>}
         </div>
@@ -833,10 +841,10 @@ function ReviewsSection({
                   <span
                     className={`text-sm font-medium ${isDark ? "text-white" : "text-gray-900"}`}
                   >
-                    {review.displayName ?? "Client"}
+                    {review.displayName ?? t("publicSite.reviewer")}
                   </span>
                   <span className="text-xs text-gray-400">
-                    {new Date(review.createdAt).toLocaleDateString(undefined, {
+                    {new Date(review.createdAt).toLocaleDateString(locale, {
                       month: "short",
                       year: "numeric",
                     })}
@@ -1097,6 +1105,7 @@ function FooterSection({
   phone?: string | null;
   serviceArea: string;
 }) {
+  const { t } = useTranslation();
   return (
     <footer className="bg-gray-900 text-gray-400 py-12 sm:pb-12 pb-24">
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
@@ -1105,14 +1114,14 @@ function FooterSection({
           <div>
             <h3 className="font-bold text-white text-lg mb-2">{brandName}</h3>
             <p className="text-sm">
-              {serviceArea ? `Cleaning services in ${serviceArea}.` : "Cleaning services."}
+              {serviceArea ? t("publicSite.cleaningIn", { area: serviceArea }) : t("publicSite.cleaning")}
             </p>
           </div>
 
           {/* Contact */}
           <div>
             <h4 className="font-semibold text-white text-sm mb-2 uppercase tracking-wider">
-              Contact
+              {t("publicSite.contact")}
             </h4>
             <div className="space-y-2 text-sm">
               {email && (
@@ -1139,7 +1148,7 @@ function FooterSection({
               )}
               {!email && !phone && (
                 <p className="text-sm text-gray-500">
-                  Use the request form to get in touch.
+                  {t("publicSite.requestContact")}
                 </p>
               )}
             </div>
@@ -1148,7 +1157,7 @@ function FooterSection({
           {/* Service area */}
           <div>
             <h4 className="font-semibold text-white text-sm mb-2 uppercase tracking-wider">
-              Service Area
+              {t("publicSite.sections.serviceArea")}
             </h4>
             <div className="flex items-center gap-2 text-sm">
               <MapPin className="w-4 h-4 text-gray-500" />
@@ -1158,8 +1167,8 @@ function FooterSection({
         </div>
 
         <div className="border-t border-gray-800 mt-8 pt-6 text-center text-xs text-gray-500">
-          &copy; {new Date().getFullYear()} {brandName}. All rights reserved.
-          Powered by SCRUB.
+          {t("publicSite.copyright", { year: new Date().getFullYear(), brand: brandName })}{" "}
+          {t("publicSite.powered")}
         </div>
       </div>
     </footer>
