@@ -10,7 +10,10 @@ import { EMPTY_MEDIA, MEDIA_LIMITS, type MediaConfig, type MediaPurpose } from "
 import { PDF_LIMITS, type ResourceEntry } from "../micrositeResourcesModel";
 
 const modules = import.meta.glob("../../**/*.ts");
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 const siteFields = {
   slug: "bright-homes",
   templateId: "A" as const,
@@ -566,6 +569,9 @@ describe("microsite business presentation", () => {
 });
 describe("microsite appearance boundaries", () => {
   it("persists only normalized preferences and publishes them only for the matching site and quote token", async () => {
+    vi.stubEnv("SCRUB_DISABLE_EXTERNAL_SIDE_EFFECTS", "true");
+    const fetch = vi.fn(() => { throw new Error("Unexpected HTTP request from appearance verification"); });
+    vi.stubGlobal("fetch", fetch);
     const { test, owner, manager, otherOwner, companyId, otherCompany } = await fixture();
     const upsert = api.mutations.companySites.upsertSite;
     const publicSite = (slug = siteFields.slug) => test.query(api.queries.companySites.getBySlug, { slug });
@@ -588,10 +594,10 @@ describe("microsite appearance boundaries", () => {
     expect(await quote()).toEqual({ companyName: "Bright Homes", appearance });
     expect((await test.query(api.queries.companySites.getMySite, { ...owner, companyId }))?.appearance).toEqual(appearance);
 
-    await test.run(async ({ db }) => db.patch(otherCompany, { publicRequestToken: "other-token" }));
+    const { token: otherToken } = await test.mutation(api.mutations.companySites.ensurePublicRequestToken, { ...otherOwner, companyId: otherCompany });
     await test.mutation(upsert, { ...siteFields, ...otherOwner, companyId: otherCompany, slug: "other-cleaners" });
     expect((await publicSite("other-cleaners"))?.appearance).toBeUndefined();
-    expect(await quote("other-token")).toEqual({ companyName: "Other Company" });
+    expect(await quote(otherToken)).toEqual({ companyName: "Other Company" });
     expect(await quote("invalid")).toBeNull();
 
     await test.mutation(upsert, { ...payload, isPublished: false });
@@ -600,5 +606,7 @@ describe("microsite appearance boundaries", () => {
     await test.mutation(upsert, { ...payload, appearance: null });
     expect((await publicSite())?.appearance).toBeUndefined();
     expect(await quote()).toEqual({ companyName: "Bright Homes" });
+    expect(await test.run(ctx => ctx.db.system.query("_scheduled_functions").take(1))).toEqual([]);
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
