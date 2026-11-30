@@ -29,7 +29,7 @@
     "concurrently": "^8.2.2",
     "convex-test": "^0.0.40",
     "jsdom": "^26.1.0",
-    "vitest": "4.1.11"
+    "vitest": "4.1.12"
   },
   "dependencies": {
     "@vercel/blob": "^2.3.0",
