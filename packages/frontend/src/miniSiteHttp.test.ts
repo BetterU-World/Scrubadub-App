@@ -44,6 +44,22 @@ describe("raw mini-site HTTP response", () => {
     expect(result.body).not.toContain("/src/main.tsx");
   });
 
+  it("uses only resolved color tokens in customized fallback HTML and leaves legacy HTML unchanged", async () => {
+    const legacy = { slug: "cleaning-example", templateId: "B", brandName: "Cleaning Example", bio: "Local cleaners",
+      serviceArea: "Tampa", additionalServiceAreas: [], services: [], publicRequestToken: null };
+    state.site = legacy;
+    expect((await request("cleaning-example")).body).not.toContain("<style>#root");
+    state.site = { ...legacy, appearance: { theme: "dark", accent: "#FFFFFF" } };
+    const dark = await request("cleaning-example");
+    expect(dark.statusCode).toBe(200);
+    expect(dark.body).toContain("#root{min-height:100vh;background:#030712;color:#F9FAFB}");
+    expect(dark.body).toContain("<h1>Cleaning Example</h1>");
+    state.site = { ...legacy, appearance: { theme: "light", accent: 'invalid</style><script>alert(1)</script>' } };
+    const light = await request("cleaning-example");
+    expect(light.body).toContain("#root{min-height:100vh;background:#F9FAFB;color:#111827}");
+    expect(light.body).not.toContain("alert(1)");
+  });
+
   it("renders public gallery and team content with escaped text and only gated image destinations", async () => {
     const gated = "https://example.convex.site/microsite-media/cleaning-example/gallery/photo/image/key";
     const raw = "https://example.convex.cloud/api/storage/private";

@@ -62,3 +62,82 @@
     @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
   }
 }
+
+/* Customized My Site pages and their portaled gallery viewer. Legacy pages never
+   receive the attribute, so their compiled styles remain intact. */
+[data-site-appearance] {
+  accent-color: var(--site-ink);
+}
+[data-site-appearance="dark"] { color-scheme: dark; }
+[data-site-appearance] > :is(nav, header) { box-shadow: inset 0 3px var(--site-brand); }
+[data-site-appearance].site-form {
+  background: var(--site-canvas);
+  color: var(--site-text);
+}
+[data-site-appearance].site-form :is(header, .card),
+[data-site-appearance].site-gallery-dialog,
+[data-site-appearance].site-gallery-dialog .bg-white {
+  background: var(--site-surface);
+  border-color: var(--site-border);
+}
+[data-site-appearance]:is(.site-form, .site-gallery-dialog) :is(.text-gray-900, .text-gray-700) {
+  color: var(--site-text);
+}
+[data-site-appearance]:is(.site-form, .site-gallery-dialog) :is(.text-gray-600, .text-gray-500, .text-gray-400) {
+  color: var(--site-secondary);
+}
+[data-site-appearance] .input-field,
+[data-site-appearance] input[type="number"] {
+  background: var(--site-surface);
+  color: var(--site-text);
+  border-color: var(--site-border);
+}
+[data-site-appearance] :is(input, select, textarea)[aria-invalid="true"] { border-color: #dc2626; }
+[data-site-appearance] .input-field::placeholder { color: var(--site-secondary); }
+[data-site-appearance] .btn-secondary {
+  background: var(--site-surface);
+  border-color: var(--site-border);
+  color: var(--site-ink);
+}
+[data-site-appearance] .btn-secondary:hover { background: var(--site-tint); }
+[data-site-appearance] :is(.btn-primary, .site-accent-fill) {
+  background: var(--site-action);
+  color: var(--site-action-text);
+}
+[data-site-appearance] .btn-primary:enabled:hover,
+[data-site-appearance] a.btn-primary:hover { background: var(--site-action-hover); }
+[data-site-appearance] .btn-primary:disabled {
+  opacity: 1;
+  background: var(--site-muted);
+  color: var(--site-secondary);
+}
+[data-site-appearance] :is(.text-primary-500, .text-primary-600, .text-primary-700, .text-primary-800) {
+  color: var(--site-ink);
+}
+[data-site-appearance] :is(.bg-primary-50, .bg-primary-100, [class~="bg-primary-50/40"], [class~="bg-primary-900/50"]) {
+  background-color: var(--site-tint);
+}
+[data-site-appearance] :is(.border-primary-200, .border-primary-300, .border-primary-500) {
+  border-color: var(--site-ink);
+}
+[data-site-appearance] .site-accent-fill :is(.text-primary-100, .text-primary-200, .text-white) {
+  color: var(--site-action-text);
+}
+[data-site-appearance] .site-accent-fill :is(a, [role="link"]) {
+  background: var(--site-surface);
+  color: var(--site-ink);
+  border-color: var(--site-ink);
+}
+[data-site-appearance] .site-accent-fill :is(a, [role="link"]):hover {
+  background: var(--site-tint);
+}
+[data-site-appearance] :is(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--site-ink);
+  outline-offset: 2px;
+  /* A second band distinguishes the ring on photos and accent fills. */
+  box-shadow: 0 0 0 2px var(--site-surface);
+}
+[data-site-appearance] .site-hero-image { background-color: #111827; }
+[data-site-appearance] footer .text-gray-500 { color: #CBD5E1; }
+[data-site-appearance="dark"] section .text-gray-500 { color: var(--site-secondary); }
+[data-site-appearance="light"] .text-gray-400:not(footer *) { color: var(--site-secondary); }

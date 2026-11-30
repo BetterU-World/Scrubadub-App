@@ -10,7 +10,10 @@ import { EMPTY_MEDIA, MEDIA_LIMITS, type MediaConfig, type MediaPurpose } from "
 import { PDF_LIMITS, type ResourceEntry } from "../micrositeResourcesModel";
 
 const modules = import.meta.glob("../../**/*.ts");
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 const siteFields = {
   slug: "bright-homes",
   templateId: "A" as const,
@@ -562,5 +565,48 @@ describe("microsite business presentation", () => {
     ["yelp", "javascript:alert(1)", false],
   ])("validates %s profile %s", (platform, url, valid) => {
     expect(Boolean(safeMiniSiteProfile({ platform, url }))).toBe(valid);
+  });
+});
+describe("microsite appearance boundaries", () => {
+  it("persists only normalized preferences and publishes them only for the matching site and quote token", async () => {
+    vi.stubEnv("SCRUB_DISABLE_EXTERNAL_SIDE_EFFECTS", "true");
+    const fetch = vi.fn(() => { throw new Error("Unexpected HTTP request from appearance verification"); });
+    vi.stubGlobal("fetch", fetch);
+    const { test, owner, manager, otherOwner, companyId, otherCompany } = await fixture();
+    const upsert = api.mutations.companySites.upsertSite;
+    const publicSite = (slug = siteFields.slug) => test.query(api.queries.companySites.getBySlug, { slug });
+    const quote = (token = "bright-token") => test.query(api.queries.clientRequests.getCompanyByRequestToken, { token });
+    const payload = { ...siteFields, ...owner, companyId };
+    expect((await publicSite())?.appearance).toBeUndefined();
+    expect(await quote()).toEqual({ companyName: "Bright Homes" });
+    await test.mutation(upsert, { ...payload, bio: "Edited legacy copy" });
+    expect((await publicSite())?.appearance).toBeUndefined();
+    const appearance = { theme: "dark", accent: "#ABCDEF" } as const;
+    await expect(test.mutation(upsert, { ...payload, ...manager, appearance })).rejects.toThrow();
+    await expect(test.mutation(upsert, { ...payload, ...otherOwner, appearance })).rejects.toThrow();
+    await expect(test.mutation(upsert, { ...payload, sessionToken: "invalid", appearance })).rejects.toThrow();
+    await expect(test.mutation(upsert, { ...payload, appearance: { theme: "dark", accent: "#112233; color:red" } }))
+      .rejects.toThrow("INVALID_MINI_SITE_APPEARANCE");
+    expect((await publicSite())?.appearance).toBeUndefined();
+    await test.mutation(upsert, { ...payload, appearance: { ...appearance, accent: " #abcdef " } });
+    await test.mutation(upsert, { ...payload, templateId: "B" });
+    expect((await publicSite())?.appearance).toEqual(appearance);
+    expect(await quote()).toEqual({ companyName: "Bright Homes", appearance });
+    expect((await test.query(api.queries.companySites.getMySite, { ...owner, companyId }))?.appearance).toEqual(appearance);
+
+    const { token: otherToken } = await test.mutation(api.mutations.companySites.ensurePublicRequestToken, { ...otherOwner, companyId: otherCompany });
+    await test.mutation(upsert, { ...siteFields, ...otherOwner, companyId: otherCompany, slug: "other-cleaners" });
+    expect((await publicSite("other-cleaners"))?.appearance).toBeUndefined();
+    expect(await quote(otherToken)).toEqual({ companyName: "Other Company" });
+    expect(await quote("invalid")).toBeNull();
+
+    await test.mutation(upsert, { ...payload, isPublished: false });
+    expect(await publicSite()).toBeNull();
+    expect(await quote()).toEqual({ companyName: "Bright Homes" });
+    await test.mutation(upsert, { ...payload, appearance: null });
+    expect((await publicSite())?.appearance).toBeUndefined();
+    expect(await quote()).toEqual({ companyName: "Bright Homes" });
+    expect(await test.run(ctx => ctx.db.system.query("_scheduled_functions").take(1))).toEqual([]);
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

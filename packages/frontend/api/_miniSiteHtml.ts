@@ -1,3 +1,4 @@
+import { siteAppearanceTokens, type MiniSiteAppearance } from "./_miniSiteAppearance.js";
 import { miniSiteCanonical, miniSiteDescription, miniSiteTitle, safePublicImage, type MiniSiteFacts } from "./_miniSiteRuntime.js";
 import type { PublicMiniSiteSections } from "../../../convex/lib/miniSiteSections";
 import type { MiniSiteProfile, PublicMiniSitePresentation } from "../../../convex/lib/miniSitePresentation";
@@ -51,6 +52,7 @@ function mediaImage(image: NonNullable<PublicMedia["team"][number]["portrait"]>)
 }
 
 export function renderMiniSiteHtml(template: string, site: MiniSiteFacts & {
+  appearance?: MiniSiteAppearance;
   sections?: PublicMiniSiteSections;
   presentation?: PublicMiniSitePresentation;
   media?: PublicMedia;
@@ -128,6 +130,8 @@ export function renderMiniSiteHtml(template: string, site: MiniSiteFacts & {
   }).join("");
   const quoteText = presentation?.quote?.text ? `<p>${escapeHtml(presentation.quote.text)}</p>` : "";
   const quoteLink = site.publicRequestToken ? `<p><a href="/r/${escapeHtml(encodeURIComponent(site.publicRequestToken))}">${escapeHtml(presentation?.quote?.label ?? "Request a Quote")}</a></p>` : "";
+  const theme = site.appearance ? siteAppearanceTokens(site.appearance) : undefined;
+  const fallbackStyle = theme ? `<style>#root{min-height:100vh;background:${theme["--site-canvas"]};color:${theme["--site-text"]}}#root a{color:${theme["--site-ink"]}}#root a:focus-visible{outline:2px solid ${theme["--site-ink"]};outline-offset:2px}</style>` : "";
   const content = `<main style="font-family:system-ui,sans-serif;max-width:64rem;margin:auto;padding:2rem"><h1>${escapeHtml(site.brandName)}</h1>${site.bio ? `<p>${escapeHtml(site.bio)}</p>` : ""}${sectionsHtml}${quoteText}${quoteLink}${site.publicPhone || site.publicEmail ? `<section><h2>Contact</h2>${site.publicPhone ? `<p>${escapeHtml(site.publicPhone)}</p>` : ""}${site.publicEmail ? `<p>${escapeHtml(site.publicEmail)}</p>` : ""}</section>` : ""}</main>`;
   const tags = [
     `<title>${escapeHtml(title)}</title>`,
@@ -151,5 +155,5 @@ export function renderMiniSiteHtml(template: string, site: MiniSiteFacts & {
     .replace(/\s*<meta (?:name|property)="(?:description|og:[^"]+|twitter:[^"]+)"[^>]*>/g, "")
     .replace(/\s*<link rel="canonical"[^>]*>/g, "")
     .replace("</head>", () => `    ${tags}\n  </head>`)
-    .replace('<div id="root"></div>', () => `<div id="root">${content}</div>`);
+    .replace('<div id="root"></div>', () => `<div id="root">${fallbackStyle}${content}</div>`);
 }

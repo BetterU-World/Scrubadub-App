@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronLeft, ChevronRight, Maximize2 } from "lucide-react";
+import { siteAppearanceScope } from "@/lib/siteAppearanceScope";
+import type { MiniSiteAppearance } from "../../../api/_miniSiteAppearance";
 import { DialogShell } from "@/components/ui/DialogShell";
 import type { PublicMedia } from "../../../../../convex/lib/micrositeMediaModel";
 
 type Image = NonNullable<PublicMedia["team"][number]["portrait"]>;
 type Slide = { image: Image; label?: string; caption: string };
 
-export function GallerySection({ heading, entries, isDark }: { heading: string; entries: PublicMedia["gallery"]; isDark: boolean }) {
+export function GallerySection({ heading, entries, isDark, appearance }: { heading: string; entries: PublicMedia["gallery"]; isDark: boolean; appearance?: MiniSiteAppearance }) {
   const { t } = useTranslation();
   const [selectedUrl, setSelectedUrl] = useState<string | null>(null);
   if (!entries.length) return null;
@@ -52,8 +54,8 @@ export function GallerySection({ heading, entries, isDark }: { heading: string; 
           ))}
         </div>
       </div>
-      <DialogShell open={Boolean(selected)} onOpenChange={(open) => { if (!open) setSelectedUrl(null); }}
-        title={selected?.label || t("miniSiteMedia.galleryViewer")} description={selected?.image.alt} className="!max-w-5xl"
+      <DialogShell {...siteAppearanceScope(appearance)} open={Boolean(selected)} onOpenChange={(open) => { if (!open) setSelectedUrl(null); }}
+        title={selected?.label || t("miniSiteMedia.galleryViewer")} description={selected?.image.alt} className="site-gallery-dialog !max-w-5xl"
         footer={selected && <>
           <button type="button" className="btn-secondary touch-target inline-flex items-center justify-center gap-2" disabled={current <= 0} onClick={() => go(-1)}><ChevronLeft className="h-4 w-4" aria-hidden="true" />{t("miniSiteMedia.previous")}</button>
           <button type="button" className="btn-secondary touch-target inline-flex items-center justify-center gap-2" disabled={current >= slides.length - 1} onClick={() => go(1)}>{t("miniSiteMedia.next")}<ChevronRight className="h-4 w-4" aria-hidden="true" /></button>

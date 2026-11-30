@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useState, type ComponentPropsWithoutRef } from "react";
 import { useParams } from "wouter";
 import { useQuery } from "convex/react";
+import { legacySiteTheme, type MiniSiteAppearance } from "../../../api/_miniSiteAppearance";
+import { siteAppearanceScope } from "@/lib/siteAppearanceScope";
 import { Trans, useTranslation } from "react-i18next";
 import { api } from "../../../../../convex/_generated/api";
 import { miniSiteSectionHeadingKey, publicMiniSiteSections, supportedHighlightIcon, type HighlightIcon, type PublicMiniSiteSections } from "../../../../../convex/lib/miniSiteSections";
@@ -115,6 +117,7 @@ interface SiteData {
   resources?: PublicResource[];
   presentation?: PublicMiniSitePresentation;
   templateId: string;
+  appearance?: MiniSiteAppearance;
   brandName: string;
   bio: string;
   serviceArea: string;
@@ -242,13 +245,13 @@ export function MiniSiteContent({
   const { t, i18n } = useTranslation();
   const requestHref = publicRequestToken ? `/r/${publicRequestToken}` : null;
   const cleanerHref = `/${slug}/cleaner`;
-  const isDark = site.templateId === "B";
+  const isDark = (site.appearance?.theme ?? legacySiteTheme(site.templateId)) === "dark";
   const presentation = site.presentation;
   const quoteLabel = presentation?.quote?.label;
 
   return (
     <MiniSitePreviewContext.Provider value={preview}>
-    <div lang={i18n.resolvedLanguage ?? i18n.language} className={`min-h-screen [overflow-wrap:anywhere] ${isDark ? "bg-gray-950" : "bg-white"}`}>
+    <div {...siteAppearanceScope(site.appearance)} data-site-template={site.templateId} lang={i18n.resolvedLanguage ?? i18n.language} className={`min-h-screen [overflow-wrap:anywhere] ${isDark ? "bg-gray-950" : "bg-white"}`}>
       {/* ── Navigation bar ─────────────────────────────────────── */}
       <nav
         className={`${preview ? "" : "sticky top-0 z-50"} backdrop-blur-sm border-b ${
@@ -266,7 +269,7 @@ export function MiniSiteContent({
                 className="h-9 w-9 shrink-0 rounded-lg object-cover"
               />
             ) : (
-              <div className="h-9 w-9 shrink-0 rounded-lg bg-primary-600 flex items-center justify-center">
+              <div className="h-9 w-9 shrink-0 rounded-lg bg-primary-600 site-accent-fill flex items-center justify-center">
                 <span className="text-white font-bold text-sm">
                   {site.brandName.charAt(0)}
                 </span>
@@ -311,7 +314,7 @@ export function MiniSiteContent({
         const heading = section.heading || t(miniSiteSectionHeadingKey(section.id));
         switch (section.id) {
           case "gallery":
-            return <GallerySection key={section.id} heading={heading} entries={site.media?.gallery ?? []} isDark={isDark} />;
+            return <GallerySection key={section.id} heading={heading} entries={site.media?.gallery ?? []} isDark={isDark} appearance={site.appearance} />;
           case "team":
             return <TeamSection key={section.id} heading={heading} profiles={site.media?.team ?? []} isDark={isDark} />;
           case "resources":
@@ -452,16 +455,16 @@ function HeroSection({
 }) {
   const { t } = useTranslation();
   const hasHero = !!site.heroImageUrl;
-  // For dark template without a hero image, use a dark gradient
+  const boldHero = site.appearance && site.templateId === "B";
   const useLightOnDark = isDark || hasHero;
 
   return (
     <section
-      className={`relative ${useLightOnDark ? "text-white" : "text-gray-900"}`}
+      className={`relative ${hasHero && site.appearance ? "site-hero-image" : ""} ${useLightOnDark ? "text-white" : "text-gray-900"}`}
       style={
         hasHero
           ? {
-              backgroundImage: `linear-gradient(135deg, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.4) 100%), url(${site.heroImageUrl})`,
+              backgroundImage: `linear-gradient(135deg, rgba(0,0,0,0.6) 0%, rgba(0,0,0,${site.appearance ? 0.72 : 0.4}) 100%), url(${site.heroImageUrl})`,
               backgroundSize: "cover",
               backgroundPosition: "center",
             }
@@ -476,7 +479,7 @@ function HeroSection({
               }
       }
     >
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-20 sm:py-28 text-center">
+      <div className={`max-w-4xl mx-auto px-4 sm:px-6 text-center ${boldHero ? "py-24 sm:py-36" : "py-20 sm:py-28"}`}>
         {site.logoUrl && !hasHero && (
           <img
             src={site.logoUrl}
@@ -484,7 +487,7 @@ function HeroSection({
             className="h-20 w-auto mx-auto mb-6 object-contain"
           />
         )}
-        <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight mb-4">
+        <h1 className={`${boldHero ? "text-5xl sm:text-6xl" : "text-4xl sm:text-5xl"} font-extrabold tracking-tight mb-4`}>
           {site.brandName}
         </h1>
         {site.bio && <p
@@ -529,7 +532,7 @@ function HeroSection({
           </SiteLink>
         </div>
         {!requestHref && (
-          <p className="mt-3 text-xs text-gray-400">
+          <p className={`mt-3 text-xs ${site.appearance && useLightOnDark ? "text-gray-200" : "text-gray-400"}`}>
             {t("sitePresentation.quoteUnavailable")}
           </p>
         )}
@@ -975,7 +978,7 @@ function InformationalSection({ section, heading, isDark }: {
                 <li key={`${title}-${index}`} className={`min-w-0 break-words ${isProcess ? "text-center" :
                   `rounded-xl border p-6 ${isDark ? "border-gray-800 bg-gray-900" : "border-gray-200 bg-white"}`}`}>
                   {isProcess && (
-                    <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary-600 text-lg font-bold text-white" aria-hidden="true">
+                    <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary-600 site-accent-fill text-lg font-bold text-white" aria-hidden="true">
                       {index + 1}
                     </span>
                   )}
@@ -1052,7 +1055,7 @@ function CTASection({
 }) {
   const { t } = useTranslation();
   return (
-    <section className="py-16 sm:py-20 bg-primary-600 text-white">
+    <section className="py-16 sm:py-20 bg-primary-600 site-accent-fill text-white">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 text-center">
         <h2 className="text-3xl font-bold mb-4">
           {t("sitePresentation.quoteHeading")}

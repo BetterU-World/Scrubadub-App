@@ -13,7 +13,7 @@ import { MiniSiteContent } from "./PublicSitePage";
 const { createRequest } = vi.hoisted(() => ({ createRequest: vi.fn() }));
 const company = { companyName: "Synthetic Cleaning" };
 const addOn = { addOnId: "windows", name: "Interior windows", pricingMethod: "per_unit", priceCents: 800, unitLabel: "window", selectionVersion: "v1" };
-let companyResult: typeof company | null | undefined;
+let companyResult: (typeof company & { appearance?: { theme: "light" | "dark"; accent?: string } }) | null | undefined;
 
 vi.mock("convex/react", () => ({
   useQuery: (ref: Parameters<typeof getFunctionName>[0]) =>
@@ -52,6 +52,16 @@ describe("public quote localization", () => {
     await act(async () => root.render(createElement(Route, { path: "/r/:token", component: PublicRequestPage })));
   }
 
+  it("scopes the quote appearance to the public company and preserves legacy defaults", async () => {
+    companyResult = { ...company, appearance: { theme: "light", accent: "#000000" } };
+    await renderQuote("/r/synthetic-token");
+    expect(host.querySelector("[data-site-appearance=light]")?.getAttribute("style")).toContain("--site-brand: #000000");
+    expect(document.body.hasAttribute("data-site-appearance")).toBe(false);
+    companyResult = company;
+    await renderQuote("/r/synthetic-token");
+    expect(host.querySelector("[data-site-appearance]")).toBeNull();
+  });
+
   for (const locale of cases) {
     it.each(["A", "B"] as const)("carries " + locale.lang + " into template %s general and service quote routes", async (templateId) => {
       await i18n.changeLanguage(locale.lang);
@@ -84,6 +94,7 @@ describe("public quote localization", () => {
   }
 
   it("localizes native validation, pending submission and success while preserving request values", async () => {
+    companyResult = { ...company, appearance: { theme: "dark", accent: "#FFFFFF" } };
     await i18n.changeLanguage("es");
     await renderQuote("/r/synthetic-token?service=Owner%20cleaning");
     const form = host.querySelector("form")!;
@@ -114,6 +125,7 @@ describe("public quote localization", () => {
     createRequest.mockImplementation(() => new Promise<void>((resolve) => { finish = resolve; }));
     await act(async () => submit.click());
     expect(submit.disabled).toBe(true);
+    expect(submit.closest('[data-site-appearance="dark"]')).not.toBeNull();
     expect(submit.textContent).toBe("Enviando solicitud…");
     expect(createRequest).toHaveBeenCalledWith(expect.objectContaining({
       token: "synthetic-token", requesterEmail: "ana@example.test", requestedService: "Owner cleaning",
@@ -122,6 +134,7 @@ describe("public quote localization", () => {
     }));
     await act(async () => finish());
     expect(host.textContent).toContain("Solicitud recibida");
+    expect(host.querySelector('[data-site-appearance="dark"] main')).not.toBeNull();
   });
 
   it("localizes loading, expired links, and safe submission failures", async () => {
@@ -129,10 +142,12 @@ describe("public quote localization", () => {
     companyResult = undefined;
     await renderQuote("/r/synthetic-token");
     expect(host.querySelector('[role="status"]')?.getAttribute("aria-label")).toBe("Cargando el formulario de solicitud…");
+    expect(host.querySelector("[data-site-appearance]")).toBeNull();
     companyResult = null;
     await renderQuote("/r/synthetic-token");
     expect(host.textContent).toContain("Este enlace ha caducado");
-    companyResult = company;
+    expect(host.querySelector("[data-site-appearance]")).toBeNull();
+    companyResult = { ...company, appearance: { theme: "light", accent: "#000000" } };
     await renderQuote("/r/synthetic-token");
     const submit = async () => act(async () => {
       host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
@@ -143,6 +158,7 @@ describe("public quote localization", () => {
     createRequest.mockRejectedValueOnce(new Error("private backend detail"));
     await submit();
     expect(host.querySelector('[role="alert"]')?.textContent).toBe("Algo salió mal. Inténtalo de nuevo.");
+    expect(host.querySelector('[data-site-appearance="light"] [role="alert"]')).not.toBeNull();
     await act(async () => { await i18n.changeLanguage("en"); });
     expect(host.querySelector('[role="alert"]')?.textContent).toBe("Something went wrong. Please try again.");
   });
