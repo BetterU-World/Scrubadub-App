@@ -1,4 +1,4 @@
-import { MEDIA_LIMITS, type MediaPurpose } from "../../../../convex/lib/micrositeMediaModel";
+import { MEDIA_LIMITS, mediaImageProfile, type MediaPurpose } from "../../../../convex/lib/micrositeMediaModel";
 
 const MAX_HEADER = 1024 * 1024;
 export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif";
@@ -73,7 +73,7 @@ export async function prepareMicrositeImage(file: File, purpose: MediaPurpose): 
   const expected = { jpeg: ["jpg", "jpeg"], png: ["png"], webp: ["webp"], heic: ["heic", "heif"] };
   if (!extension || !expected[header.format].includes(extension)) throw new MediaPreparationError("unsupported");
   if (!header.width || !header.height || header.width * header.height > MEDIA_LIMITS.originalPixels) throw new MediaPreparationError("pixels");
-  const edge = purpose === "portrait" ? MEDIA_LIMITS.portraitEdge : MEDIA_LIMITS.galleryEdge;
+  const { edge, target } = mediaImageProfile(purpose);
   const bitmap = typeof createImageBitmap === "function"
     ? await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => null) : null;
   const localUrl = bitmap ? undefined : URL.createObjectURL(file);
@@ -94,7 +94,10 @@ export async function prepareMicrositeImage(file: File, purpose: MediaPurpose): 
     const source = bitmap ?? native;
     if (!context || !source) throw new MediaPreparationError("prepareFailed");
     context.drawImage(source, 0, 0, canvas.width, canvas.height);
-    const target = purpose === "portrait" ? MEDIA_LIMITS.portraitTargetBytes : MEDIA_LIMITS.galleryTargetBytes;
+    if (purpose === "logo") {
+      const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+      if (png && png.size <= MEDIA_LIMITS.imageBytes) return { blob: png, width: canvas.width, height: canvas.height, mime: "image/png" };
+    }
     let fallback: PreparedImage | undefined;
     for (const quality of [0.85, 0.75, 0.65, 0.55]) {
       let blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", quality));

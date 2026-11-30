@@ -3,7 +3,7 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { miniSiteSectionEnabled } from "./miniSiteSections";
 import {
   MEDIA_ENTRY_ID, MEDIA_LIMITS, galleryImages, mediaReferences, projectMicrositeMedia,
-  type MediaConfig, type PublicMedia,
+  type BrandingSlot, type MediaConfig, type PublicMedia,
 } from "./micrositeMediaModel";
 
 declare const process: { env: Record<string, string | undefined> };
@@ -67,6 +67,20 @@ function imageOrigin() {
   } catch {
     // An unconfigured site must not emit unusable media destinations.
   }
+}
+
+export async function savedBrandingAsset(ctx: Pick<QueryCtx, "db">, site: Doc<"companySites">, slot: BrandingSlot) {
+  const ref = site.media?.branding?.[slot];
+  if (!ref || site.mediaDeliverySuspended) return null;
+  const asset = await ctx.db.get(ref.assetId);
+  return asset?.companyId === site.companyId && asset.purpose === slot && asset.state === "saved" &&
+    asset.storageId && await ctx.db.system.get("_storage", asset.storageId) ? asset : null;
+}
+
+export async function publicBrandingUrl(ctx: Pick<QueryCtx, "db">, site: Doc<"companySites">, slot: BrandingSlot) {
+  const asset = await savedBrandingAsset(ctx, site, slot);
+  const origin = imageOrigin();
+  return asset && origin ? `${origin}/microsite-media/${site.slug}/branding/brand/${slot}/${asset.publicKey}` : null;
 }
 
 export async function publicMediaForSite(

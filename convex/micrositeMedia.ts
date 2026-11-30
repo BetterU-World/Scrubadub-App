@@ -6,14 +6,14 @@ import { requireOwnerSession } from "./lib/sessionAuth";
 import { checkRateLimit } from "./lib/rateLimit";
 import { isMiniSitePublished, validMiniSiteSlug } from "./lib/miniSiteSeo";
 import { MEDIA_ENTRY_ID, MEDIA_LIMITS, mediaMime, mediaPurpose, mediaReferences } from "./lib/micrositeMediaModel";
-import { MEDIA_LEASE, MEDIA_STAGE_TTL, publicMediaForSite, validMediaBytes } from "./lib/micrositeMedia";
+import { MEDIA_LEASE, MEDIA_STAGE_TTL, publicMediaForSite, savedBrandingAsset, validMediaBytes } from "./lib/micrositeMedia";
 
 const assetId = v.id("micrositeMediaAssets");
 const storageId = v.id("_storage");
 const ready = v.object({ assetId, width: v.number(), height: v.number(), mime: mediaMime, bytes: v.number() });
 const read = v.object({ storageId, width: v.number(), height: v.number(), mime: mediaMime, bytes: v.number() });
-const section = v.union(v.literal("gallery"), v.literal("team"));
-const slot = v.union(v.literal("image"), v.literal("before"), v.literal("after"), v.literal("portrait"));
+const section = v.union(v.literal("gallery"), v.literal("team"), v.literal("branding"));
+const slot = v.union(v.literal("image"), v.literal("before"), v.literal("after"), v.literal("portrait"), v.literal("logo"), v.literal("hero"));
 
 function file(asset: Doc<"micrositeMediaAssets"> | null) {
   if (!asset?.storageId || !asset.mime || !asset.width || !asset.height || !asset.bytes) return null;
@@ -155,14 +155,20 @@ export const forDelivery = internalMutation({
     if (!validMiniSiteSlug(args.slug) || !MEDIA_ENTRY_ID.test(args.entry) || !MEDIA_ENTRY_ID.test(args.key)) return null;
     const site = await ctx.db.query("companySites").withIndex("by_slug", (q) => q.eq("slug", args.slug)).first();
     if (!site || !isMiniSitePublished(site) || site.mediaDeliverySuspended || !await ctx.db.get(site.companyId)) return null;
-    const view = await publicMediaForSite(ctx, site, args);
-    const projected = (args.section === "gallery" ? view.gallery : view.team).find(({ id }) => id === args.entry);
-    const image = projected && args.slot in projected ? projected[args.slot as keyof typeof projected] as unknown : null;
-    if (!image || typeof image !== "object" || !("url" in image) || typeof image.url !== "string" || !image.url.endsWith(`/${args.slot}/${args.key}`)) return null;
-    const entry = (args.section === "gallery" ? site.media?.gallery : site.media?.team)?.find(({ id }) => id === args.entry);
-    const ref = entry && args.slot in entry ? entry[args.slot as keyof typeof entry] as unknown : null;
-    if (!ref || typeof ref !== "object" || !("assetId" in ref)) return null;
-    const asset = await ctx.db.get(ref.assetId as Doc<"micrositeMediaAssets">["_id"]);
+    let asset;
+    if (args.section === "branding") {
+      if (args.entry !== "brand" || (args.slot !== "logo" && args.slot !== "hero")) return null;
+      asset = await savedBrandingAsset(ctx, site, args.slot);
+    } else {
+      const view = await publicMediaForSite(ctx, site, { section: args.section, entry: args.entry });
+      const projected = (args.section === "gallery" ? view.gallery : view.team).find(({ id }) => id === args.entry);
+      const image = projected && args.slot in projected ? projected[args.slot as keyof typeof projected] as unknown : null;
+      if (!image || typeof image !== "object" || !("url" in image) || typeof image.url !== "string" || !image.url.endsWith(`/${args.slot}/${args.key}`)) return null;
+      const entry = (args.section === "gallery" ? site.media?.gallery : site.media?.team)?.find(({ id }) => id === args.entry);
+      const ref = entry && args.slot in entry ? entry[args.slot as keyof typeof entry] as unknown : null;
+      if (!ref || typeof ref !== "object" || !("assetId" in ref)) return null;
+      asset = await ctx.db.get(ref.assetId as Doc<"micrositeMediaAssets">["_id"]);
+    }
     const result = file(asset);
     if (!result || asset?.publicKey !== args.key) return null;
     const now = Date.now();

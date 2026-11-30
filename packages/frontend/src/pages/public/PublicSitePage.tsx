@@ -123,6 +123,7 @@ interface SiteData {
   serviceArea: string;
   additionalServiceAreas: string[];
   logoUrl?: string | null;
+  managedLogo?: boolean;
   heroImageUrl?: string | null;
   services: string[];
   publicEmail?: string | null;
@@ -266,7 +267,7 @@ export function MiniSiteContent({
               <img
                 src={site.logoUrl}
                 alt={site.brandName}
-                className="h-9 w-9 shrink-0 rounded-lg object-cover"
+                className={site.managedLogo ? "h-9 w-auto max-w-[5rem] shrink-0 object-contain sm:max-w-[8rem]" : "h-9 w-9 shrink-0 rounded-lg object-cover"}
               />
             ) : (
               <div className="h-9 w-9 shrink-0 rounded-lg bg-primary-600 site-accent-fill flex items-center justify-center">
@@ -484,7 +485,7 @@ function HeroSection({
           <img
             src={site.logoUrl}
             alt={site.brandName}
-            className="h-20 w-auto mx-auto mb-6 object-contain"
+            className={site.managedLogo ? "mx-auto mb-6 h-20 w-auto max-w-[70%] object-contain" : "h-20 w-auto mx-auto mb-6 object-contain"}
           />
         )}
         <h1 className={`${boldHero ? "text-5xl sm:text-6xl" : "text-4xl sm:text-5xl"} font-extrabold tracking-tight mb-4`}>

@@ -2068,6 +2068,15 @@
     "download": "Download {{title}} as PDF",
     "downloadPdf": "Download PDF"
   },
+  "siteBranding": {
+    "heading": "Brand images",
+    "logo": "Company logo",
+    "hero": "Hero image",
+    "help": "Choose images from your device. Preview your changes, then save to update your site. If your site is published, saved changes go live.",
+    "advanced": "Use an image URL for {{label}}",
+    "readyToSave": "Upload ready. Save changes to keep this image.",
+    "saved": "Saved image"
+  },
   "miniSiteMedia": {
     "editorNavigation": "My Site sections",
     "business": "Business details",

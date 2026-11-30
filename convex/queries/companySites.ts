@@ -8,7 +8,7 @@ import { miniSiteSectionEnabled, publicMiniSiteSections, publicMiniSiteSectionsV
 import { listPublicCompanyAddOns, publicCompanyAddOnValidator } from "../lib/publicCompanyAddOns";
 import { publicMiniSitePresentation, publicMiniSitePresentationValidator } from "../lib/miniSitePresentation";
 import { publicMicrositeMedia } from "../lib/micrositeMediaModel";
-import { publicMediaForSite } from "../lib/micrositeMedia";
+import { publicBrandingUrl, publicMediaForSite } from "../lib/micrositeMedia";
 import { publicResources } from "../lib/micrositeResourcesModel";
 import { projectedResources } from "../lib/micrositeResources";
 
@@ -45,6 +45,7 @@ export const getBySlug = query({
     additionalServiceAreas: v.array(v.string()),
     logoUrl: v.union(v.string(), v.null()),
     heroImageUrl: v.union(v.string(), v.null()),
+    managedLogo: v.optional(v.boolean()),
     publicRequestToken: v.union(v.string(), v.null()),
     services: v.array(v.string()),
     publicEmail: v.union(v.string(), v.null()),
@@ -67,7 +68,12 @@ export const getBySlug = query({
     const company = await ctx.db.get(site.companyId);
     if (!company) return null;
     const presentation = publicMiniSitePresentation(site.presentation, site.services ?? [], site.sections);
-    const media = site.media ? await publicMediaForSite(ctx, site) : undefined;
+    const branding = site.media?.branding;
+    const [media, logoUrl, heroImageUrl] = await Promise.all([
+      site.media ? publicMediaForSite(ctx, site) : undefined,
+      branding?.logo ? publicBrandingUrl(ctx, site, "logo") : site.logoUrl ?? null,
+      branding?.hero ? publicBrandingUrl(ctx, site, "hero") : site.heroImageUrl ?? null,
+    ]);
     const resources = site.resources ? await projectedResources(ctx, site) : [];
 
     // Explicit public mini-site fields only. Company profile contact details
@@ -82,8 +88,9 @@ export const getBySlug = query({
       additionalServiceAreas: miniSiteSectionEnabled(site.sections, "serviceArea")
         ? normalizedAdditionalAreas(site.additionalServiceAreas ?? [], site.serviceArea)
         : [],
-      logoUrl: site.logoUrl ?? null,
-      heroImageUrl: site.heroImageUrl ?? null,
+      logoUrl,
+      heroImageUrl,
+      ...(branding?.logo && logoUrl ? { managedLogo: true } : {}),
       publicRequestToken: company.publicRequestToken ?? null,
       services: miniSiteSectionEnabled(site.sections, "services") ? site.services ?? [] : [],
       publicEmail: site.publicEmail ?? null,

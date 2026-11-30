@@ -5,7 +5,7 @@ import { v, type Infer } from "convex/values";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { MEDIA_LIMITS, mediaMime, type MediaPurpose } from "./lib/micrositeMediaModel";
+import { mediaImageProfile, mediaMime, type MediaPurpose } from "./lib/micrositeMediaModel";
 import { validMediaBytes } from "./lib/micrositeMedia";
 
 const assetId = v.id("micrositeMediaAssets");
@@ -41,24 +41,23 @@ function assertStaticContainer(input: Buffer, mime: Infer<typeof mediaMime>) {
 export async function normalizeMedia(input: Buffer, purpose: MediaPurpose, mime: Infer<typeof mediaMime>): Promise<Omit<ImageInfo, "bytes"> & { data: Buffer }> {
   if (!validMediaBytes(input.length)) throw new Error("Image exceeds the upload size limit.");
   assertStaticContainer(input, mime);
-  const edge = purpose === "portrait" ? MEDIA_LIMITS.portraitEdge : MEDIA_LIMITS.galleryEdge;
+  const { edge, target } = mediaImageProfile(purpose);
   const decoder = sharp(input, { limitInputPixels: edge * edge, failOn: "warning", animated: false });
   const info = await decoder.metadata();
   if (info.format !== formats[mime] || (info.pages ?? 1) !== 1 || !info.width || !info.height ||
     info.width > edge || info.height > edge) throw new Error("Image type or dimensions do not match the prepared photo.");
   const outputMime = mime === "image/jpeg" ? "image/jpeg" : "image/webp";
-  const target = purpose === "portrait" ? MEDIA_LIMITS.portraitTargetBytes : MEDIA_LIMITS.galleryTargetBytes;
   const qualities = input.length > target ? [60, 50, 42] : [82, 72, 62];
   let fallback: Omit<ImageInfo, "bytes"> & { data: Buffer } | undefined;
   for (const quality of qualities) {
     // Sharp strips source metadata by default. Rotate first so orientation survives.
     const image = decoder.clone().rotate().toColourspace("srgb");
-    const output = await (outputMime === "image/jpeg" ? image.jpeg({ quality }) : image.webp({ quality })).toBuffer({ resolveWithObject: true });
+    const output = await (outputMime === "image/jpeg" ? image.jpeg({ quality }) : image.webp({ quality, lossless: purpose === "logo" && quality === qualities[0] })).toBuffer({ resolveWithObject: true });
     if (!validMediaBytes(output.data.length)) continue;
     const result: Omit<ImageInfo, "bytes"> & { data: Buffer } = {
       data: output.data, mime: outputMime, width: output.info.width, height: output.info.height,
     };
-    if (output.data.length <= target) return result;
+    if (output.data.length <= target || (purpose === "logo" && quality === qualities[0])) return result;
     if (!fallback || output.data.length < fallback.data.length) fallback = result;
   }
   if (fallback) return fallback;

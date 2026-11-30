@@ -2069,6 +2069,15 @@
     "download": "Descargar {{title}} en PDF",
     "downloadPdf": "Descargar PDF"
   },
+  "siteBranding": {
+    "heading": "Imágenes de marca",
+    "logo": "Logotipo de la empresa",
+    "hero": "Imagen de portada",
+    "help": "Elige imágenes de tu dispositivo. Previsualiza los cambios y guárdalos para actualizar tu sitio. Si tu sitio está publicado, los cambios guardados se harán públicos.",
+    "advanced": "Usar una URL de imagen para {{label}}",
+    "readyToSave": "Imagen cargada. Guarda los cambios para conservarla.",
+    "saved": "Imagen guardada"
+  },
   "miniSiteMedia": {
     "editorNavigation": "Secciones de Mi sitio",
     "business": "Datos de la empresa",
