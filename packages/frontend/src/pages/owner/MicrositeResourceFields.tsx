@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useMutation } from "convex/react";
+import { ConvexError } from "convex/values";
 import { useTranslation } from "react-i18next";
 import { api } from "../../../../../convex/_generated/api";
 import type { Id } from "../../../../../convex/_generated/dataModel";
@@ -8,6 +9,15 @@ import { useCanonicalResourceUpload } from "@/components/documents/useCanonicalR
 import { resourceSiteUrl } from "@/components/documents/resourceModel";
 import { fetchResourceBlob } from "@/components/documents/resourceTransfer";
 import { OrderButtons } from "./MiniSiteSectionEditor";
+import { LEGACY_PUBLIC_PDF_BYTES } from "@/lib/micrositePdfContract";
+
+const MiB = 1024 * 1024;
+const errorKey = {
+  PDF_VERSION_UNAVAILABLE: "versionUnavailable",
+  PDF_SIZE_UNAVAILABLE: "tooLarge",
+  PDF_RETRY_LIMIT: "retryLimit",
+  PDF_CHECK_CAPACITY: "capacity",
+} as const;
 
 export type PickerResource = {
   id: Id<"companyResources">; title: string; filename: string; bytes: number; mime: string;
@@ -15,11 +25,13 @@ export type PickerResource = {
   state: "unchecked" | "checking" | "passed" | "rejected" | "unavailable";
 };
 
-export function MicrositeResourceFields({ sessionToken, entries, rows, published, onChange }: {
+export function MicrositeResourceFields({ sessionToken, entries, rows, published, uploadLimit = LEGACY_PUBLIC_PDF_BYTES, onChange }: {
   sessionToken: string; entries: ResourceEntry[]; rows: PickerResource[] | undefined; published: ResourceEntry[];
+  uploadLimit?: number;
   onChange: (update: (entries: ResourceEntry[]) => ResourceEntry[]) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const fileHelp = useId();
   const [mode, setMode] = useState<"choose" | "upload" | null>(null);
   const [search, setSearch] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -27,6 +39,15 @@ export function MicrositeResourceFields({ sessionToken, entries, rows, published
   const [busy, setBusy] = useState(false);
   const [acknowledged, setAcknowledged] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
+  const [transfer, setTransfer] = useState<number | "preparing" | "validating" | null>(null);
+  const [uploaded, setUploaded] = useState(false);
+  const limit = uploadLimit / MiB;
+  const sizeLabel = (bytes: number) => {
+    const unit = bytes >= MiB ? "MiB" : "KiB";
+    const amount = new Intl.NumberFormat(i18n.resolvedLanguage, { maximumFractionDigits: 1 }).format(bytes / (unit === "MiB" ? MiB : 1024));
+    return `${amount} ${unit}`;
+  };
+  const tooLargeToCheck = (row: PickerResource) => row.bytes > uploadLimit && !["passed", "checking", "rejected"].includes(row.state);
   const request = useMutation(api.micrositeResources.requestInspection);
   const approve = useMutation(api.micrositeResources.approve);
   const upload = useCanonicalResourceUpload();
@@ -48,23 +69,38 @@ export function MicrositeResourceFields({ sessionToken, entries, rows, published
     setError("");
     setBusy(true);
     try { await operation(); }
-    catch { setError(t("miniSiteResources.actionFailed")); }
+    catch (failure) {
+      const code = failure instanceof ConvexError ? failure.data : undefined;
+      setError(typeof code === "string" && Object.prototype.hasOwnProperty.call(errorKey, code)
+        ? errorKey[code as keyof typeof errorKey] : "actionFailed");
+    }
     finally { setBusy(false); }
   };
 
   const uploadFile = () => perform(async () => {
-    if (!file || !title.trim() || file.size < 1 || file.size > PDF_LIMITS.bytes || !/\.pdf$/i.test(file.name)) {
-      setError(t("miniSiteResources.choosePdf"));
-      return;
-    }
+    if (!title.trim()) { setError("titleRequired"); return; }
+    if (!file || !/\.pdf$/i.test(file.name) || (file.type && file.type !== "application/pdf")) { setError("pdfRequired"); return; }
+    if (file.size < 1) { setError("invalidUpload"); return; }
+    if (file.size > uploadLimit) { setError("tooLarge"); return; }
     const name = title.trim();
-    const id = await upload({
-      sessionToken, requestId: crypto.randomUUID(), file, title: name,
-      signal: AbortSignal.timeout(90_000), progress: () => {}, validating: () => {},
-    });
-    add(id as Id<"companyResources">, name);
-    setFile(null);
-    setTitle("");
+    let validating = false;
+    setUploaded(false);
+    setTransfer("preparing");
+    try {
+      const id = await upload({
+        sessionToken, requestId: crypto.randomUUID(), file, title: name,
+        signal: AbortSignal.timeout(90_000), progress: (fraction) => setTransfer(fraction),
+        validating: () => { validating = true; setTransfer("validating"); },
+      });
+      add(id as Id<"companyResources">, name);
+      setFile(null);
+      setTitle("");
+      setUploaded(true);
+    } catch {
+      setError(validating ? "invalidUpload" : "interrupted");
+    } finally {
+      setTransfer(null);
+    }
   });
 
   const downloadPrivate = (row: PickerResource) => perform(async () => {
@@ -80,7 +116,7 @@ export function MicrositeResourceFields({ sessionToken, entries, rows, published
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
   });
 
-  return <div className="space-y-3">
+  return <div className="min-w-0 space-y-3">
     <p className="text-sm text-gray-600">{t("miniSiteResources.help")}</p>
     <div className="flex flex-wrap gap-2">
       <button type="button" className="btn-secondary touch-target" disabled={full || busy}
@@ -88,8 +124,11 @@ export function MicrositeResourceFields({ sessionToken, entries, rows, published
       <button type="button" className="btn-secondary touch-target" disabled={full || busy}
         onClick={() => setMode(mode === "upload" ? null : "upload")}>{t("miniSiteResources.upload")}</button>
     </div>
-    {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-    {busy && <p role="status" className="text-sm text-gray-600">{t("miniSiteResources.working")}</p>}
+    {error && <p role="alert" className="break-words text-sm text-red-700">{t(`miniSiteResources.${error}`, { limit })}</p>}
+    {uploaded && !busy && !error && <p role="status" className="text-sm text-gray-600">{t("miniSiteResources.uploadSaved")}</p>}
+    {busy && <p role="status" className="text-sm text-gray-600">{t(transfer === "validating" ? "resourcesHub.validating"
+      : transfer !== null ? "miniSiteResources.uploading" : "miniSiteResources.working")}</p>}
+    {typeof transfer === "number" && <progress className="w-full" aria-label={t("miniSiteResources.uploading")} max={1} value={transfer} />}
     {mode === "choose" && <div className="space-y-2 rounded-lg border border-gray-200 p-3">
       <label className="block text-sm">{t("miniSiteResources.search")}<input className="input-field" value={search}
         onChange={(event) => setSearch(event.target.value)} /></label>
@@ -97,20 +136,27 @@ export function MicrositeResourceFields({ sessionToken, entries, rows, published
         : !filtered?.length ? <p className="text-sm">{t("miniSiteResources.noDocuments")}</p>
         : <ul className="max-h-72 space-y-2 overflow-auto">{filtered.map((row) => <li key={row.id}
           className="flex flex-wrap items-center justify-between gap-2 rounded border p-2">
-          <div className="min-w-0 break-words"><p className="font-medium">{row.title}</p><p className="text-xs text-gray-600">
-            {row.mime === "application/pdf" ? "PDF" : row.mime} · {Math.ceil(row.bytes / 1024)} KB
+          <div className="min-w-0 [overflow-wrap:anywhere]"><p className="font-medium">{row.title}</p><p className="text-xs text-gray-600">
+            {row.filename} · {row.mime === "application/pdf" ? "PDF" : row.mime} · {sizeLabel(row.bytes)}
           </p></div>
-          <button type="button" className="btn-secondary touch-target" disabled={full || selected.has(row.id) || !row.eligible}
+          {row.mime === "application/pdf" && (tooLargeToCheck(row) || row.bytes > PDF_LIMITS.bytes) &&
+            <p className="w-full text-xs text-gray-600">{t("miniSiteResources.privateTooLarge", { limit })}</p>}
+          <button type="button" className="btn-secondary touch-target" disabled={full || selected.has(row.id) || !row.eligible || tooLargeToCheck(row)}
             onClick={() => add(row.id, row.title)}>{t(selected.has(row.id) ? "miniSiteResources.selected"
-              : row.eligible ? "miniSiteResources.select" : "miniSiteResources.ineligible")}</button>
+              : row.eligible && !tooLargeToCheck(row) ? "miniSiteResources.select" : "miniSiteResources.ineligible")}</button>
         </li>)}</ul>}
     </div>}
     {mode === "upload" && <div className="space-y-2 rounded-lg border border-gray-200 p-3">
       <p className="text-sm text-gray-600">{t("miniSiteResources.canonicalHelp")}</p>
       <label className="block text-sm">{t("miniSiteResources.title")}<input className="input-field" disabled={busy}
         maxLength={PDF_LIMITS.title} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-      <label className="block text-sm">{t("miniSiteResources.choosePdf")}<input className="block max-w-full" disabled={busy}
-        type="file" accept="application/pdf,.pdf" onChange={(event) => setFile(event.target.files?.[0] ?? null)} /></label>
+      <p id={fileHelp} className="text-sm text-gray-600">{t("miniSiteResources.choosePdf", { limit })}</p>
+      <label className="block min-w-0 text-sm">{t("miniSiteResources.file")}<input className="block min-h-11 w-full min-w-0 max-w-full" disabled={busy}
+        type="file" accept="application/pdf,.pdf" aria-describedby={fileHelp} onChange={(event) => {
+          setFile(event.target.files?.[0] ?? null);
+          setError("");
+        }} /></label>
+      {file && <p className="text-sm [overflow-wrap:anywhere]">{file.name} · {sizeLabel(file.size)}</p>}
       <button type="button" className="btn-primary touch-target" disabled={busy} onClick={() => void uploadFile()}>
         {t("miniSiteResources.upload")}
       </button>
@@ -123,7 +169,10 @@ export function MicrositeResourceFields({ sessionToken, entries, rows, published
         : approved ? "approved" : entry.approval && row.state === "unchecked" ? "reapproval" : row.state;
       return <fieldset key={entry.id} className="min-w-0 space-y-2 rounded-lg border border-gray-200 p-3">
         <legend className="max-w-full break-words px-1 font-semibold">{row?.title ?? entry.title}</legend>
+        {row && <p className="text-xs text-gray-600 [overflow-wrap:anywhere]">{row.filename} · {sizeLabel(row.bytes)}</p>}
         <p className="text-sm text-gray-600" aria-live="polite">{t(`miniSiteResources.${status}`)}</p>
+        {row && tooLargeToCheck(row) && <p className="text-sm text-gray-600">{t("miniSiteResources.privateTooLarge", { limit })}</p>}
+        {row?.state === "unavailable" && !row.canRetry && <p className="text-sm text-gray-600">{t("miniSiteResources.retryLimit")}</p>}
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={entry.enabled}
             onChange={(event) => change(entry.id, { enabled: event.target.checked })} />{t("miniSiteMedia.showEntry")}</label>
@@ -142,10 +191,10 @@ export function MicrositeResourceFields({ sessionToken, entries, rows, published
           onChange={(event) => change(entry.id, { description: event.target.value })} /></label>
         {row && <button type="button" className="btn-secondary touch-target" disabled={busy}
           onClick={() => void downloadPrivate(row)}>{t("miniSiteResources.privateDownload")}</button>}
-        {row?.eligible && (row.state === "unchecked" || (row.state === "unavailable" && row.canRetry)) &&
+        {row?.eligible && !tooLargeToCheck(row) && (row.state === "unchecked" || (row.state === "unavailable" && row.canRetry)) &&
           <button type="button" className="btn-secondary touch-target" disabled={busy}
             onClick={() => void perform(() => request({ sessionToken, resourceId: row.id, designate: true }))}>
-            {t("miniSiteResources.check")}
+            {t(row.state === "unavailable" ? "miniSiteResources.retryCheck" : "miniSiteResources.check")}
           </button>}
         {row?.eligible && row.version && !approved && <div className="space-y-2">
           <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox"

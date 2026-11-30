@@ -168,6 +168,56 @@ describe("microsite section configuration", () => {
 });
 
 describe("canonical public PDFs", () => {
+  it("gates larger inspections during rollout and preserves their exact approved bytes after closing admission", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.stubEnv("CONVEX_SITE_URL", "https://test.convex.site");
+    vi.stubEnv("MICROSITE_PDF_ENABLE_LARGER_FILES", undefined);
+    try {
+      const { test, owner, otherOwner, companyId } = await fixture();
+      const pub = api.micrositeResources;
+      const ops = internal.micrositeResources;
+      const session = { sessionToken: owner.sessionToken };
+      const content = Buffer.alloc(PDF_LIMITS.bytes, 0x20);
+      content.write("%PDF-1.4\n");
+      content.write("%%EOF\n", content.length - 6);
+      const storageId = await test.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(content)], { type: "application/pdf" })));
+      const resourceId = await test.run((ctx) => ctx.db.insert("companyResources", {
+        companyId, storageId, title: "Welcome packet", originalFileName: "welcome.pdf", mimeType: "application/pdf",
+        sizeBytes: content.length, createdAt: 1, updatedAt: 1, status: "active", createdByUserId: owner.userId,
+        updatedByUserId: owner.userId, lastUploadRequestId: "large-pdf",
+      }));
+      const args = { ...session, resourceId, designate: true as const };
+      expect(await test.query(pub.uploadLimit, session)).toBe(10 * 1024 * 1024);
+      expect(await test.query(pub.list, session)).toMatchObject([{ id: resourceId, eligible: false }]);
+      await expect(test.mutation(pub.requestInspection, args)).rejects.toThrow("PDF_SIZE_UNAVAILABLE");
+      expect(await test.run((ctx) => ctx.db.query("micrositePdfInspections").collect())).toHaveLength(0);
+      vi.stubEnv("MICROSITE_PDF_ENABLE_LARGER_FILES", "true");
+      expect(await test.query(pub.uploadLimit, session)).toBe(PDF_LIMITS.bytes);
+      expect(await test.query(pub.list, session)).toMatchObject([{ id: resourceId, eligible: true }]);
+      await expect(test.mutation(pub.requestInspection, { ...args, sessionToken: otherOwner.sessionToken })).rejects.toThrow("PDF_VERSION_UNAVAILABLE");
+      await test.run((ctx) => ctx.db.patch(resourceId, { sizeBytes: content.length + 1 }));
+      await expect(test.mutation(pub.requestInspection, args)).rejects.toThrow("PDF_VERSION_UNAVAILABLE");
+      await test.run((ctx) => ctx.db.patch(resourceId, { sizeBytes: content.length }));
+      await test.mutation(pub.requestInspection, args);
+      const job = (await test.run((ctx) => ctx.db.query("micrositePdfInspections").first()))!;
+      const claim = { jobId: job._id, nonce: job.nonce! };
+      expect(await test.mutation(ops.claimTransfer, claim)).toEqual({ storageId, bytes: content.length });
+      await test.mutation(ops.finish, { ...claim, status: "passed" });
+      const [row] = await test.query(pub.list, session);
+      const approval = await test.mutation(pub.approve, { ...session, resourceId, expectedVersion: row.version!, acknowledged: true });
+      await test.mutation(api.mutations.companySites.upsertSite, {
+        ...siteFields, ...owner, companyId, isPublished: true, sections: [{ id: "resources", enabled: true }],
+        resources: [{ id: "packet", title: "Welcome packet", description: "", resourceId, enabled: true, approval }],
+      });
+      vi.stubEnv("MICROSITE_PDF_ENABLE_LARGER_FILES", undefined);
+      const site = (await test.query(api.queries.companySites.getBySlug, { slug: siteFields.slug }))!;
+      const response = await test.fetch(new URL(site.resources![0].url!).pathname);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("X-Robots-Tag")).toBe("noindex");
+      expect(Buffer.from(await response.arrayBuffer()).equals(content)).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
+
   it("requires owner designation, a passed check, version approval, and a visible saved entry", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     vi.stubEnv("CONVEX_SITE_URL", "https://test.convex.site");
@@ -244,7 +294,7 @@ describe("canonical public PDFs", () => {
       expect((await test.fetch(path)).status).toBe(404);
       await expect(test.mutation(pub.approve, { ...staff, expectedVersion: row.version!, acknowledged: true })).rejects.toThrow();
       await test.mutation(ops.setInspectionSuspension, { suspended: true });
-      await expect(test.mutation(pub.requestInspection, { ...staff, designate: true })).rejects.toThrow("temporarily unavailable");
+      await expect(test.mutation(pub.requestInspection, { ...staff, designate: true })).rejects.toThrow("PDF_CHECK_CAPACITY");
       await test.mutation(ops.setInspectionSuspension, { suspended: false });
       await test.mutation(pub.requestInspection, { ...staff, designate: true });
       const newJob = (await test.run((ctx) => ctx.db.query("micrositePdfInspections").collect()))

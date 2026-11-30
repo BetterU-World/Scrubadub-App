@@ -93,6 +93,8 @@ export function SiteSetupPage() {
     sessionToken && (resourcePanel || previewOpen)
       ? { sessionToken, selected: resourceEntries.map(({ resourceId }) => resourceId) }
       : "skip");
+  const documentUploadLimit = useQuery(api.micrositeResources.uploadLimit,
+    sessionToken && resourcePanel ? { sessionToken } : "skip");
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -567,7 +569,7 @@ export function SiteSetupPage() {
             setResourcePanel(id === "resources");
           }}
           settings={{
-            resources: <MicrositeResourceFields entries={resourceEntries} rows={documentRows} sessionToken={sessionToken}
+            resources: <MicrositeResourceFields entries={resourceEntries} rows={documentRows} sessionToken={sessionToken} uploadLimit={documentUploadLimit}
               published={sitePublished && !site?.mediaDeliverySuspended && site?.sections?.some(({ id, enabled }) => id === "resources" && enabled) ? site.resources ?? [] : []}
               onChange={(update) => { setResourceEntries(update); markDirty(); }} />,
             gallery: <GalleryFields entries={media.gallery} images={images} onChange={(update) => {

@@ -1,3 +1,5 @@
+import { PDF_LIMITS } from "../src/lib/micrositePdfContract.js";
+
 // Runs in the disposable guest. Parser data and diagnostics stay on its temporary filesystem.
 export const pdfPublicationPolicy = String.raw`
 import json, re, subprocess, sys, tempfile
@@ -85,7 +87,7 @@ def validate_objects(document):
             pending.extend(item)
 
 try:
-    if not (0 < INPUT.stat().st_size <= 10 * 1024 * 1024):
+    if not (0 < INPUT.stat().st_size <= ${PDF_LIMITS.bytes}):
         raise Rejected()
     with INPUT.open('rb') as pdf:
         if not re.fullmatch(rb'%PDF-[12]\.[0-9]', pdf.read(8)):
