@@ -43,13 +43,16 @@ try {
     await pipeline(file.toStream(), createWriteStream(destination));
   }
   const handlerUrl = pathToFileURL(path.join(bundle, output.handler)).href;
-  // Vercel disables require(esm) by default; the worker deployment opts in for the pinned SDK.
-  const invocation = spawnSync(process.execPath, ["--experimental-require-module", "--input-type=module", "-e", `
+  // Match both a preview without require(esm) and production with the SDK compatibility flag.
+  for (const flag of ["--no-experimental-require-module", "--experimental-require-module"]) {
+    const invocation = spawnSync(process.execPath, [flag, "--input-type=module", "-e", `
     import assert from "node:assert/strict";
     const { default: handler } = await import(process.argv[1]);
-    process.env.MICROSITE_PDF_WORKER_KEY = "test-key-for-bundled-function-authentication";
+    const key = "test-key-for-bundled-function-authentication";
     globalThis.fetch = () => assert.fail("Unauthenticated requests must not transfer a file");
-    for (const headers of [{}, { authorization: "Bearer invalid" }]) {
+    for (const [configured, headers] of [[false, {}], [true, {}], [true, { authorization: "Bearer invalid" }]]) {
+      if (configured) process.env.MICROSITE_PDF_WORKER_KEY = key;
+      else delete process.env.MICROSITE_PDF_WORKER_KEY;
       const responseHeaders = new Map();
       const response = {
         setHeader: (key, value) => responseHeaders.set(key, value),
@@ -60,10 +63,29 @@ try {
       assert.equal(responseHeaders.get("Cache-Control"), "no-store");
       assert.equal(responseHeaders.get("X-Robots-Tag"), "noindex");
     }
+    if (process.features.require_module) {
+      process.env.MICROSITE_PDF_CONVEX_ORIGIN = "https://convex.example.test";
+      process.env.MICROSITE_PDF_SNAPSHOT_ID = "snap_test";
+      let transfers = 0;
+      globalThis.fetch = async (url) => {
+        assert.equal(url.href, "https://convex.example.test/internal/microsite-pdf");
+        transfers++;
+        return new Response(null, { status: 404 });
+      };
+      await handler({
+        method: "POST", headers: { authorization: "Bearer " + key },
+        body: { jobId: "a".repeat(24), nonce: "01234567-0123-0123-0123-0123456789ab" },
+      }, {
+        setHeader() {},
+        end: body => assert.equal(JSON.parse(body).status, "unavailable"),
+      });
+      assert.equal(transfers, 1, "Packaged SDK must load for an authenticated request before its stubbed transfer");
+    }
   `, handlerUrl], { encoding: "utf8" });
-  assert.ifError(invocation.error);
-  assert.equal(invocation.status, 0, invocation.stderr);
-  console.log("Packaged PDF Function loaded and rejected missing and invalid worker authorization.");
+    assert.ifError(invocation.error);
+    assert.equal(invocation.status, 0, `${flag}: ${invocation.stderr}`);
+  }
+  console.log("Packaged PDF Function rejected unauthorized requests in both runtimes and loaded the SDK for an authorized stubbed transfer.");
 } finally {
   await rm(bundle, { force: true, recursive: true });
 }

@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { timingSafeEqual } from "node:crypto";
-import { Sandbox } from "@vercel/sandbox";
+import type { Sandbox } from "@vercel/sandbox";
 import { pdfPublicationPolicy } from "./_pdfPublicationPolicy.js";
 import { PDF_INSPECTOR, PDF_LIMITS, PDF_POLICY } from "../src/lib/micrositePdfContract.js";
 
@@ -56,6 +56,8 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
     const site = new URL(process.env.MICROSITE_PDF_CONVEX_ORIGIN ?? "");
     if (!/^snap_[A-Za-z0-9]+$/.test(snapshotId) || site.protocol !== "https:" || site.pathname !== "/" ||
       site.username || site.password || site.search || site.hash) throw new Error("Worker unavailable");
+    // Load the SDK only for a validated worker request. Previews can reject requests without its Node runtime flag.
+    const { Sandbox } = await import("@vercel/sandbox");
     // Claim the authorized generation before launching any metered sandbox.
     const file = await fetch(new URL("/internal/microsite-pdf", site), {
       headers: { Authorization: `Bearer ${key}`, "X-Inspection-Job": body.jobId, "X-Inspection-Nonce": body.nonce },
