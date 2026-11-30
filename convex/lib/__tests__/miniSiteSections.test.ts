@@ -296,6 +296,9 @@ describe("managed microsite media", () => {
     };
     const logo = await upload("logo", "branding-logo");
     const hero = await upload("hero", "branding-hero");
+    const stagedLogo = await test.run((ctx) => ctx.db.get(logo.assetId));
+    const stagedLogoPath = `/microsite-media/${siteFields.slug}/branding/brand/logo/${stagedLogo!.publicKey}`;
+    expect((await test.fetch(stagedLogoPath)).status).toBe(404);
     expect(await lookup()).toMatchObject({ logoUrl: legacyLogo, heroImageUrl: legacyHero });
     expect(await test.action(api.micrositeMediaFiles.preview, { sessionToken: otherOwner.sessionToken, assetId: logo.assetId })).toBeNull();
     await expect(save({ media: { ...EMPTY_MEDIA, branding: { logo: hero } } })).rejects.toThrow("unavailable");
@@ -310,6 +313,10 @@ describe("managed microsite media", () => {
     expect((await test.fetch(logoPath)).status).toBe(200);
     expect((await test.fetch(heroPath)).status).toBe(200);
     expect((await test.fetch(heroPath.replace("/hero/", "/logo/"))).status).toBe(404);
+    await save({ isPublished: false });
+    expect((await test.fetch(logoPath)).status).toBe(404);
+    expect((await test.fetch(heroPath)).status).toBe(404);
+    await save({ isPublished: true });
 
     const newLogo = await upload("logo", "new-branding-logo");
     expect((await test.fetch(logoPath)).status).toBe(200);

@@ -41,10 +41,20 @@ describe("public microsite generated copy", () => {
     const legacy = renderToStaticMarkup(createElement(MiniSiteContent, props));
     expect(legacy).not.toContain("data-site-appearance=");
     expect(legacy).toContain(templateId === "B" ? "bg-gray-950" : "bg-white");
-    const customized = renderToStaticMarkup(createElement(MiniSiteContent, { ...props, site: { ...site, appearance: { theme, accent: "#FFFFFF" } } }));
+    const logoUrl = "https://media.example.test/microsite-media/synthetic/branding/brand/logo/key";
+    const heroImageUrl = "https://media.example.test/microsite-media/synthetic/branding/brand/hero/key";
+    const customized = renderToStaticMarkup(createElement(MiniSiteContent, {
+      ...props,
+      site: { ...site, logoUrl, heroImageUrl, managedLogo: true, appearance: { theme, accent: "#8A245F" } },
+    }));
     expect(customized).toContain(`data-site-template="${templateId}"`);
     expect(customized).toContain(`data-site-appearance="${theme}"`);
-    expect(customized).toContain("--site-brand:#FFFFFF");
+    expect(customized).toContain("--site-brand:#8A245F");
+    const page = new DOMParser().parseFromString(customized, "text/html");
+    const logo = page.querySelector(`img[src="${logoUrl}"]`);
+    expect(logo?.classList.contains("object-contain")).toBe(true);
+    expect(logo?.classList.contains("object-cover")).toBe(false);
+    expect(customized).toContain(heroImageUrl);
     expect(customized).toContain("Authored biography");
   });
 
