@@ -341,6 +341,62 @@ describe("managed microsite media", () => {
     expect(await test.run((ctx) => ctx.db.system.get("_storage", retired!.storageId!))).toBeNull();
   });
 
+  it.each([
+    { slot: "logo", field: "logoUrl", opposite: "hero", oppositeField: "heroImageUrl" },
+    { slot: "hero", field: "heroImageUrl", opposite: "logo", oppositeField: "logoUrl" },
+  ] as const)("preserves $slot source precedence across legacy editor saves", async ({ slot, field, opposite, oppositeField }) => {
+    vi.stubEnv("CONVEX_SITE_URL", "https://media.example.test");
+    const { test, owner, companyId } = await fixture();
+    const save = (changes: { media?: MediaConfig; logoUrl?: string; heroImageUrl?: string; isPublished?: boolean; templateId?: "A" | "B" }) =>
+      test.mutation(api.mutations.companySites.upsertSite, { ...siteFields, ...owner, companyId, ...changes });
+    const lookup = () => test.query(api.queries.companySites.getBySlug, { slug: siteFields.slug });
+    const editor = () => test.query(api.queries.companySites.getMySite, { companyId, ...owner });
+    const upload = async (purpose: "logo" | "hero", requestId: string) => {
+      const { assetId } = await stage(test, owner.sessionToken, requestId, purpose);
+      return { assetId, alt: "" };
+    };
+    const first = await upload(slot, "precedence-first");
+    const other = await upload(opposite, "precedence-opposite");
+    const both = { [slot]: first, [opposite]: other };
+    const onlyOther = { [opposite]: other };
+    const legacyUrl = `https://images.example.test/${slot}.png`;
+    const staleOppositeUrl = `https://images.example.test/${opposite}.png`;
+    await save({ isPublished: false, media: { ...EMPTY_MEDIA, branding: both } });
+    expect(await lookup()).toBeNull();
+    await save({ isPublished: true });
+    const published = (await lookup())!;
+    const oldPath = new URL(published[field]!).pathname;
+    const otherPath = new URL(published[oppositeField]!).pathname;
+    expect((await test.fetch(oldPath)).status).toBe(200);
+
+    await save({ templateId: "B", media: EMPTY_MEDIA, [field]: legacyUrl, [oppositeField]: staleOppositeUrl });
+    expect(await lookup()).toMatchObject({ [field]: published[field], [oppositeField]: published[oppositeField] });
+    expect(await editor()).toMatchObject({ media: { branding: both } });
+
+    await save({ media: { ...EMPTY_MEDIA, branding: onlyOther }, [field]: legacyUrl });
+    expect(await lookup()).toMatchObject({ [field]: legacyUrl, [oppositeField]: published[oppositeField] });
+    expect((await test.fetch(oldPath)).status).toBe(404);
+    await save({ media: { ...EMPTY_MEDIA, branding: onlyOther } });
+    await save({ templateId: "A", media: EMPTY_MEDIA, [oppositeField]: staleOppositeUrl });
+    expect(await lookup()).toMatchObject({ [field]: null, [oppositeField]: published[oppositeField] });
+    expect((await editor())?.media?.branding?.[slot]).toBeUndefined();
+    expect((await test.fetch(oldPath)).status).toBe(404);
+
+    await save({ [field]: legacyUrl });
+    const replacement = await upload(slot, "precedence-replacement");
+    await save({ media: { ...EMPTY_MEDIA, branding: { ...onlyOther, [slot]: replacement } }, [field]: legacyUrl });
+    const updated = (await lookup())!;
+    const newPath = new URL(updated[field]!).pathname;
+    expect(newPath).not.toBe(oldPath);
+    expect(updated[oppositeField]).toBe(published[oppositeField]);
+    expect((await editor())?.[field]).toBeUndefined();
+    await save({ templateId: "B", [field]: legacyUrl, [oppositeField]: staleOppositeUrl });
+    expect(await lookup()).toMatchObject({ [field]: updated[field], [oppositeField]: published[oppositeField] });
+    expect((await test.fetch(newPath)).status).toBe(200);
+    expect((await test.fetch(otherPath)).status).toBe(200);
+    expect((await test.fetch(oldPath)).status).toBe(404);
+  });
+
   it("publishes ordered mixed entries, hides incomplete and disabled entries, and checks the exact slot on delivery", async () => {
     vi.stubEnv("CONVEX_SITE_URL", "https://media.example.test");
     const { test, owner, companyId } = await fixture();
