@@ -15,8 +15,8 @@ import { publicMiniSiteSections, resolveMiniSiteSections } from "../../../../../
 import { MiniSiteSectionEditor } from "./MiniSiteSectionEditor";
 import { BusinessHoursFields, ProfileFields, QuoteFields } from "./MiniSitePresentationFields";
 import { publicMiniSitePresentation, SITE_CONTENT_LIMITS, type MiniSitePresentation } from "../../../../../convex/lib/miniSitePresentation";
-import { EMPTY_MEDIA, projectMicrositeMedia, type MediaConfig } from "../../../../../convex/lib/micrositeMediaModel";
-import { GalleryFields, TeamFields } from "./MicrositeMediaFields";
+import { BRANDING_SLOTS, EMPTY_MEDIA, projectMicrositeMedia, type BrandingSlot, type MediaConfig, type MediaImage } from "../../../../../convex/lib/micrositeMediaModel";
+import { BrandingImageField, GalleryFields, TeamFields } from "./MicrositeMediaFields";
 import { MicrositeResourceFields } from "./MicrositeResourceFields";
 import type { ResourceEntry } from "../../../../../convex/lib/micrositeResourcesModel";
 import { legacySiteTheme, normalizeSiteAccent, type MiniSiteAppearance } from "../../../api/_miniSiteAppearance";
@@ -80,6 +80,15 @@ export function SiteSetupPage() {
   const [resourcePanel, setResourcePanel] = useState(false);
   const [mediaPanel, setMediaPanel] = useState<"gallery" | "team" | false>(false);
   const images = useMicrositeImages(sessionToken, media, previewOpen ? "all" : mediaPanel);
+  const brandingPreview = (slot: BrandingSlot, url: string) => {
+    const image = media.branding?.[slot];
+    return images.job(`@branding:${slot}`)?.previewUrl ?? (image ? images.source(image.assetId)?.url : url.trim());
+  };
+  const changeBranding = (slot: BrandingSlot, image: MediaImage | undefined, url: string) => {
+    (slot === "logo" ? setLogoUrl : setHeroImageUrl)(url);
+    setMedia((current) => ({ ...current, branding: { ...current.branding, [slot]: image } }));
+    markDirty();
+  };
   const documentRows = useQuery(api.micrositeResources.list,
     sessionToken && (resourcePanel || previewOpen)
       ? { sessionToken, selected: resourceEntries.map(({ resourceId }) => resourceId) }
@@ -183,7 +192,7 @@ export function SiteSetupPage() {
         metaDescription: metaDescription.trim() || undefined,
         sections,
         presentation: currentPresentation,
-        ...(site?.media || media.gallery.length || media.team.length ? { media } : {}),
+        ...(site?.media || media.branding || media.gallery.length || media.team.length ? { media } : {}),
         ...(site?.resources || resourceEntries.length ? { resources: resourceEntries } : {}),
       });
       images.markSaved();
@@ -517,35 +526,16 @@ export function SiteSetupPage() {
           </div>
         </fieldset>
 
-        {/* Logo URL */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            {t("siteBuilder.logoUrl")}{" "}
-            <span className="font-normal text-gray-400">({t("siteBuilder.optional")})</span>
-          </label>
-          <input
-            type="url"
-            className="input-field"
-            value={logoUrl}
-            onChange={(e) => { setLogoUrl(e.target.value); markDirty(); }}
-            placeholder="https://example.com/logo.png"
-          />
-        </div>
-
-        {/* Hero image URL */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            {t("siteBuilder.heroImageUrl")}{" "}
-            <span className="font-normal text-gray-400">({t("siteBuilder.optional")})</span>
-          </label>
-          <input
-            type="url"
-            className="input-field"
-            value={heroImageUrl}
-            onChange={(e) => { setHeroImageUrl(e.target.value); markDirty(); }}
-            placeholder="https://example.com/hero.jpg"
-          />
-        </div>
+        <fieldset className="min-w-0 space-y-3">
+          <legend className="text-sm font-semibold text-gray-900">{t("siteBranding.heading")}</legend>
+          <p className="text-sm text-gray-600">{t("siteBranding.help")}</p>
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+            {BRANDING_SLOTS.map((slot) => <BrandingImageField key={slot} slot={slot} image={media.branding?.[slot]}
+              url={slot === "logo" ? logoUrl : heroImageUrl} images={images}
+              onChange={(image) => changeBranding(slot, image, "")}
+              onUrlChange={(url) => changeBranding(slot, undefined, url)} />)}
+          </div>
+        </fieldset>
 
         {/* Meta description */}
         <div>
@@ -657,7 +647,8 @@ export function SiteSetupPage() {
                 gallery: sections.some(({ id, enabled }) => id === "gallery" && enabled),
                 team: sections.some(({ id, enabled }) => id === "team" && enabled),
               }, ({ assetId }) => images.source(assetId)),
-              logoUrl: logoUrl.trim(), heroImageUrl: heroImageUrl.trim(),
+              logoUrl: brandingPreview("logo", logoUrl), heroImageUrl: brandingPreview("hero", heroImageUrl),
+              managedLogo: Boolean(media.branding?.logo || images.job("@branding:logo")?.previewUrl),
               publicEmail: publicEmail.trim(), publicPhone: publicPhone.trim(),
             }}
             sections={publicMiniSiteSections(sections)}

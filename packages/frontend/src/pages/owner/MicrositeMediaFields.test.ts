@@ -12,7 +12,7 @@ it("creates independent photos from one selection and preserves the opposite slo
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const choose = vi.fn<MicrositeImageEditor["choose"]>();
   const images: MicrositeImageEditor = {
-    choose, remaining: 8, job: () => undefined, source: () => undefined,
+    choose, remaining: 8, job: () => undefined, source: () => undefined, isStaged: () => false,
     hasJobForEntry: () => false, retry: vi.fn(), removeJob: vi.fn(), blocked: false, markSaved: vi.fn(),
   };
   const host = document.createElement("div");

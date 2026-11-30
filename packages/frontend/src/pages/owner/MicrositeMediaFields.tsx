@@ -1,26 +1,29 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { galleryImages, MEDIA_LIMITS, type GalleryEntry, type MediaImage, type TeamEntry } from "../../../../../convex/lib/micrositeMediaModel";
+import { galleryImages, MEDIA_LIMITS, type BrandingSlot, type GalleryEntry, type MediaImage, type TeamEntry } from "../../../../../convex/lib/micrositeMediaModel";
 import { PHOTO_ACCEPT } from "@/lib/prepareMicrositeImage";
 import { OrderButtons } from "./MiniSiteSectionEditor";
 import type { MicrositeImageEditor } from "./useMicrositeImages";
 
 type Slot = "image" | "before" | "after" | "portrait";
 
-function ImageField({ id, slot, image, images, onChange, canAdd = true }: {
-  id: string; slot: Slot; image?: MediaImage; images: MicrositeImageEditor; onChange: (image?: MediaImage) => void; canAdd?: boolean;
+function ImageField({ id, slot, image, images, onChange, canAdd = true, legacyUrl }: {
+  id: string; slot: Slot | BrandingSlot; image?: MediaImage; images: MicrositeImageEditor; onChange: (image?: MediaImage) => void; canAdd?: boolean; legacyUrl?: string;
 }) {
   const { t } = useTranslation();
   const key = `${id}:${slot}`;
   const job = images.job(key);
   const source = image && images.source(image.assetId);
-  const label = t(`miniSiteMedia.slots.${slot}`);
-  const inputLabel = t(image ? "miniSiteMedia.replaceImage" : "miniSiteMedia.chooseImage", { label });
+  const branding = slot === "logo" || slot === "hero";
+  const label = t(branding ? `siteBranding.${slot}` : `miniSiteMedia.slots.${slot}`);
+  const inputLabel = t(image || legacyUrl ? "miniSiteMedia.replaceImage" : "miniSiteMedia.chooseImage", { label });
+  const previewUrl = job?.previewUrl ?? source?.url ?? (!image ? legacyUrl : undefined);
   return (
-    <div className="min-w-0 rounded-lg border border-gray-200 p-3">
+    <div role="group" aria-label={label} className="min-w-0 rounded-lg border border-gray-200 p-3">
       <p className="mb-2 text-sm font-semibold text-gray-900">{label}</p>
-      {source && <img src={source.url} alt={image?.alt ?? ""} width={source.width} height={source.height} className="mb-2 max-h-36 w-full rounded-md bg-gray-50 object-contain" />}
+      {previewUrl && <img src={previewUrl} alt={branding ? label : image?.alt ?? ""} width={job?.previewUrl ? undefined : source?.width} height={job?.previewUrl ? undefined : source?.height} className={branding ? "mb-2 max-h-36 max-w-full object-contain" : "mb-2 max-h-36 w-full rounded-md bg-gray-50 object-contain"} />}
       {!source && image && <p className="mb-2 text-sm text-gray-500">{t("miniSiteMedia.imageSelected")}</p>}
+      {branding && image && <p role="status" className="mb-2 text-sm text-gray-600">{t(images.isStaged(image.assetId) ? "siteBranding.readyToSave" : "siteBranding.saved")}</p>}
       <label className="block text-sm text-gray-700">
         {inputLabel}
         <input type="file" aria-label={inputLabel} accept={PHOTO_ACCEPT} disabled={(!images.remaining && !job) || (!canAdd && !image && !job)}
@@ -28,7 +31,7 @@ function ImageField({ id, slot, image, images, onChange, canAdd = true }: {
           onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = "";
-            if (file) images.choose(key, file, slot === "portrait" ? "portrait" : "gallery", onChange);
+            if (file) images.choose(key, file, branding ? slot : slot === "portrait" ? "portrait" : "gallery", onChange);
           }} />
       </label>
       {job && <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
@@ -38,17 +41,38 @@ function ImageField({ id, slot, image, images, onChange, canAdd = true }: {
         {job.status === "failed" && job.canRetry && <button type="button" className="btn-secondary touch-target" onClick={() => images.retry(key)}>{t("miniSiteMedia.retry")}</button>}
         <button type="button" className="btn-secondary touch-target" onClick={() => images.removeJob(key)}>{t("miniSiteMedia.cancelUpload")}</button>
       </div>}
-      {image && <>
+      {(image || legacyUrl) && <>
+        {!branding && image && (
         <label className="mt-2 block text-sm font-medium text-gray-700">
           {t("miniSiteMedia.alt")}
           <input className="input-field mt-1" maxLength={MEDIA_LIMITS.alt} value={image.alt} onChange={(event) => onChange({ ...image, alt: event.target.value })} />
-        </label>
+        </label>)}
         <button type="button" className="touch-target mt-2 rounded px-2 text-sm text-red-700" onClick={() => { images.removeJob(key); onChange(undefined); }}>
           {t("miniSiteMedia.removeImage")}
         </button>
       </>}
     </div>
   );
+}
+
+export function BrandingImageField({ slot, image, url, images, onChange, onUrlChange }: {
+  slot: BrandingSlot; image?: MediaImage; url: string; images: MicrositeImageEditor;
+  onChange: (value?: MediaImage) => void; onUrlChange: (value: string) => void;
+}) {
+  const { t } = useTranslation();
+  return <div className="min-w-0 space-y-2">
+    <ImageField id="@branding" slot={slot} image={image} legacyUrl={url} images={images} onChange={onChange} />
+    <details>
+      <summary className="touch-target cursor-pointer rounded px-2 text-sm text-gray-700 focus-visible:outline focus-visible:outline-2">{t("siteBranding.advanced", { label: t(`siteBranding.${slot}`) })}</summary>
+      <label className="block text-sm font-medium text-gray-700">
+        {t(slot === "logo" ? "siteBuilder.logoUrl" : "siteBuilder.heroImageUrl")}
+        <input type="url" className="input-field mt-1" value={url} onChange={(event) => {
+          images.removeJob(`@branding:${slot}`);
+          onUrlChange(event.target.value);
+        }} />
+      </label>
+    </details>
+  </div>;
 }
 
 function reorder<T>(list: T[], index: number, offset: number) {

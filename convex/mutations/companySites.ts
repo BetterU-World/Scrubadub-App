@@ -78,7 +78,12 @@ export const upsertSite = mutation({
     const appearanceUpdate = args.appearance === undefined ? {} : {
       appearance: args.appearance === null ? undefined : validateMiniSiteAppearance(args.appearance),
     };
-    if (args.media) await commitMicrositeMedia(ctx, args.companyId, user._id, existing?.media, args.media);
+    const media = args.media && {
+      ...args.media,
+      branding: args.media.branding ?? existing?.media?.branding,
+    };
+    if (media) await commitMicrositeMedia(ctx, args.companyId, user._id, existing?.media, media);
+    const branding = (media ?? existing?.media)?.branding;
     if (args.resources) await validateResourceEntries(ctx, args.companyId, args.resources, existing?.resources);
 
     // Validate & sanitize services list
@@ -97,8 +102,8 @@ export const upsertSite = mutation({
       serviceArea: args.serviceArea.trim(),
       additionalServiceAreas: normalizedAdditionalAreas(args.additionalServiceAreas ?? existing?.additionalServiceAreas ?? [], args.serviceArea),
       isPublished: args.isPublished ?? (existing ? isMiniSitePublished(existing) : false),
-      logoUrl: args.logoUrl,
-      heroImageUrl: args.heroImageUrl,
+      logoUrl: branding?.logo ? undefined : args.logoUrl,
+      heroImageUrl: branding?.hero ? undefined : args.heroImageUrl,
       services: services.length > 0 ? services : undefined,
       publicEmail: args.publicEmail?.trim() || undefined,
       publicPhone: args.publicPhone?.trim() || undefined,
@@ -112,7 +117,7 @@ export const upsertSite = mutation({
           ...existing.presentation,
           serviceDetails: existing.presentation.serviceDetails?.filter(({ index, name }) => services[index] === name),
         } } : {}),
-      ...(args.media ? { media: args.media } : {}),
+      ...(media ? { media } : {}),
       ...(args.resources ? { resources: args.resources } : {}),
     };
 

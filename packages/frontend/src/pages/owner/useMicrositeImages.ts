@@ -10,6 +10,7 @@ type Source = { url: string; width: number; height: number };
 type Job = {
   file: File; status: "queued" | "preparing" | "uploading" | "failed"; error?: string;
   id: string; assetId?: AssetId; purpose: MediaPurpose; prepared?: PreparedImage;
+  previewUrl?: string;
   attempts: number; discardResult?: Promise<unknown>;
   complete: (image: MediaImage) => void;
 };
@@ -30,6 +31,10 @@ export function useMicrositeImages(sessionToken: string, config: MediaConfig, lo
   const discardAsset = useCallback((assetId: AssetId) =>
     discard({ sessionToken, assetId }).catch(() => {}), [discard, sessionToken]);
   const discardJob = useCallback((job: Job) => {
+    if (job.previewUrl) {
+      URL.revokeObjectURL(job.previewUrl);
+      job.previewUrl = undefined;
+    }
     if (job.assetId) job.discardResult ??= discardAsset(job.assetId);
     return job.discardResult;
   }, [discardAsset]);
@@ -65,9 +70,13 @@ export function useMicrositeImages(sessionToken: string, config: MediaConfig, lo
   }, [config, discardAsset]);
 
   useEffect(() => {
-    if (!loadSaved || !sessionToken) return;
+    if (!sessionToken) return;
     let cancelled = false;
-    const selected = { gallery: loadSaved === "team" ? [] : config.gallery, team: loadSaved === "gallery" ? [] : config.team };
+    const selected = {
+      branding: config.branding,
+      gallery: loadSaved === "gallery" || loadSaved === "all" ? config.gallery : [],
+      team: loadSaved === "team" || loadSaved === "all" ? config.team : [],
+    };
     const ids = [...new Set(mediaReferences(selected).map(({ assetId }) => assetId))];
     const load = async () => {
       for (const assetId of ids) {
@@ -109,6 +118,7 @@ export function useMicrositeImages(sessionToken: string, config: MediaConfig, lo
         refresh();
         job.prepared ??= await prepareMicrositeImage(job.file, job.purpose);
         if (!present()) return;
+        if (job.purpose === "logo" || job.purpose === "hero") job.previewUrl = URL.createObjectURL(job.prepared.blob);
         job.status = "uploading";
         refresh();
         const ticket = await begin({ sessionToken, purpose: job.purpose, requestId: job.id, bytes: job.prepared.blob.size, mime: job.prepared.mime });
@@ -140,6 +150,7 @@ export function useMicrositeImages(sessionToken: string, config: MediaConfig, lo
         const url = URL.createObjectURL(new Blob([verified.data], { type: verified.mime }));
         urls.current.set(result.assetId, { url, width: verified.width, height: verified.height });
         staged.current.add(result.assetId);
+        if (job.previewUrl) URL.revokeObjectURL(job.previewUrl);
         jobs.current.delete(key);
         job.complete({ assetId: result.assetId, alt: "" });
       } catch (error) {
@@ -149,6 +160,10 @@ export function useMicrositeImages(sessionToken: string, config: MediaConfig, lo
         }
         if (job.attempts >= MEDIA_LIMITS.uploadClaims) await discardJob(job);
         if (!present()) return;
+        if (job.previewUrl) {
+          URL.revokeObjectURL(job.previewUrl);
+          job.previewUrl = undefined;
+        }
         job.status = "failed";
         job.error = error instanceof MediaPreparationError ? error.code
           : job.attempts >= MEDIA_LIMITS.uploadClaims ? "retryLimit" : "uploadFailed";
@@ -170,9 +185,10 @@ export function useMicrositeImages(sessionToken: string, config: MediaConfig, lo
 
   return {
     source: (id: AssetId) => urls.current.get(id),
+    isStaged: (id: AssetId) => staged.current.has(id),
     job: (key: string) => {
       const job = jobs.current.get(key);
-      return job && { status: job.status, error: job.error, canRetry: job.attempts < MEDIA_LIMITS.uploadClaims };
+      return job && { status: job.status, error: job.error, previewUrl: job.previewUrl, canRetry: job.attempts < MEDIA_LIMITS.uploadClaims };
     },
     remaining: Math.max(0, MEDIA_LIMITS.stages - jobs.current.size - staged.current.size),
     blocked: jobs.current.size > 0,

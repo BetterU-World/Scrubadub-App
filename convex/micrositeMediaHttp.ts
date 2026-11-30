@@ -7,8 +7,8 @@ export const deliverMicrositeImage = httpAction(async (ctx, request) => {
   const parts = new URL(request.url).pathname.split("/");
   const [, , slug, section, entry, slot, key] = parts;
   const missing = () => new Response(null, { status: 404, headers });
-  if (parts.length !== 7 || (section !== "gallery" && section !== "team") ||
-    (slot !== "image" && slot !== "before" && slot !== "after" && slot !== "portrait")) return missing();
+  if (parts.length !== 7 || (section !== "gallery" && section !== "team" && section !== "branding") ||
+    (slot !== "image" && slot !== "before" && slot !== "after" && slot !== "portrait" && slot !== "logo" && slot !== "hero")) return missing();
   const file = await ctx.runMutation(internal.micrositeMedia.forDelivery, { slug, section, entry, slot, key });
   if (file === "limited") return new Response(null, { status: 429, headers: { ...headers, "Retry-After": "3600" } });
   if (!file) return missing();

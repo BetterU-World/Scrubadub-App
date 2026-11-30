@@ -101,6 +101,28 @@ describe("microsite image queue", () => {
     expect(replacement).toHaveBeenCalledOnce();
   });
 
+  it("isolates logo and hero selections and removes the cancelled logo's local preview", async () => {
+    const uploading = deferred<{ assetId: string }>();
+    mocks.upload.mockReturnValueOnce(uploading.promise);
+    const staleLogo = vi.fn();
+    const hero = vi.fn();
+    const replacement = vi.fn();
+    await act(() => { editor.choose("@branding:logo", file("old-logo"), "logo", staleLogo); });
+    expect(editor.job("@branding:logo")?.previewUrl).toBe("blob:preview");
+    const abandoned = mocks.upload.mock.calls[0][0].assetId;
+    await act(() => {
+      editor.choose("@branding:hero", file("hero"), "hero", hero);
+      editor.choose("@branding:logo", file("new-logo"), "logo", replacement);
+    });
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:preview");
+    await act(() => uploading.resolve({ assetId: abandoned }));
+    expect(mocks.begin.mock.calls.map(([args]) => args.purpose)).toEqual(["logo", "hero", "logo"]);
+    expect(mocks.discard).toHaveBeenCalledExactlyOnceWith({ sessionToken: "owner-token", assetId: abandoned });
+    expect(staleLogo).not.toHaveBeenCalled();
+    expect(hero).toHaveBeenCalledOnce();
+    expect(replacement).toHaveBeenCalledOnce();
+  });
+
   it("does not start server processing if the entry is removed while reading prepared bytes", async () => {
     const reading = deferred<ArrayBuffer>();
     mocks.prepare.mockResolvedValueOnce({ ...prepared, blob: { size: data.byteLength, arrayBuffer: () => reading.promise } });

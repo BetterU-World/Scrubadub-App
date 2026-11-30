@@ -279,6 +279,61 @@ describe("managed microsite media", () => {
     return { assetId: ticket.assetId, storageId, tag: claim.tag };
   }
 
+  it("uploads and revokes isolated branding slots while retaining legacy URL and ordinary edit behavior", async () => {
+    vi.stubEnv("CONVEX_SITE_URL", "https://media.example.test");
+    const { test, owner, otherOwner, companyId } = await fixture();
+    const save = (changes: Partial<{ isPublished: boolean; media: MediaConfig; logoUrl: string; heroImageUrl: string; templateId: "A" | "B" }> = {}) =>
+      test.mutation(api.mutations.companySites.upsertSite, { ...siteFields, ...owner, companyId, ...changes });
+    const lookup = () => test.query(api.queries.companySites.getBySlug, { slug: siteFields.slug });
+    const legacyLogo = "https://images.example.test/logo.png";
+    const legacyHero = "https://images.example.test/hero.jpg";
+    await save({ logoUrl: legacyLogo, heroImageUrl: legacyHero });
+    expect(await lookup()).toMatchObject({ logoUrl: legacyLogo, heroImageUrl: legacyHero });
+
+    const upload = async (purpose: "logo" | "hero", requestId: string) => {
+      const { assetId } = await stage(test, owner.sessionToken, requestId, purpose);
+      return { assetId, alt: "" };
+    };
+    const logo = await upload("logo", "branding-logo");
+    const hero = await upload("hero", "branding-hero");
+    expect(await lookup()).toMatchObject({ logoUrl: legacyLogo, heroImageUrl: legacyHero });
+    expect(await test.action(api.micrositeMediaFiles.preview, { sessionToken: otherOwner.sessionToken, assetId: logo.assetId })).toBeNull();
+    await expect(save({ media: { ...EMPTY_MEDIA, branding: { logo: hero } } })).rejects.toThrow("unavailable");
+    await save({ isPublished: false, media: { ...EMPTY_MEDIA, branding: { logo, hero } } });
+    expect(await lookup()).toBeNull();
+    expect(await test.query(api.queries.companySites.getMySite, { companyId, ...owner })).toMatchObject({ media: { branding: { logo, hero } } });
+    await save({ templateId: "B", media: EMPTY_MEDIA });
+    const view = (await lookup())!;
+    expect(view).toMatchObject({ managedLogo: true, templateId: "B" });
+    const logoPath = new URL(view.logoUrl!).pathname;
+    const heroPath = new URL(view.heroImageUrl!).pathname;
+    expect((await test.fetch(logoPath)).status).toBe(200);
+    expect((await test.fetch(heroPath)).status).toBe(200);
+    expect((await test.fetch(heroPath.replace("/hero/", "/logo/"))).status).toBe(404);
+
+    const newLogo = await upload("logo", "new-branding-logo");
+    expect((await test.fetch(logoPath)).status).toBe(200);
+    await save({ media: { ...EMPTY_MEDIA, branding: { logo: newLogo, hero } } });
+    expect((await test.fetch(logoPath)).status).toBe(404);
+    expect((await test.fetch(heroPath)).status).toBe(200);
+    const newLogoPath = new URL((await lookup())!.logoUrl!).pathname;
+    await test.mutation(ops.setDeliverySuspension, { companyId, suspended: true });
+    expect(await lookup()).toMatchObject({ logoUrl: null, heroImageUrl: null });
+    expect((await test.fetch(newLogoPath)).status).toBe(404);
+    await test.mutation(ops.setDeliverySuspension, { companyId, suspended: false });
+    await save({ media: { ...EMPTY_MEDIA, branding: { hero } }, logoUrl: legacyLogo });
+    expect(await lookup()).toMatchObject({ logoUrl: legacyLogo, heroImageUrl: view.heroImageUrl });
+    expect((await test.fetch(newLogoPath)).status).toBe(404);
+    await save({ media: { ...EMPTY_MEDIA, branding: {} } });
+    expect(await lookup()).toMatchObject({ logoUrl: null, heroImageUrl: null });
+    expect((await test.fetch(heroPath)).status).toBe(404);
+    const retired = await test.run((ctx) => ctx.db.get(hero.assetId));
+    expect(retired?.state).toBe("retired");
+    await test.run((ctx) => ctx.db.patch(hero.assetId, { expiresAt: 0 }));
+    await test.mutation(ops.cleanup, {});
+    expect(await test.run((ctx) => ctx.db.system.get("_storage", retired!.storageId!))).toBeNull();
+  });
+
   it("publishes ordered mixed entries, hides incomplete and disabled entries, and checks the exact slot on delivery", async () => {
     vi.stubEnv("CONVEX_SITE_URL", "https://media.example.test");
     const { test, owner, companyId } = await fixture();
