@@ -13,12 +13,17 @@ let onboardingFailure: { query: "preferences" | "progress"; error: Error } | und
 let role: "owner" | "manager" | "cleaner" | "maintenance" = "owner";
 let language: "en" | "es" = "en";
 let preferences: Record<string, unknown> | undefined;
+let sessionState: "pending" | "invalid" | "valid";
 const calls: string[] = [];
 vi.mock("convex/react", () => ({
   useQuery: (reference: any, args: any) => {
     if (args === "skip") return undefined;
     const name = getFunctionName(reference); calls.push(name);
-    if (name === "authQueries:getCurrentUser") return { _id: "staff", companyId: "company", name: "Test Staff", companyName: "Test Company", role, status: "active", isSuperadmin: false };
+    if (name === "authQueries:getCurrentUser") {
+      if (sessionState === "pending") return undefined;
+      if (sessionState === "invalid") return null;
+      return { _id: "staff", companyId: "company", name: "Test Staff", companyName: "Test Company", role, status: "active", isSuperadmin: false };
+    }
     if (name === "queries/dashboard:getStats") return undefined;
     if (name === "queries/manuals:getVisibleManuals") return [];
     if (onboardingFailure && name === `ownerOnboarding:${onboardingFailure.query}`) throw onboardingFailure.error;
@@ -59,6 +64,7 @@ beforeEach(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   localStorage.clear(); setStaffSessionToken(""); failure = null; calls.length = 0;
   role = "owner"; language = "en";
+  sessionState = "valid";
   onboardingFailure = undefined;
   preferences = { companyId: "company", cohort: "existing" };
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -78,6 +84,33 @@ async function mount(path: string) {
 }
 
 describe("real App staff-auth boundary wiring", () => {
+  it("waits for staff verification at root and sends a rejected stored session through recovery", async () => {
+    sessionState = "pending";
+    setStaffSessionToken("synthetic-pending-session");
+    await mount("/");
+    expect(host.textContent).not.toContain("Public landing");
+    expect(host.querySelector("[data-owner-dashboard-presentation]")).toBeNull();
+    expect(calls).not.toContain("queries/billing:getCompanySubscription");
+
+    sessionState = "invalid";
+    const location = await mount("/");
+    expect(getStaffSessionToken()).toBe("");
+    expect(host.querySelector('[data-testid="staff-sign-in"]')).not.toBeNull();
+    expect(host.querySelector("footer")).not.toBeNull();
+    expect(location.history?.at(-1)).toBe("/login");
+  });
+
+  it("returns to the public homepage when a verified owner session is cleared", async () => {
+    setStaffSessionToken("synthetic-valid-session");
+    await mount("/");
+    expect(host.querySelector("[data-owner-dashboard-presentation]")).not.toBeNull();
+    expect(host.textContent).not.toContain("Public landing");
+    await act(async () => setStaffSessionToken(""));
+    expect(host.textContent).toContain("Public landing");
+    expect(host.querySelector("[data-owner-dashboard-presentation]")).toBeNull();
+    expect(host.querySelector("footer")).toBeNull();
+  });
+
   it.each(["owner", "manager", "cleaner", "maintenance"] as const)("preserves guide-card visibility for %s through the real Manuals route", async currentRole => {
     role = currentRole; setStaffSessionToken("synthetic-session");
     await mount("/manuals");

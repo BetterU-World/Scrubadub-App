@@ -1,118 +1,173 @@
-import { createElement, type ReactNode } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+// @vitest-environment jsdom
+import { act, createElement, StrictMode } from "react";
+import { createRoot, hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { afterEach, expect, it, vi } from "vitest";
 
-vi.mock("wouter", () => ({
-  Link: ({ href, children, ...props }: { href: string; children: ReactNode }) =>
-    createElement("a", { href, ...props }, children),
+const flags = vi.hoisted(() => ({ assessment: true }));
+const track = vi.hoisted(() => vi.fn());
+vi.mock("@vercel/analytics", () => ({ track }));
+vi.mock("../../lib/assessmentFeature", () => ({
+  get isOperationsAssessmentEnabled() { return flags.assessment; },
+}));
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ t: (key: string) => key, i18n: { resolvedLanguage: "es" } }),
 }));
 
 import { LandingPage } from "./LandingPage";
+import { ConnectedJourney } from "./ConnectedJourney";
+import { faqs, journeyStages, pillars } from "./homepageContent";
 
-const renderPage = () => renderToStaticMarkup(createElement(LandingPage));
+function renderPage() {
+  const wrapper = document.createElement("div");
+  wrapper.innerHTML = renderToString(createElement(LandingPage));
+  return wrapper;
+}
 
-describe("SCRUB landing page messaging contracts", () => {
-  it("defines one primary heading and the operating-system position", () => {
-    const html = renderPage();
+afterEach(() => {
+  flags.assessment = true;
+  track.mockClear();
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
-    expect(html.match(/<h1/g)).toHaveLength(1);
-    expect(html).toContain("The operating system for modern cleaning businesses.");
-    expect(html).toContain("Everything your cleaning business needs. Nothing it doesn&#x27;t.");
-  });
+it("follows the approved section, pillar and seven-stage order in the initial document", () => {
+  const page = renderPage();
+  const headings = [...page.querySelectorAll("main > section")].map((section) => section.querySelector("h1, h2")?.textContent);
+  expect(headings).toEqual([
+    "cleaning problems. solved. The operating system for modern cleaning businesses.",
+    "We didn’t study cleaning businesses from the outside. We built one.",
+    "Build a business worth scaling.",
+    "From first impressions to lasting relationships.",
+    "More than managing jobs.",
+    "Different services. One connected operation.",
+    "You don’t have to be big to build something great.",
+    "Before you grow, understand where you stand.",
+    "Invest in the business you’re building.",
+    "Get to know SCRUB.",
+    "Build the cleaning business you want to run.",
+  ]);
+  expect(page.querySelectorAll("h1")).toHaveLength(1);
+  expect([...page.querySelectorAll(".home-pillar-list h3")].map((item) => item.textContent)).toEqual(pillars.map(([title]) => title));
+  expect([...page.querySelectorAll(".journey-panel h3")].map((item) => item.textContent)).toEqual([
+    "Attract", "Convert", "Organize", "Deliver", "Verify", "Get paid", "Grow",
+  ]);
+  for (const stage of journeyStages) expect(page.textContent).toContain(stage.narrative);
+  expect(page.textContent).toContain("Illustrative product experience using fictional business data.");
+  expect(page.textContent).toContain("BrightSide Cleaning Co.");
+  expect(page.textContent).toContain("Sarah Johnson");
+  expect(page.textContent).toContain("Elena");
+  expect(page.textContent).toContain("Riverstone Retreat");
+  expect(page.querySelectorAll("#platform article")).toHaveLength(6);
+  expect(page.querySelectorAll("#solutions article")).toHaveLength(3);
+  expect(page.querySelectorAll(".home-growth-list li")).toHaveLength(3);
+});
 
-  it("represents the connected lifecycle and owner, client, and worker stories", () => {
-    const html = renderPage();
+it("preserves live destinations, safe Showcase fallbacks and native FAQ disclosures", () => {
+  vi.stubEnv("VITE_ENABLE_DEMO_MODE", "false");
+  const page = renderPage();
+  for (const href of ["/get-started", "/showcase", "/login", "/privacy", "/terms", "/contact", "#product-proof", "#pricing"]) {
+    expect(page.querySelector(`a[href="${href}"]`)).not.toBeNull();
+  }
+  expect(page.querySelector('a[href^="/internal/demo/"]')).toBeNull();
+  expect(page.querySelector('a[href^="/platform/"], a[href^="/solutions/"]')).toBeNull();
+  expect([...page.querySelectorAll("#faq details")].map((detail) => [
+    detail.querySelector("summary")?.textContent, detail.querySelector("p")?.textContent,
+  ])).toEqual(faqs);
+  expect(page.querySelector("#faq details[open]")).toBeNull();
 
-    for (const label of ["Capture", "Scope", "Win", "Schedule", "Deliver", "Get paid", "Improve"]) {
-      expect(html).toContain(`>${label}<`);
-    }
-    expect(html).toContain("For owners");
-    expect(html).toContain("For clients");
-    expect(html).toContain("For workers");
-  });
+  vi.stubEnv("VITE_ENABLE_DEMO_MODE", "true");
+  const demo = renderPage();
+  expect([...demo.querySelectorAll(".journey-panel a")].map((link) => link.getAttribute("href"))).toEqual([
+    "/showcase", "/internal/demo/owner/requests", "/internal/demo/owner/jobs",
+    "/internal/demo/worker/jobs", "/showcase", "/internal/demo/owner/financials", "/internal/demo/client",
+  ]);
+});
 
-  it("speaks to all three cleaning-business models", () => {
-    const html = renderPage();
+it("respects assessment rollout and retains standard and localized promotion pricing", () => {
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse("2027-02-01T00:00:00Z"));
+  const page = renderPage();
+  expect(page.querySelector('a[href="/assessment"]')?.textContent).toContain("Take the free Operations Assessment");
+  for (const price of ["$34.99", "$64.99", "$149.99"]) expect(page.querySelector("#pricing")?.textContent).toContain(price);
+  for (const plan of ["solo", "team", "pro"]) expect(page.querySelector(`a[href="/get-started?plan=${plan}"]`)).not.toBeNull();
+  expect(page.textContent).not.toContain("SCRUBHOLIDAY");
 
-    expect(html).toContain("Residential &amp; maid service");
-    expect(html).toContain("Commercial &amp; janitorial");
-    expect(html).toContain("Short-term rental &amp; turnover");
-  });
+  flags.assessment = false;
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-15T00:00:00Z"));
+  const activeCampaign = renderPage();
+  expect(activeCampaign.querySelector('a[href="/assessment"]')).toBeNull();
+  expect(activeCampaign.textContent).toContain("SCRUBHOLIDAY");
+  expect(activeCampaign.textContent).toContain(new Intl.NumberFormat("es-US", { style: "currency", currency: "USD" }).format(34.99 * .5));
+});
 
-  it("removes the outdated video and provides clear primary and exploration CTAs", () => {
-    const html = renderPage();
+it("supports keyboard-ready stage navigation, restart and deduplicated intent analytics in Strict Mode", async () => {
+  vi.stubEnv("VITE_ENABLE_DEMO_MODE", "false");
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { callback(0); return 1; });
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const selected = () => container.querySelector('[aria-current="step"]')?.textContent;
+  const button = (label: string) => [...container.querySelectorAll("button")].find((item) => item.textContent === label)!;
+  const choose = (index: number) => container.querySelectorAll<HTMLButtonElement>(".journey-navigation button")[index];
+  const click = async (element: HTMLElement) => act(async () => element.click());
+  const events = (name: string) => track.mock.calls.filter(([event]) => event === name);
 
-    expect(html).not.toContain("<video");
-    expect(html).not.toContain("Scrub_Owner_Dashboard_User_Guide.mp4");
-    expect(html).toContain('href="/get-started"');
-    expect(html).toContain('href="#product-proof"');
-  });
+  try {
+    await act(async () => root.render(createElement(StrictMode, null, createElement(ConnectedJourney))));
+    expect(track).not.toHaveBeenCalled();
+    expect(selected()).toContain("Attract");
+    expect(button(" Previous").disabled).toBe(true);
+    expect(choose(0).getAttribute("aria-controls")).toBe("journey-panel-attract");
 
-  it("preserves current prices and plan-specific checkout targets", () => {
-    const html = renderPage();
+    await click(choose(6));
+    await click(choose(6));
+    expect(selected()).toContain("Grow");
+    expect(events("connected_journey_started")).toHaveLength(1);
+    expect(events("connected_journey_stage_viewed").map(([, props]) => props.stage_id)).toEqual(["grow"]);
+    expect(events("connected_journey_completed")).toEqual([[
+      "connected_journey_completed", { navigation_method: "direct", sequential: false },
+    ]]);
 
-    for (const price of ["$34.99", "$64.99", "$149.99"]) expect(html).toContain(price);
-    for (const plan of ["solo", "team", "pro"]) expect(html).toContain(`href="/get-started?plan=${plan}"`);
-  });
+    await click(button(" Previous"));
+    expect(selected()).toContain("Get paid");
+    await click(button("Continue "));
+    expect(selected()).toContain("Grow");
+    expect(events("connected_journey_completed")).toHaveLength(1);
 
-  it("uses semantic FAQ disclosures and includes complete footer legal links", () => {
-    const html = renderPage();
+    const stageLink = container.querySelector<HTMLAnchorElement>('.journey-panel[data-current="true"] a')!;
+    stageLink.addEventListener("click", (event) => event.preventDefault());
+    await click(stageLink);
+    expect(events("connected_journey_showcase_clicked")[0][1]).toEqual({
+      stage_id: "grow", destination_id: "showcase",
+    });
 
-    expect(html.match(/<details/g)?.length).toBeGreaterThanOrEqual(12);
-    expect(html).toContain("Is SCRUB only scheduling software?");
-    expect(html).toContain('href="/privacy"');
-    expect(html).toContain('href="/terms"');
-    expect(html).toContain('href="/contact"');
-  });
+    await click(button("Restart "));
+    expect(selected()).toContain("Attract");
+    expect(events("connected_journey_restarted")).toHaveLength(1);
+    for (let index = 1; index < journeyStages.length; index++) await click(button("Continue "));
+    expect(events("connected_journey_completed")[1][1].sequential).toBe(true);
+    expect(events("connected_journey_started")).toHaveLength(1);
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+  }
+});
 
-  it("keeps compact navigation responsive and touch sized without fabricated proof", () => {
-    const html = renderPage();
-
-    expect(html).toContain("md:hidden");
-    expect(html).toContain("hidden items-center gap-6 md:flex");
-    expect(html).toContain("touch-target");
-    expect(html).not.toMatch(/testimonial|trusted by|customers served|jobs completed/i);
-  });
-
-  it("uses authentic native product proof without raster UI or Showcase runtime routes", () => {
-    const html = renderPage();
-
-    expect(html).toContain("One job. Three connected experiences. One source of truth.");
-    for (const fact of ["BrightSide Cleaning Co.", "Riverstone Retreat", "Good morning, Elena", "Sarah Johnson", "Linden House", "Completed-cleaning photos"]) expect(html).toContain(fact);
-    for (const label of ["Upcoming jobs", "Open red flags", "Awaiting approval", "Maintenance items", "Under Review"]) expect(html).toContain(label);
-    expect(html).not.toContain("Getting Started");
-    expect(html).not.toContain("/images/product-proof/");
-    expect(html).not.toContain("<picture");
-    expect(html).toContain('role="radiogroup"');
-    expect(html).not.toContain("/internal/demo/");
-    expect(html).not.toContain("<iframe");
-  });
-
-  it("presents responsibility-based delegation with accurate ownership boundaries", () => {
-    const html = renderPage();
-
-    expect(html).toContain("Built for growing teams.");
-    expect(html).toContain("without giving away ownership");
-    for (const profile of ["Field Manager", "Scheduler", "Office Manager", "Operations Manager", "Custom"]) {
-      expect(html).toContain(profile);
-    }
-    for (const responsibility of ["Clients", "Sales &amp; Commercial", "Team", "Documents", "Invoices", "Operational Settings"]) {
-      expect(html).toContain(responsibility);
-    }
-    expect(html).toContain("Financial visibility");
-    expect(html).toContain("Company ownership");
-    expect(html).toContain("Owner only");
-    expect(html).not.toContain("Role-based permissions");
-  });
-
-  it("keeps the Assessment supporting the paid-product story", () => {
-    const html = renderPage();
-    const heroEnd = html.indexOf('aria-label="Product credibility"');
-
-    expect(html.slice(0, heroEnd)).not.toContain("Operations Assessment");
-    expect(html).toContain("Get your free Operations Assessment");
-    expect(html).toContain("Operations Score");
-    expect(html).toContain("Confidence Score");
-    expect(html).toContain("Personalized roadmap");
-  });
+it("hydrates the deterministic journey from its server markup without duplicate events", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(createElement(ConnectedJourney));
+  const initialHeading = container.querySelector("#journey-title-attract");
+  const onRecoverableError = vi.fn();
+  const root = hydrateRoot(container, createElement(ConnectedJourney), { onRecoverableError });
+  try {
+    await act(async () => {});
+    expect(container.querySelector("#journey-title-attract")).toBe(initialHeading);
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(track).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => root.unmount());
+  }
 });

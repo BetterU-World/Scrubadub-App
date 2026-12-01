@@ -53,7 +53,7 @@ const registry: Record<CapabilityId, CapabilityRecord> = {
   "company-microsites": {
     name: "Company microsites",
     description: "Publish a SCRUB-hosted company site with service information and a way for prospective clients to get in touch.",
-    functions: ["Configure a branded template and public service details","Collect service inquiries"],
+    functions: ["Configure a branded template and public service details", "Display eligible public add-ons", "Collect service inquiries"],
     audiences: allIndustries,
     related: ["sales-and-proposals"],
     pillars: ["look-professional"],
@@ -98,7 +98,7 @@ const registry: Record<CapabilityId, CapabilityRecord> = {
   "property-management": {
     name: "Property management",
     description: "Maintain cleaning instructions and inventory standards for individual properties.",
-    functions: ["Manage property records and instructions","Define reusable inventory templates and expected quantities"],
+    functions: ["Manage property records, access instructions and amenities", "Review property job history", "Define reusable inventory templates and expected quantities"],
     audiences: allIndustries,
     related: ["scheduling-and-jobs","quality-management"],
     pillars: ["establish-your-standards"],
@@ -113,7 +113,7 @@ const registry: Record<CapabilityId, CapabilityRecord> = {
   "worker-portal": {
     name: "Worker portal",
     description: "Give workers access to their assigned cleaning work, instructions, and submission tools.",
-    functions: ["View assignments and schedule","Complete job checklists and submit photos where required","Review payment records"],
+    functions: ["View assignments and schedule", "Track job time", "Complete job checklists and submit photos where required", "Review payment records"],
     audiences: allIndustries,
     related: ["scheduling-and-jobs","quality-management"],
     pillars: ["deliver-consistently","establish-your-standards"],
@@ -121,6 +121,7 @@ const registry: Record<CapabilityId, CapabilityRecord> = {
     limitations: "Workers see work and records available to their account. Job evidence requirements depend on the assignment.",
     sourceReferences: [
       "pages/worker/WorkerJobFormPage.tsx",
+      "components/JobTimingPanel.tsx",
       "pages/worker/WorkerPaymentsPage.tsx",
     ],
     showcasePath: "/internal/demo/worker/jobs",
@@ -128,7 +129,7 @@ const registry: Record<CapabilityId, CapabilityRecord> = {
   "quality-management": {
     name: "Quality management",
     description: "Review job completion evidence and follow up on issues flagged during cleaning.",
-    functions: ["Review submitted checklists and photos","Review red flags"],
+    functions: ["Review submitted checklists and photos", "Review red flags", "Request rework and approve completed work with appropriate permissions"],
     audiences: allIndustries,
     related: ["worker-portal","property-management"],
     pillars: ["maintain-quality"],
@@ -137,6 +138,7 @@ const registry: Record<CapabilityId, CapabilityRecord> = {
     sourceReferences: [
       "pages/worker/WorkerJobFormPage.tsx",
       "pages/manager/ManagerRedFlagsPage.tsx",
+      "pages/manager/ManagerJobDetailPage.tsx",
     ],
   },
   "client-portal": {

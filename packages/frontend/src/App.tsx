@@ -366,7 +366,7 @@ export default function App() {
             <Redirect to="/" />
           </Route>
           </Switch>
-          <Footer />
+          {pathname !== "/" && <Footer />}
         </ErrorBoundary>
       </>
     );
