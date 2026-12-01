@@ -1,3 +1,4 @@
+import { publicPagePaths, publicHtmlPath } from "./marketing/publicPagePaths";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
@@ -23,7 +24,8 @@ describe("Vercel slash routing", () => {
   it("redirects the public pricing URL to the landing section before the mini-site rewrite", () => {
     expect(destination("/pricing")).toBe("308 /#pricing");
     expect(destination("/pricing/")).toBe("308 /pricing");
-    expect(destination("/")).toBe("/index.html");
+    // Root has no rewrite: the prerendered dist/index.html is served by the filesystem.
+    expect(destination("/")).toBeNull();
   });
 
   it.each(["/scrubadubsolutionsllc", "/showcase", "/login", "/definitely-missing-slug-zz20261001"])(
@@ -39,8 +41,8 @@ describe("Vercel slash routing", () => {
   it("preserves static and capability routes", () => {
     expect(destination("/giveaway")).toBe("/giveaway/index.html");
     expect(destination("/sitemap.xml")).toBe("/api/sitemap");
-    for (const path of ["/r/token", "/c/token"]) {
-      expect(destination(path)).toBe("/index.html");
+    for (const path of ["/r/token", "/c/token", "/proposal/token", "/client/billing", "/internal/demo/owner/jobs"]) {
+      expect(destination(path)).toBe("/app-shell.html");
     }
   });
 
@@ -51,6 +53,18 @@ describe("Vercel slash routing", () => {
   });
 
   it("packages the built Vite shell with the mini-site function", () => {
-    expect(config.functions["api/mini-site.ts"].includeFiles).toBe("dist/index.html");
+    expect(config.functions["api/mini-site.ts"].includeFiles).toBe("dist/app-shell.html");
   });
+});
+
+it("routes every allowlisted public page before tenant and generic application dispatch", () => {
+  for (const path of publicPagePaths.filter(path => path !== "/")) {
+    expect(destination(path)).toBe(publicHtmlPath(path));
+    expect(destination(path + "/")).toBe("308 " + path);
+  }
+  // The short roots remain tenant-compatible; only exact marketing paths are owned.
+  expect(destination("/platform")).toBe("/api/mini-site?slug=platform");
+  expect(destination("/solutions/cleaner")).toBe("/api/mini-site?slug=solutions&subpage=cleaner");
+  expect(destination("/marketing/platform/unknown")).toBe("/app-shell.html");
+  for (const path of ["/index.html", "/app-shell.html", "/assets/app.js", "/robots.txt", "/_public-html/marketing/platform.html"]) expect(destination(path)).toBeNull();
 });
