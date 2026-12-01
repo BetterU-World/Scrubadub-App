@@ -1,8 +1,9 @@
 import { useTranslation } from "react-i18next";
-import { DEFAULT_SITE_ACCENT, legacySiteTheme, SITE_ACCENT_PRESETS, type MiniSiteAppearance } from "../../../api/_miniSiteAppearance";
+import { miniSiteTemplate, type MiniSiteTemplateId } from "../../../../../convex/lib/miniSiteTemplates";
+import { DEFAULT_SITE_ACCENT, SITE_ACCENT_PRESETS, type MiniSiteAppearance } from "../../../api/_miniSiteAppearance";
 
 export function MiniSiteAppearanceFields({ template, appearance, hex, invalid, onChange, onHexChange }: {
-  template: "A" | "B";
+  template: MiniSiteTemplateId;
   appearance: MiniSiteAppearance | null;
   hex: string | null;
   invalid: boolean;
@@ -10,7 +11,7 @@ export function MiniSiteAppearanceFields({ template, appearance, hex, invalid, o
   onHexChange: (value: string) => void;
 }) {
   const { t } = useTranslation();
-  const theme = appearance?.theme ?? legacySiteTheme(template);
+  const theme = appearance?.theme ?? miniSiteTemplate(template).theme;
   const selected = appearance?.accent ?? DEFAULT_SITE_ACCENT;
 
   return (

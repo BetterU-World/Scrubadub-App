@@ -34,7 +34,7 @@ export function GallerySection({ heading, entries, isDark, appearance }: { headi
     </button>
   );
   return (
-    <section className={`px-4 py-16 sm:py-20 ${isDark ? "bg-gray-950 text-white" : "bg-white text-gray-900"}`}>
+    <section className={`site-gallery px-4 py-16 sm:py-20 ${isDark ? "bg-gray-950 text-white" : "bg-white text-gray-900"}`}>
       <div className="mx-auto max-w-6xl">
         <h2 className="mb-8 text-center text-3xl font-bold">{heading}</h2>
         <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -73,7 +73,7 @@ export function GallerySection({ heading, entries, isDark, appearance }: { headi
 export function TeamSection({ heading, profiles, isDark }: { heading: string; profiles: PublicMedia["team"]; isDark: boolean }) {
   if (!profiles.length) return null;
   return (
-    <section className={`px-4 py-16 sm:py-20 ${isDark ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"}`}>
+    <section className={`site-team px-4 py-16 sm:py-20 ${isDark ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"}`}>
       <div className="mx-auto max-w-6xl">
         <h2 className="mb-8 text-center text-3xl font-bold">{heading}</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

@@ -3,9 +3,11 @@ import { RESERVED_SLUGS, SLUG_RE } from "./slugs";
 export const MINI_SITE_ORIGIN = "https://scrubscrubscrub.com";
 export const MAX_ADDITIONAL_AREAS = 6;
 
+import type { MiniSiteTemplateId } from "./miniSiteTemplates";
+
 export type MiniSiteFacts = {
   slug: string;
-  templateId: "A" | "B";
+  templateId: MiniSiteTemplateId;
   brandName: string;
   bio: string;
   serviceArea: string;

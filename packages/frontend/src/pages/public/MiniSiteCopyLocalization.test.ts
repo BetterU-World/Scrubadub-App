@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MINI_SITE_TEMPLATE_IDS, type MiniSiteTemplateId } from "../../../../../convex/lib/miniSiteTemplates";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
@@ -17,7 +18,7 @@ const locales = [
   { lang: "es", call: "Llamar", callOrText: "Llamar o enviar un mensaje", noArea: "Consulta si atendemos en tu zona", serving: "Atendemos en", cleaning: "Servicios de limpieza", contact: "Contacto" },
 ];
 
-const getPage = (templateId: "A" | "B", area: string, additionalServiceAreas: string[], hasPhone = true) => {
+const getPage = (templateId: MiniSiteTemplateId, area: string, additionalServiceAreas: string[], hasPhone = true) => {
   const markup = renderToStaticMarkup(createElement(MiniSiteContent, {
     site: {
       templateId, brandName, bio, serviceArea: area, additionalServiceAreas, services: [service],
@@ -59,7 +60,7 @@ describe("public microsite generated copy", () => {
   });
 
   for (const locale of locales) {
-    it.each(["A", "B"] as const)("localizes template %s for " + locale.lang + " and keeps authored areas literal", async (templateId) => {
+    it.each(MINI_SITE_TEMPLATE_IDS)("localizes template %s for " + locale.lang + " and keeps authored areas literal", async (templateId) => {
       await i18n.changeLanguage(locale.lang);
       for (const [area, extra] of [[primary, []], [primary, [secondary]], ["", []], ["", [secondary]]] as const) {
         const page = getPage(templateId, area, [...extra]);

@@ -1,3 +1,4 @@
+import { miniSiteTemplateValidator } from "../lib/miniSiteTemplateValidator";
 import { query, type QueryCtx } from "../_generated/server";
 import { miniSiteAppearanceValidator } from "../lib/miniSiteAppearance";
 import { v } from "convex/values";
@@ -37,7 +38,7 @@ export const getBySlug = query({
   args: { slug: v.string() },
   returns: v.union(v.null(), v.object({
     slug: v.string(),
-    templateId: v.union(v.literal("A"), v.literal("B")),
+    templateId: miniSiteTemplateValidator,
     appearance: v.optional(miniSiteAppearanceValidator),
     brandName: v.string(),
     bio: v.string(),

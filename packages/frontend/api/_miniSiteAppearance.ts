@@ -11,10 +11,6 @@ export function normalizeSiteAccent(value: string): string | undefined {
   return /^#[0-9A-Fa-f]{6}$/.test(input) ? input.toUpperCase() : undefined;
 }
 
-export function legacySiteTheme(template: string): MiniSiteAppearance["theme"] {
-  return template === "B" ? "dark" : "light";
-}
-
 type RGB = [number, number, number];
 const black: RGB = [0, 0, 0];
 const white: RGB = [255, 255, 255];
@@ -46,9 +42,20 @@ const neutral = {
   dark: { canvas: "#030712", surface: "#111827", muted: "#1F2937", text: "#F9FAFB", secondary: "#CBD5E1", border: "#94A3B8" },
 };
 
-export function siteAppearanceTokens(appearance: MiniSiteAppearance) {
+const signatureNeutral = {
+  light: { canvas: "#FBF7EF", surface: "#FFFDF8", muted: "#F1E8DB", text: "#28221E", secondary: "#51453E", border: "#806F62" },
+  dark: { canvas: "#201B18", surface: "#2B2420", muted: "#362D27", text: "#FFF4E8", secondary: "#E1D0C1", border: "#AB9786" },
+};
+
+const impactNeutral = {
+  light: { canvas: "#F5F6F3", surface: "#FFFFFF", muted: "#E9ECE7", text: "#111713", secondary: "#3F4A43", border: "#69766E" },
+  dark: { canvas: "#111614", surface: "#1B231F", muted: "#252F29", text: "#F4FAF6", secondary: "#CBD9D0", border: "#8DA497" },
+};
+
+export function siteAppearanceTokens(appearance: MiniSiteAppearance, layout?: "classic" | "signature" | "impact") {
   const dark = appearance.theme === "dark";
-  const colors = neutral[dark ? "dark" : "light"];
+  const palette = layout === "signature" ? signatureNeutral : layout === "impact" ? impactNeutral : neutral;
+  const colors = palette[appearance.theme];
   const raw = normalizeSiteAccent(appearance.accent ?? "") ?? DEFAULT_SITE_ACCENT;
   const accent = rgb(raw);
   const surfaces = [colors.canvas, colors.surface, colors.muted].map(rgb);

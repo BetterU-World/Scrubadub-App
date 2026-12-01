@@ -1,7 +1,8 @@
-import { createContext, useContext, useEffect, useState, type ComponentPropsWithoutRef } from "react";
+import { Fragment, createContext, useContext, useEffect, useState, type FocusEvent, type ComponentPropsWithoutRef } from "react";
 import { useParams } from "wouter";
 import { useQuery } from "convex/react";
-import { legacySiteTheme, type MiniSiteAppearance } from "../../../api/_miniSiteAppearance";
+import { miniSiteTemplate, type DesignedMiniSiteLayout } from "../../../../../convex/lib/miniSiteTemplates";
+import { type MiniSiteAppearance } from "../../../api/_miniSiteAppearance";
 import { siteAppearanceScope } from "@/lib/siteAppearanceScope";
 import { Trans, useTranslation } from "react-i18next";
 import { api } from "../../../../../convex/_generated/api";
@@ -232,6 +233,18 @@ function SiteLink({ children, className, ...props }: ComponentPropsWithoutRef<"a
     : <a className={className} {...props}>{children}</a>;
 }
 
+function revealFocusAboveMobileActions(event: FocusEvent<HTMLDivElement>) {
+  const target = event.target;
+  const actions = event.currentTarget.querySelector<HTMLElement>(".site-mobile-actions");
+  if (!actions?.offsetHeight || actions.contains(target)) return;
+
+  requestAnimationFrame(() => {
+    if (document.activeElement !== target || !actions.offsetHeight) return;
+    const overlap = target.getBoundingClientRect().bottom + 6 - actions.getBoundingClientRect().top;
+    if (overlap > 0) window.scrollBy({ top: overlap, behavior: "instant" });
+  });
+}
+
 export function MiniSiteContent({
   site, sections, slug, publicRequestToken, reviews, addOns, preview = false,
 }: {
@@ -246,13 +259,18 @@ export function MiniSiteContent({
   const { t, i18n } = useTranslation();
   const requestHref = publicRequestToken ? `/r/${publicRequestToken}` : null;
   const cleanerHref = `/${slug}/cleaner`;
-  const isDark = (site.appearance?.theme ?? legacySiteTheme(site.templateId)) === "dark";
+  const template = miniSiteTemplate(site.templateId);
+  const designed = template.layout !== "classic";
+  const Main = designed ? "main" : Fragment;
+  const theme = site.appearance?.theme ?? template.theme;
+  const appearance = designed ? { ...site.appearance, theme } : site.appearance;
+  const isDark = theme === "dark";
   const presentation = site.presentation;
   const quoteLabel = presentation?.quote?.label;
 
   return (
     <MiniSitePreviewContext.Provider value={preview}>
-    <div {...siteAppearanceScope(site.appearance)} data-site-template={site.templateId} lang={i18n.resolvedLanguage ?? i18n.language} className={`min-h-screen [overflow-wrap:anywhere] ${isDark ? "bg-gray-950" : "bg-white"}`}>
+    <div {...siteAppearanceScope(appearance, template.layout)} data-site-template={site.templateId} data-site-layout={template.layout} onFocusCapture={designed && !preview ? revealFocusAboveMobileActions : undefined} lang={i18n.resolvedLanguage ?? i18n.language} className={`min-h-screen [overflow-wrap:anywhere] ${isDark ? "bg-gray-950" : "bg-white"}`}>
       {/* ── Navigation bar ─────────────────────────────────────── */}
       <nav
         className={`${preview ? "" : "sticky top-0 z-50"} backdrop-blur-sm border-b ${
@@ -266,12 +284,12 @@ export function MiniSiteContent({
             {site.logoUrl ? (
               <img
                 src={site.logoUrl}
-                alt={site.brandName}
-                className={site.managedLogo ? "h-9 w-auto max-w-[5rem] shrink-0 object-contain sm:max-w-[8rem]" : "h-9 w-9 shrink-0 rounded-lg object-cover"}
+                alt={designed ? "" : site.brandName}
+                className={site.managedLogo || designed ? "h-9 w-auto max-w-[5rem] shrink-0 object-contain sm:max-w-[8rem]" : "h-9 w-9 shrink-0 rounded-lg object-cover"}
               />
             ) : (
               <div className="h-9 w-9 shrink-0 rounded-lg bg-primary-600 site-accent-fill flex items-center justify-center">
-                <span className="text-white font-bold text-sm">
+                <span className={designed ? "font-bold text-sm" : "text-white font-bold text-sm"} aria-hidden={designed || undefined}>
                   {site.brandName.charAt(0)}
                 </span>
               </div>
@@ -302,26 +320,33 @@ export function MiniSiteContent({
         </div>
       </nav>
 
+      <Main>
       {/* ── Hero section ───────────────────────────────────────── */}
-      <HeroSection
+      {template.layout !== "classic" ? <DesignedHero
+        layout={template.layout}
+        site={site}
+        requestHref={requestHref}
+        cleanerHref={cleanerHref}
+        quoteLabel={quoteLabel ?? t("sitePresentation.quoteDefault")}
+      /> : <HeroSection
         site={site}
         requestHref={requestHref}
         cleanerHref={cleanerHref}
         isDark={isDark}
         quoteLabel={quoteLabel ?? t("sitePresentation.quoteDefault")}
-      />
+      />}
 
       {sections.map((section) => {
         const heading = section.heading || t(miniSiteSectionHeadingKey(section.id));
         switch (section.id) {
           case "gallery":
-            return <GallerySection key={section.id} heading={heading} entries={site.media?.gallery ?? []} isDark={isDark} appearance={site.appearance} />;
+            return <GallerySection key={section.id} heading={heading} entries={site.media?.gallery ?? []} isDark={isDark} appearance={appearance} />;
           case "team":
             return <TeamSection key={section.id} heading={heading} profiles={site.media?.team ?? []} isDark={isDark} />;
           case "resources":
             return <ResourceCards key={section.id} heading={heading} entries={site.resources ?? []} isDark={isDark} preview={preview} />;
           case "services":
-            return site.services.length ? <ServicesSection key={section.id} heading={heading} services={site.services} details={presentation?.serviceDetails} requestHref={requestHref} isDark={isDark} /> : null;
+            return site.services.length ? <ServicesSection key={section.id} heading={heading} services={site.services} details={presentation?.serviceDetails} requestHref={requestHref} isDark={isDark} designed={designed} /> : null;
           case "addOns":
             return <AddOnsSection key={section.id} heading={heading} addOns={addOns} isDark={isDark} locale={i18n.resolvedLanguage ?? i18n.language} t={t} requestHref={requestHref} />;
           case "serviceArea":
@@ -334,7 +359,7 @@ export function MiniSiteContent({
           case "businessHours":
             return presentation?.hours?.length ? <BusinessHoursSection key={section.id} heading={heading} hours={presentation.hours} isDark={isDark} /> : null;
           case "socialProfiles":
-            return presentation?.socials?.length ? <section key={section.id} className={`px-4 py-14 text-center ${isDark ? "text-white" : "text-gray-900"}`}>
+            return presentation?.socials?.length ? <section key={section.id} className={`site-social px-4 py-14 text-center ${isDark ? "text-white" : "text-gray-900"}`}>
               <h2 className="mb-6 text-3xl font-bold">{heading}</h2>
               <ProfileLinks profiles={presentation.socials} isDark={isDark} />
             </section> : null;
@@ -355,17 +380,20 @@ export function MiniSiteContent({
         quoteText={presentation?.quote?.text}
       />
 
+      </Main>
+
       {/* ── Footer ─────────────────────────────────────────────── */}
       <FooterSection
         brandName={site.brandName}
         email={site.publicEmail}
         phone={site.publicPhone}
         serviceArea={site.serviceArea}
+        impact={template.layout === "impact"}
       />
 
       {/* ── Sticky mobile CTA ──────────────────────────────────── */}
       <div
-        className={`sm:hidden ${preview ? "sticky bottom-0" : "fixed bottom-0 left-0 right-0 z-50"} border-t p-3 ${
+        className={`site-mobile-actions sm:hidden ${preview || designed ? "sticky bottom-0" : "fixed bottom-0 left-0 right-0"} ${preview ? "" : "z-50"} border-t p-3 ${
           isDark ? "bg-gray-950 border-gray-800" : "bg-white border-gray-200"
         }`}
       >
@@ -436,6 +464,43 @@ function QuoteButton({
     >
       {label}
     </span>
+  );
+}
+
+function DesignedHero({ layout, site, requestHref, cleanerHref, quoteLabel }: {
+  layout: DesignedMiniSiteLayout;
+  site: SiteData;
+  requestHref: string | null;
+  cleanerHref: string;
+  quoteLabel: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <section className="designed-site-hero" data-has-photo={Boolean(site.heroImageUrl)}>
+      <div className="designed-site-intro">
+        <p className="designed-site-location">
+          <MapPin aria-hidden="true" className="h-4 w-4 shrink-0" />
+          {site.serviceArea ? t("publicSite.serving", { area: site.serviceArea }) : t("publicSite.noAreaHero")}
+        </p>
+        <h1>{site.brandName}</h1>
+        {site.bio && <p className="designed-site-bio">{site.bio}</p>}
+        <div className="designed-site-actions">
+          <QuoteButton href={requestHref} label={quoteLabel} />
+          <SiteLink href={cleanerHref} className="designed-site-hiring">
+            {t("publicHiring.joinTeam")}
+            <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0" />
+          </SiteLink>
+        </div>
+        {!requestHref && <p className="mt-3 text-sm">{t("sitePresentation.quoteUnavailable")}</p>}
+      </div>
+      {site.heroImageUrl ? (
+        <div className="designed-site-visual"><img src={site.heroImageUrl} alt="" fetchPriority="high" /></div>
+      ) : (
+        <div className="designed-site-visual designed-site-art" data-art={layout} aria-hidden="true">
+          <span /><span /><span />
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -552,10 +617,12 @@ function ServicesSection({
   details,
   requestHref,
   isDark,
+  designed,
 }: {
   heading: string;
   services: string[];
   details?: PublicMiniSitePresentation["serviceDetails"];
+  designed: boolean;
   requestHref: string | null;
   isDark: boolean;
 }) {
@@ -569,7 +636,7 @@ function ServicesSection({
   if (!cards.length) return null;
 
   return (
-    <section className={`py-16 sm:py-20 ${isDark ? "bg-gray-950" : ""}`}>
+    <section className={`site-services py-16 sm:py-20 ${isDark ? "bg-gray-950" : ""}`}>
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         <div className="text-center mb-12">
           <h2
@@ -586,13 +653,13 @@ function ServicesSection({
           {cards.map((card) => (
             <div
               key={card.index}
-              className={`group rounded-xl border p-6 hover:shadow-md transition-all ${
+              className={`site-service-card group rounded-xl border p-6 hover:shadow-md transition-all ${
                 isDark
                   ? "bg-gray-900 border-gray-800 hover:border-primary-700"
                   : "bg-white border-gray-200 hover:border-primary-200"
               }`}
             >
-              <div
+              {!designed && <div
                 className={`w-12 h-12 rounded-lg flex items-center justify-center mb-4 transition-colors ${
                   isDark
                     ? "bg-primary-900/50 group-hover:bg-primary-900"
@@ -600,7 +667,7 @@ function ServicesSection({
                 }`}
               >
                 <card.icon className="w-6 h-6 text-primary-500" />
-              </div>
+              </div>}
               <h3
                 className={`font-semibold mb-2 ${isDark ? "text-white" : "text-gray-900"}`}
               >
@@ -623,7 +690,7 @@ function ServicesSection({
               {requestHref && (
                 <SiteLink
                   href={`${requestHref}?service=${encodeURIComponent(card.name)}`}
-                  className="inline-flex items-center gap-1 text-sm font-medium text-primary-500 hover:text-primary-400"
+                  className={`inline-flex items-center gap-1 text-sm font-medium text-primary-500 ${designed ? "hover:underline underline-offset-4" : "hover:text-primary-400"}`}
                 >
                   {t("sitePresentation.serviceQuote")} <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </SiteLink>
@@ -664,7 +731,7 @@ function AddOnsSection({
     : requestHref;
 
   return (
-    <section className={`py-16 sm:py-20 ${isDark ? "bg-gray-900" : "bg-gray-50"}`}>
+    <section className={`site-add-ons py-16 sm:py-20 ${isDark ? "bg-gray-900" : "bg-gray-50"}`}>
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="mb-10 text-center">
           <h2 className={`mb-3 text-3xl font-bold ${isDark ? "text-white" : "text-gray-900"}`}>
@@ -759,7 +826,7 @@ function ServiceAreaSection({
   const { t } = useTranslation();
   const areas = [serviceArea, ...additionalServiceAreas].filter(Boolean).join(", ");
   return (
-    <section className={`py-16 sm:py-20 ${isDark ? "bg-gray-950" : ""}`}>
+    <section className={`site-service-area py-16 sm:py-20 ${isDark ? "bg-gray-950" : ""}`}>
       <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center">
         <div
           className={`w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-4 ${
@@ -957,7 +1024,7 @@ function InformationalSection({ section, heading, isDark }: {
   const isProcess = section.id === "howItWorks";
   const headingColor = isDark ? "text-white" : "text-gray-900";
   return (
-    <section className={`py-16 sm:py-20 ${isProcess ? (isDark ? "bg-gray-900" : "bg-gray-50") : ""}`}>
+    <section data-site-information={section.id} className={`py-16 sm:py-20 ${isProcess ? (isDark ? "bg-gray-900" : "bg-gray-50") : ""}`}>
       <div className={`mx-auto px-4 sm:px-6 ${isFaq ? "max-w-3xl" : isProcess ? "max-w-4xl" : "max-w-6xl"}`}>
         <h2 className={`mb-10 break-words text-center text-3xl font-bold ${headingColor}`}>{heading}</h2>
         {section.legacyProcess && (
@@ -1056,7 +1123,7 @@ function CTASection({
 }) {
   const { t } = useTranslation();
   return (
-    <section className="py-16 sm:py-20 bg-primary-600 site-accent-fill text-white">
+    <section className="site-final-cta py-16 sm:py-20 bg-primary-600 site-accent-fill text-white">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 text-center">
         <h2 className="text-3xl font-bold mb-4">
           {t("sitePresentation.quoteHeading")}
@@ -1103,15 +1170,17 @@ function FooterSection({
   email,
   phone,
   serviceArea,
+  impact,
 }: {
   brandName: string;
   email?: string | null;
   phone?: string | null;
   serviceArea: string;
+  impact: boolean;
 }) {
   const { t } = useTranslation();
   return (
-    <footer className="bg-gray-900 text-gray-400 py-12 sm:pb-12 pb-24">
+    <footer className={`site-footer bg-gray-900 py-12 sm:pb-12 pb-24 ${impact ? "" : "text-gray-400"}`}>
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
           {/* Brand */}

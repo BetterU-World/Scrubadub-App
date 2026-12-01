@@ -235,8 +235,8 @@ describe("canonical public PDFs", () => {
       const staff = { resourceId, sessionToken: owner.sessionToken };
       const enable = [{ id: "resources", enabled: true }];
       const entry: ResourceEntry = { id: "guide", title: "Public guide", description: "Getting ready", resourceId, enabled: true };
-      const save = (resources: ResourceEntry[], sections = enable, isPublished = true) =>
-        test.mutation(api.mutations.companySites.upsertSite, { ...siteFields, ...owner, companyId, resources, sections, isPublished });
+      const save = (resources: ResourceEntry[], sections = enable, isPublished = true, templateId = siteFields.templateId as "A" | "B" | "C" | "D") =>
+        test.mutation(api.mutations.companySites.upsertSite, { ...siteFields, ...owner, companyId, resources, sections, isPublished, templateId });
       const publicSite = () => test.query(api.queries.companySites.getBySlug, { slug: siteFields.slug });
       await save([entry]);
       expect((await publicSite())?.resources).toBeUndefined();
@@ -262,6 +262,11 @@ describe("canonical public PDFs", () => {
       expect(JSON.stringify(site)).not.toContain(storageId);
       expect(JSON.stringify(site)).not.toContain(resourceId);
       const path = new URL(site.resources![0].url!).pathname;
+      for (const templateId of ["C", "D", "B", "A"] as const) {
+        await save([{ ...entry, approval }], enable, true, templateId);
+        expect(await publicSite()).toMatchObject({ templateId, resources: site.resources });
+        expect(await (await test.fetch(path)).text()).toBe(bytes);
+      }
       const download = await test.fetch(path);
       expect(await download.text()).toBe(bytes);
       expect(download.headers.get("Content-Disposition")).toMatch(/^attachment/);
@@ -332,7 +337,7 @@ describe("managed microsite media", () => {
   it("uploads and revokes isolated branding slots while retaining legacy URL and ordinary edit behavior", async () => {
     vi.stubEnv("CONVEX_SITE_URL", "https://media.example.test");
     const { test, owner, otherOwner, companyId } = await fixture();
-    const save = (changes: Partial<{ isPublished: boolean; media: MediaConfig; logoUrl: string; heroImageUrl: string; templateId: "A" | "B" }> = {}) =>
+    const save = (changes: Partial<{ isPublished: boolean; media: MediaConfig; logoUrl: string; heroImageUrl: string; templateId: "A" | "B" | "C" | "D" }> = {}) =>
       test.mutation(api.mutations.companySites.upsertSite, { ...siteFields, ...owner, companyId, ...changes });
     const lookup = () => test.query(api.queries.companySites.getBySlug, { slug: siteFields.slug });
     const legacyLogo = "https://images.example.test/logo.png";
@@ -363,6 +368,10 @@ describe("managed microsite media", () => {
     expect((await test.fetch(logoPath)).status).toBe(200);
     expect((await test.fetch(heroPath)).status).toBe(200);
     expect((await test.fetch(heroPath.replace("/hero/", "/logo/"))).status).toBe(404);
+    for (const templateId of ["C", "D", "A", "B"] as const) {
+      await save({ templateId });
+      expect(await lookup()).toMatchObject({ templateId, logoUrl: view.logoUrl, heroImageUrl: view.heroImageUrl });
+    }
     await save({ isPublished: false });
     expect((await test.fetch(logoPath)).status).toBe(404);
     expect((await test.fetch(heroPath)).status).toBe(404);
