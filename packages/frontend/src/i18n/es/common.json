@@ -5189,5 +5189,124 @@
     "outsideMethod": "Método de pago externo registrado: {{method}}",
     "methodMissing": "Método de pago no registrado",
     "affiliateContext": "La configuración de cuentas de Stripe solo está disponible en un contexto autorizado de referencias de afiliados. La incorporación para pagos a trabajadores y socios sigue retirada."
+  },
+  "homeConversion": {
+    "eyebrow": "CREADO POR DUEÑOS DE EMPRESAS DE LIMPIEZA",
+    "headline": "Dirige tu empresa de limpieza. Que no te dirija a ti.",
+    "heroCopy": "Consigue más clientes, organiza a tu equipo, mantén la calidad y cobra: todo desde un sistema operativo conectado, creado para empresas de limpieza.",
+    "trial": "Comienza tu prueba gratis de 14 días",
+    "showcase": "Mira SCRUB en acción",
+    "starting": "Planes desde {{price}} al mes",
+    "credibility": [
+      "Creado a partir de experiencia real en limpieza.",
+      "Diseñado para las operaciones de limpieza.",
+      "Una plataforma conectada para dueños, trabajadores y clientes."
+    ],
+    "painHeading": "Tu empresa no debería depender de que lo recuerdes todo.",
+    "painIntro": "Empezaste una empresa de limpieza. No para pasar todo el día coordinándola.",
+    "pains": [
+      [
+        "Mensajes interminables",
+        "Organiza los detalles de cada trabajo, las asignaciones y la información del cliente."
+      ],
+      [
+        "Caos en la agenda",
+        "Sabe qué está pasando, dónde y quién es responsable."
+      ],
+      [
+        "Calidad irregular",
+        "Establece estándares y verifica el trabajo terminado."
+      ],
+      [
+        "Pagos pendientes",
+        "Conecta facturas y registros financieros con tus operaciones."
+      ],
+      [
+        "Información dispersa",
+        "Centraliza la información de tu empresa."
+      ],
+      [
+        "Agotamiento del dueño",
+        "Delega responsabilidades sin perder visibilidad."
+      ]
+    ],
+    "solved": "Problemas de limpieza. Resueltos.",
+    "experiences": "Tres experiencias. Una empresa conectada.",
+    "roles": [
+      [
+        "Dueños",
+        "Supervisa las operaciones y delega según los permisos asignados."
+      ],
+      [
+        "Trabajadores",
+        "Consulta trabajos asignados, instrucciones, listas y herramientas de ejecución."
+      ],
+      [
+        "Clientes",
+        "Solicita servicios y accede a documentos compartidos y facturas disponibles."
+      ]
+    ],
+    "calculator": "¿Cuánto vale tu tiempo?",
+    "calculatorIntro": "Calcula cuánto tiempo administrativo tendría que ahorrarte SCRUB para justificar tu inversión.",
+    "hours": "Horas administrativas semanales que estimas ahorrar",
+    "hourly": "Valor estimado de tu hora de trabajo",
+    "plan": "Plan: elige según la capacidad de personal",
+    "monthly": "Valor mensual estimado del tiempo",
+    "annual": "Valor anual estimado del tiempo",
+    "netMonthly": "Valor mensual estimado menos la suscripción",
+    "netAnnual": "Valor anual estimado menos la suscripción",
+    "breakEven": "Tiempo semanal para cubrir la suscripción",
+    "minutes": "{{count}} minutos",
+    "basis": "Precios regulares de suscripción, 52 semanas al año y 12 meses al año. Los valores iniciales son hipotéticos.",
+    "disclaimer": "Estimaciones ilustrativas basadas en tus datos y precios regulares. El ahorro de tiempo no está garantizado y no equivale necesariamente a ahorro de dinero ni a ingresos adicionales.",
+    "negative": "Con estos datos, el valor estimado del tiempo es menor que el costo de la suscripción.",
+    "pricing": "Una plataforma. Todas las funciones. El tamaño de tu equipo.",
+    "pricingIntro": "Todos los planes SCRUB incluyen la plataforma completa. Elige según tu equipo, no según las funciones que puedas pagar.",
+    "all": "Todas las funciones incluidas",
+    "included": "Incluido en todos los planes",
+    "explore": "Explora todo lo incluido",
+    "paywalls": "Más personal. Las mismas funciones.",
+    "belief": "Creemos que debes tener las herramientas para crear una empresa profesional desde el primer día, no solo cuando puedas pagar el plan más caro.",
+    "capacity": "{{count}} trabajador de limpieza",
+    "capacityPlural": "Hasta {{count}} trabajadores de limpieza",
+    "unlimited": "Personal de limpieza ilimitado",
+    "descriptions": [
+      "Para profesionales independientes.",
+      "Para equipos de limpieza en crecimiento.",
+      "Para empresas que amplían su personal."
+    ],
+    "popular": "Más popular",
+    "perMonth": "/mes",
+    "faqQuestion": "¿Todos los planes incluyen las mismas funciones?",
+    "faqAnswer": "Sí. Solo, Team y Pro incluyen la plataforma completa. Cambia la capacidad de personal activo: 1, hasta 5 o ilimitado. Todos incluyen una prueba gratis de 14 días.",
+    "capabilities": {
+      "company-microsites": "Sitios web de empresa",
+      "sales-and-proposals": "Ventas y propuestas",
+      "scheduling-and-jobs": "Agenda y trabajos",
+      "property-management": "Gestión de propiedades",
+      "worker-portal": "Portal del trabajador",
+      "quality-management": "Gestión de calidad",
+      "client-portal": "Portal del cliente",
+      "team-and-manager-management": "Gestión de equipos y responsables",
+      "financial-operations": "Operaciones financieras",
+      "analytics-and-reporting": "Análisis e informes"
+    },
+    "platform": "Explora la plataforma completa",
+    "platformIntro": "El sistema operativo para empresas de limpieza modernas.",
+    "pricingLabel": "Precios"
+  },
+  "signupPricing": {
+    "title": "Empieza con SCRUB",
+    "trialIncluded": "Prueba gratis de 14 días incluida",
+    "email": "Correo electrónico",
+    "canceled": "Se canceló el proceso de pago. Puedes volver a intentarlo cuando quieras.",
+    "afterCheckout": "Crearás tu cuenta después del proceso de pago.",
+    "haveAccount": "¿Ya tienes una cuenta?",
+    "features": {
+      "operations": "Agenda, propiedades y herramientas de equipo",
+      "quality": "Listas de calidad, alertas y correcciones",
+      "portals": "Portales de clientes y trabajadores",
+      "financials": "Operaciones financieras, análisis e informes"
+    }
   }
 }

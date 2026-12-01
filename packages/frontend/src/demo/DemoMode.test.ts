@@ -1,3 +1,4 @@
+import { runEntryPoint } from "./entryPointTestHarness";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createElement, type ReactNode } from "react";
@@ -273,16 +274,37 @@ describe("Owner Dashboard demo", () => {
     expect(source).not.toMatch(/convex\/react|useAuth|useQuery|useMutation|useAction|@vercel\/analytics/);
   });
 
-  it("branches at the entry point before Convex, Sentry, analytics, or application hooks", () => {
-    const mainSource = readFileSync(resolve(process.cwd(), "packages/frontend/src/main.tsx"), "utf8");
-    const demoBranch = mainSource.indexOf("if (demoMode)");
-    const convexClient = mainSource.indexOf("new ConvexReactClient");
-    const sentryInit = mainSource.indexOf("Sentry.init");
+  it.each(["owner", "worker", "client"])("isolates the %s persona from real services and service-worker registration", async persona => {
+    const runtime = await runEntryPoint("/internal/demo/" + persona);
+    expect(runtime.elements).toContain("DemoApp");
+    expect(runtime.elements).not.toContain("Analytics");
+    expect(runtime.elements).not.toContain("ConvexProvider");
+    expect(runtime.convex).not.toHaveBeenCalled();
+    expect(runtime.sentry).not.toHaveBeenCalled();
+    expect(runtime.listeners.has("load")).toBe(false);
+    expect(runtime.register).not.toHaveBeenCalled();
+  });
 
-    expect(demoBranch).toBeGreaterThan(-1);
-    expect(demoBranch).toBeLessThan(convexClient);
-    expect(demoBranch).toBeLessThan(sentryInit);
-    expect(mainSource).toContain("if (!demoMode && import.meta.env.PROD");
+  it("keeps registration production-only, browser-eligible and deferred until load", async () => {
+    const runtime = await runEntryPoint("/login");
+    expect(runtime.convex).toHaveBeenCalledOnce();
+    expect(runtime.sentry).toHaveBeenCalledOnce();
+    expect(runtime.register).not.toHaveBeenCalled();
+    runtime.listeners.get("load")!(); await Promise.resolve();
+    expect(runtime.register).toHaveBeenCalledExactlyOnceWith("/sw.js");
+    for (const options of [{ production: false }, { supported: false }]) {
+      const ineligible = await runEntryPoint("/login", options);
+      expect(ineligible.listeners.has("load")).toBe(false);
+      expect(ineligible.register).not.toHaveBeenCalled();
+    }
+  });
+
+  it("absorbs registration rejection without breaking application startup", async () => {
+    const runtime = await runEntryPoint("/login", { rejectRegistration: true });
+    expect(() => runtime.listeners.get("load")!()).not.toThrow();
+    await Promise.resolve(); await Promise.resolve();
+    expect(runtime.render).toHaveBeenCalledOnce();
+    expect(runtime.register).toHaveBeenCalledExactlyOnceWith("/sw.js");
   });
 });
 
