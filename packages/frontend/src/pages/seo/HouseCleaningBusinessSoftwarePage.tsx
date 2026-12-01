@@ -16,14 +16,16 @@ const features = [
   { icon: ClipboardCheck, title: "Cleaning Checklists", description: "Create room-by-room checklists tailored to each home. Require photos so clients can see the results." },
   { icon: Users, title: "Cleaner Management", description: "Assign jobs, track who's working where, and keep your team accountable without micromanaging." },
   { icon: Eye, title: "Owner Dashboard", description: "See every scheduled job, active clean, and completed task across your entire client base at a glance." },
-  { icon: Upload, title: "Easy Onboarding", description: "Import your client list via CSV and start scheduling in minutes — no need to rebuild from scratch." },
+  { icon: Upload, title: "Easy Onboarding", description: "Add client relationships and property details. Import eligible property data from CSV where your plan supports it." },
 ];
+
+export const HouseCleaningBusinessSoftwarePageMetadata = { title: "House Cleaning Business Software | SCRUB", description: "SCRUB is house cleaning business software that helps you manage clients, schedules, cleaners, and quality — built for residential cleaning companies that want to grow." };
 
 export function HouseCleaningBusinessSoftwarePage() {
   useEffect(() => {
-    document.title = "House Cleaning Business Software | SCRUB";
+    document.title = HouseCleaningBusinessSoftwarePageMetadata.title;
     const meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.setAttribute("content", "SCRUB is house cleaning business software that helps you manage clients, schedules, cleaners, and quality — built for residential cleaning companies that want to grow.");
+    if (meta) meta.setAttribute("content", HouseCleaningBusinessSoftwarePageMetadata.description);
   }, []);
 
   return (
@@ -72,7 +74,7 @@ export function HouseCleaningBusinessSoftwarePage() {
           SCRUB Runs Your House Cleaning Business Behind the Scenes
         </h2>
         <p className="text-gray-500">
-          SCRUB stores every client's home details, schedules recurring cleans automatically, and gives your cleaners clear task lists for every visit. You see everything happening across your business in one dashboard — and you have photo proof of every completed job to share with clients.
+          Keep home instructions with the assigned work, schedule repeat visits through supported workflows, and review checklists and required photos when the team submits its work.
         </p>
       </section>
 

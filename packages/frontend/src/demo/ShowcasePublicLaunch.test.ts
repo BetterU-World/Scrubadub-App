@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ShowcaseEntryPage } from "../pages/demo/ShowcaseEntryPage";
+import { LandingPage } from "../pages/auth/LandingPage";
 import { DemoClientRequestNewPage } from "../pages/demo/DemoClientRequestNewPage";
 import { DemoClientPage } from "../pages/demo/DemoClientPage";
 import {
@@ -89,14 +90,10 @@ describe("Showcase Public Launch V1", () => {
     expect(detail).toContain("Manager permissions");
     expect(detail).toContain("Owner authority remains separate");
   });
-  it("keeps the signup CTA and adds one landing Showcase CTA", () => {
-    const source = readFileSync(
-      resolve(root, "packages/frontend/src/pages/auth/LandingPage.tsx"),
-      "utf8",
-    );
-    expect(source).toContain("Start 14 days free");
-    expect(source).toMatch(/<a\s+href="\/showcase"/);
-    expect(source).not.toMatch(/<Link\s+href="\/showcase"/);
-    expect(source.match(/Explore SCRUB Showcase/g)).toHaveLength(1);
+  it("keeps signup and ordinary Showcase links visible in the landing hero", () => {
+    const html = renderToStaticMarkup(createElement(LandingPage));
+    const hero = html.split('class="home-hero"')[1].split("</section>")[0];
+    expect(hero).toMatch(/<a href="\/get-started"[^>]*>Start your free trial/);
+    expect(hero).toMatch(/<a href="\/showcase"[^>]*>Explore the SCRUB Showcase/);
   });
 });

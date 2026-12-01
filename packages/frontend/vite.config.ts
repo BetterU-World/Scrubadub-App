@@ -2,9 +2,41 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
 import { giveawayHtml } from "./build/giveawayMetadata";
+import vercelConfig from "./vercel.json";
 
 export default defineConfig({
   plugins: [react(), {
+    name: "local-public-html-preview",
+    configurePreviewServer(server) {
+      const publicRewrites = new Map(vercelConfig.rewrites
+        .filter(({ destination }) => destination.startsWith("/_public-html/"))
+        .map(({ source, destination }) => [source, destination]));
+      server.middlewares.use((request, response, next) => {
+        const url = new URL(request.url ?? "/", "http://localhost");
+        for (const rule of vercelConfig.headers) {
+          if (new RegExp(`^${rule.source}$`).test(url.pathname)) {
+            for (const { key, value } of rule.headers) response.setHeader(key, value);
+          }
+        }
+        const canonicalPath = url.pathname.replace(/\/$/, "") || "/";
+        if (canonicalPath === "/pricing") {
+          response.writeHead(308, { Location: "/#pricing" }).end();
+          return;
+        }
+        const asset = publicRewrites.get(canonicalPath);
+        if (asset) {
+          if (canonicalPath !== url.pathname) {
+            response.writeHead(308, { Location: canonicalPath + url.search }).end();
+            return;
+          }
+          request.url = asset + url.search;
+        } else if (url.pathname !== "/" && !url.pathname.includes(".")) {
+          request.url = "/app-shell.html" + url.search;
+        }
+        next();
+      });
+    },
+  }, {
     name: "giveaway-social-metadata",
     enforce: "post",
     generateBundle: {
@@ -17,6 +49,15 @@ export default defineConfig({
     },
   }],
   envDir: path.resolve(__dirname, "../.."),
+  server: { headers: { "X-Robots-Tag": "noindex" } },
+  build: {
+    rollupOptions: {
+      input: {
+        app: path.resolve(__dirname, "index.html"),
+        discovery: path.resolve(__dirname, "discovery.html"),
+      },
+    },
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

@@ -13,17 +13,19 @@ import {
 const features = [
   { icon: Building2, title: "Property Management", description: "Import properties via CSV or add manually — with amenities, access instructions, and supplies captured upfront." },
   { icon: Users, title: "Team Scheduling", description: "Assign cleaners and maintenance staff to jobs with clear workflows and accountability." },
-  { icon: ClipboardCheck, title: "Quality Checklists", description: "Photo-verified checklists confirm every job meets your standards before the next guest arrives." },
+  { icon: ClipboardCheck, title: "Quality Checklists", description: "Review submitted checklists and required photos before approving completed work." },
   { icon: Eye, title: "Real-Time Visibility", description: "Know what's done, what needs attention, and who completed every job — instantly." },
   { icon: Calendar, title: "Job Scheduling & Tracking", description: "Schedule turnovers, deep cleans, and maintenance — all from one calendar." },
-  { icon: ShieldCheck, title: "Red Flag Alerts", description: "Catch issues early with automated alerts for missed tasks, late starts, and quality problems." },
+  { icon: ShieldCheck, title: "Red Flag Alerts", description: "Review reported red flags and concerns that need follow-up." },
 ];
+
+export const CleaningBusinessSoftwarePageMetadata = { title: "Cleaning Business Software | SCRUB", description: "SCRUB is the all-in-one cleaning business software to manage properties, teams, schedules, checklists, and quality — built for real cleaning operations." };
 
 export function CleaningBusinessSoftwarePage() {
   useEffect(() => {
-    document.title = "Cleaning Business Software | SCRUB";
+    document.title = CleaningBusinessSoftwarePageMetadata.title;
     const meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.setAttribute("content", "SCRUB is the all-in-one cleaning business software to manage properties, teams, schedules, checklists, and quality — built for real cleaning operations.");
+    if (meta) meta.setAttribute("content", CleaningBusinessSoftwarePageMetadata.description);
   }, []);
 
   return (

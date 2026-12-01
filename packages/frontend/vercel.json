@@ -2,25 +2,58 @@
   "trailingSlash": false,
   "git": {
     "deploymentEnabled": {
-      "codex/public-pricing-redirect": false
+      "codex/public-pricing-redirect": false,
+      "codex/public-discovery-foundation": false,
+      "codex/connected-journey-homepage": false,
+      "codex/public-platform-solutions": false,
+      "codex/public-discoverability-launch": false
     }
   },
   "redirects": [
     { "source": "/pricing", "destination": "/#pricing", "permanent": true }
   ],
   "functions": {
-    "api/mini-site.ts": { "includeFiles": "dist/index.html" }
+    "api/mini-site.ts": { "includeFiles": "dist/app-shell.html" }
   },
   "rewrites": [
     { "source": "/giveaway", "destination": "/giveaway/index.html" },
     { "source": "/sitemap.xml", "destination": "/api/sitemap" },
+    { "source": "/marketing/platform", "destination": "/_public-html/marketing/platform.html" },
+    { "source": "/marketing/platform/company-microsites", "destination": "/_public-html/marketing/platform/company-microsites.html" },
+    { "source": "/marketing/platform/sales-and-proposals", "destination": "/_public-html/marketing/platform/sales-and-proposals.html" },
+    { "source": "/marketing/platform/scheduling-and-jobs", "destination": "/_public-html/marketing/platform/scheduling-and-jobs.html" },
+    { "source": "/marketing/platform/property-management", "destination": "/_public-html/marketing/platform/property-management.html" },
+    { "source": "/marketing/platform/worker-portal", "destination": "/_public-html/marketing/platform/worker-portal.html" },
+    { "source": "/marketing/platform/quality-management", "destination": "/_public-html/marketing/platform/quality-management.html" },
+    { "source": "/marketing/platform/client-portal", "destination": "/_public-html/marketing/platform/client-portal.html" },
+    { "source": "/marketing/platform/team-and-manager-management", "destination": "/_public-html/marketing/platform/team-and-manager-management.html" },
+    { "source": "/marketing/platform/financial-operations", "destination": "/_public-html/marketing/platform/financial-operations.html" },
+    { "source": "/marketing/platform/analytics-and-reporting", "destination": "/_public-html/marketing/platform/analytics-and-reporting.html" },
+    { "source": "/marketing/solutions", "destination": "/_public-html/marketing/solutions.html" },
+    { "source": "/marketing/solutions/residential-cleaning", "destination": "/_public-html/marketing/solutions/residential-cleaning.html" },
+    { "source": "/marketing/solutions/short-term-rental-cleaning", "destination": "/_public-html/marketing/solutions/short-term-rental-cleaning.html" },
+    { "source": "/marketing/solutions/commercial-cleaning", "destination": "/_public-html/marketing/solutions/commercial-cleaning.html" },
+    { "source": "/cleaning-business-software", "destination": "/_public-html/cleaning-business-software.html" },
+    { "source": "/airbnb-cleaning-software", "destination": "/_public-html/airbnb-cleaning-software.html" },
+    { "source": "/cleaning-company-management-software", "destination": "/_public-html/cleaning-company-management-software.html" },
+    { "source": "/cleaning-checklist-app", "destination": "/_public-html/cleaning-checklist-app.html" },
+    { "source": "/janitorial-software", "destination": "/_public-html/janitorial-software.html" },
+    { "source": "/maid-service-software", "destination": "/_public-html/maid-service-software.html" },
+    { "source": "/commercial-cleaning-software", "destination": "/_public-html/commercial-cleaning-software.html" },
+    { "source": "/house-cleaning-business-software", "destination": "/_public-html/house-cleaning-business-software.html" },
     { "source": "/([^/.]+)/cleaner", "destination": "/api/mini-site?slug=$1&subpage=cleaner" },
     { "source": "/([^/.]+)", "destination": "/api/mini-site?slug=$1" },
-    { "source": "/((?!robots\\.txt|sitemap\\.xml|favicon\\.ico|favicon\\.svg|site\\.webmanifest|manifest\\.json|assets/.*).*)", "destination": "/index.html" }
+    { "source": "/((?!robots\\.txt|sitemap\\.xml|favicon\\.ico|favicon\\.svg|site\\.webmanifest|manifest\\.json|assets/.*|_public-html/.*|index\\.html|app-shell\\.html).+)", "destination": "/app-shell.html" }
   ],
   "headers": [
     { "source": "/r/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
     { "source": "/c/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
+    { "source": "/proposal/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
+    { "source": "/client/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
+    { "source": "/internal/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
+    { "source": "/_public-html/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
+    { "source": "/index.html", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
+    { "source": "/app-shell.html", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
     {
       "source": "/(.*)",
       "headers": [

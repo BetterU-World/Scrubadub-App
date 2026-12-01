@@ -12,18 +12,20 @@ import {
 
 const features = [
   { icon: Users, title: "Team Management", description: "Assign cleaners and maintenance staff to properties. Everyone gets clear job details and accountability." },
-  { icon: ClipboardCheck, title: "Quality Verification", description: "Photo-verified checklists ensure every job meets your standards — no more taking anyone's word for it." },
+  { icon: ClipboardCheck, title: "Quality Verification", description: "Review submitted checklists and applicable photos before approving work." },
   { icon: Eye, title: "Full Visibility", description: "See what's done, what's in progress, and what needs attention across your entire operation in real time." },
   { icon: BarChart3, title: "Performance Analytics", description: "Track cleaner performance, job completion rates, and quality metrics to make smarter decisions." },
-  { icon: ShieldCheck, title: "Red Flags & Alerts", description: "Automated alerts catch missed tasks, late starts, and recurring issues before they become problems." },
-  { icon: Globe, title: "Bilingual Operations", description: "Run your entire operation in English and Spanish — every workflow, checklist, and notification." },
+  { icon: ShieldCheck, title: "Red Flags & Alerts", description: "Follow up on reported red flags across jobs you are permitted to review." },
+  { icon: Globe, title: "Bilingual Operations", description: "The app includes English and Spanish options. Translation coverage varies by screen." },
 ];
+
+export const CleaningCompanyManagementSoftwarePageMetadata = { title: "Cleaning Company Management Software | SCRUB", description: "SCRUB is cleaning company management software that helps you manage teams, properties, schedules, quality, and performance — all from one platform." };
 
 export function CleaningCompanyManagementSoftwarePage() {
   useEffect(() => {
-    document.title = "Cleaning Company Management Software | SCRUB";
+    document.title = CleaningCompanyManagementSoftwarePageMetadata.title;
     const meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.setAttribute("content", "SCRUB is cleaning company management software that helps you manage teams, properties, schedules, quality, and performance — all from one platform.");
+    if (meta) meta.setAttribute("content", CleaningCompanyManagementSoftwarePageMetadata.description);
   }, []);
 
   return (

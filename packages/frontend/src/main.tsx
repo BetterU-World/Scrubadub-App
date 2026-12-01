@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useLayoutEffect } from "react";
 import ReactDOM from "react-dom/client";
 import { ConvexProvider, ConvexReactClient } from "convex/react";
 import * as Sentry from "@sentry/react";
+import { Analytics } from "@vercel/analytics/react";
 
 import App from "./App";
 import "./index.css";
@@ -13,16 +14,37 @@ import { ShowcaseEntryPage } from "./pages/demo/ShowcaseEntryPage";
 import { EnvironmentBanner } from "./components/shared/EnvironmentBanner";
 import { ErrorBoundary } from "./components/shared/ErrorBoundary";
 import { StaffSessionRecovery } from "./components/shared/StaffSessionRecovery";
+import { resolvePublicDiscoveryRoute } from "./marketing/publicDiscoveryRoutes";
+import { registerServiceWorker } from "./lib/registerServiceWorker";
+
+function removePublicSnapshot() {
+  document.getElementById("public-app-snapshot")?.remove();
+}
+
+function AppHandoff() {
+  useLayoutEffect(removePublicSnapshot, []);
+  return <StaffSessionRecovery><App /></StaffSessionRecovery>;
+}
 
 const showcaseEntry = window.location.pathname === "/showcase";
+const discoveryRoute = resolvePublicDiscoveryRoute(window.location.pathname);
 const demoMode = shouldRenderDemoApp(
   window.location.pathname,
   import.meta.env.VITE_ENABLE_DEMO_MODE,
 );
 
-if (showcaseEntry) {
+if (discoveryRoute) {
+  const root = ReactDOM.createRoot(document.getElementById("root")!);
+  void import("./marketing/PublicDiscoveryPage").then(({ PublicDiscoveryPage, applyPublicDiscoveryMetadata }) => {
+    applyPublicDiscoveryMetadata(document, discoveryRoute);
+    root.render(<React.StrictMode><PublicDiscoveryPage route={discoveryRoute} /></React.StrictMode>);
+  }).catch(() => {
+    root.render(<main><h1>Page temporarily unavailable</h1><a href="/">Return to SCRUB</a></main>);
+  });
+} else if (showcaseEntry) {
   ReactDOM.createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
+      <Analytics />
       <ShowcaseEntryPage />
     </React.StrictMode>,
   );
@@ -45,6 +67,7 @@ if (showcaseEntry) {
 
   const convexUrl = import.meta.env.VITE_CONVEX_URL;
   if (!convexUrl) {
+    removePublicSnapshot();
     document.getElementById("root")!.innerHTML =
       '<div style="font-family:system-ui;padding:2rem">' +
       "<h1>Missing VITE_CONVEX_URL</h1>" +
@@ -59,7 +82,7 @@ if (showcaseEntry) {
         <ConvexProvider client={convex}>
           <FeedbackProvider>
             <ErrorBoundary>
-              <StaffSessionRecovery><App /></StaffSessionRecovery>
+              <AppHandoff />
             </ErrorBoundary>
           </FeedbackProvider>
         </ConvexProvider>
@@ -69,8 +92,4 @@ if (showcaseEntry) {
 }
 
 // Register service worker for PWA (production only)
-if (!demoMode && import.meta.env.PROD && "serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
-  });
-}
+if (!demoMode) registerServiceWorker();

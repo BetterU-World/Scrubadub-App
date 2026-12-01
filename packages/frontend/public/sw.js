@@ -1,5 +1,5 @@
-const CACHE_NAME = "scrubadub-v1";
-const OFFLINE_URL = "/";
+const CACHE_NAME = "scrubadub-v2";
+const OFFLINE_URL = "/app-shell.html";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -12,7 +12,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(
-        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+        keys.filter((key) => key === "scrubadub-v1").map((key) => caches.delete(key))
       )
     )
   );

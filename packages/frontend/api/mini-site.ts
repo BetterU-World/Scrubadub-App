@@ -5,7 +5,7 @@ import { RESERVED_SLUGS, getBySlug, validMiniSiteSlug } from "./_miniSiteRuntime
 import { renderMiniSiteHtml } from "./_miniSiteHtml.js";
 
 async function appShell() {
-  return readFile(new URL("../dist/index.html", import.meta.url), "utf8");
+  return readFile(new URL("../dist/app-shell.html", import.meta.url), "utf8");
 }
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {

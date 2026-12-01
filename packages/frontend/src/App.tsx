@@ -343,7 +343,7 @@ export default function App() {
           <OfflineIndicator />
           {devBanner}
           <Switch>
-          <Route path="/" component={LandingPage} />
+          <Route path="/"><LandingPage /></Route>
           <Route path="/login" component={LoginPage} />
           <Route path="/signup" component={SignupPage} />
           <Route path="/get-started" component={GetStartedPage} />
@@ -366,7 +366,7 @@ export default function App() {
             <Redirect to="/" />
           </Route>
           </Switch>
-          <Footer />
+          {pathname !== "/" && <Footer />}
         </ErrorBoundary>
       </>
     );

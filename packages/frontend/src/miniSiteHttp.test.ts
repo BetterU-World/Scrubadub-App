@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 const state = vi.hoisted(() => ({ site: null as Record<string, unknown> | null }));
@@ -34,6 +35,9 @@ describe("raw mini-site HTTP response", () => {
     state.site = { slug: "cleaning-example", templateId: "A", brandName: "Cleaning Example", bio: "House cleaning in Central Florida.", serviceArea: "Davenport, FL", additionalServiceAreas: ["Clermont, FL"], services: ["Home cleaning"], logoUrl: null, heroImageUrl: null, publicEmail: "hello@example.test", publicPhone: null, metaDescription: null, publicRequestToken: null };
     const result = await request("cleaning-example");
     expect(result.statusCode).toBe(200);
+    expect(readFile).toHaveBeenCalledWith(expect.objectContaining({
+      pathname: expect.stringMatching(/\/dist\/app-shell\.html$/),
+    }), "utf8");
     expect(result.body).toContain("<h1>Cleaning Example</h1>");
     expect(result.body).toContain("<meta name=\"description\"");
     expect(result.body).toContain("https://scrubscrubscrub.com/cleaning-example");
