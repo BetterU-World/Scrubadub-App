@@ -137,7 +137,7 @@ export const faqs = [
   ["Can SCRUB help manage Airbnb and vacation rental turnovers?", "Yes. Connect a supported iCal feed to review rental events. Eligible events can generate cleaning jobs after the owner confirms the guest classification and enables automation. Your team still assigns the cleaner."],
   ["How do cleaners use SCRUB?", "Cleaners can see their assigned jobs, check property instructions, track time, and submit checklists and photos when required for the job."],
   ["Can I delegate responsibilities to managers?", "Yes. Managers can perform supported tasks, such as scheduling or reviewing submitted work, within their assigned permissions. Owner-only controls stay with the owner."],
-  ["Does SCRUB support English and Spanish?", "The SCRUB app includes English and Spanish language options. Translation coverage varies by screen, and this homepage is in English."],
+  ["Does SCRUB support English and Spanish?", "The SCRUB app includes English and Spanish language options. Translation coverage varies by screen."],
   ["Is SCRUB suitable for independent cleaning professionals?", "Yes. The Solo plan is designed for an owner doing their own cleans who wants to organize jobs, property information, and service standards."],
   ["Can I explore SCRUB before signing up?", "Yes. Follow the Connected Journey on this page or open the SCRUB Showcase to see the available product experiences."],
 ] as const;

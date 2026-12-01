@@ -1,3 +1,8 @@
+import { LanguageSwitcher } from "../../components/shared/LanguageSwitcher";
+import { useTranslation } from "react-i18next";
+import { HomepageConversion, HomepageExperiences, HomepagePainPoints } from "./HomepageConversion";
+import { TimeValueCalculator } from "./TimeValueCalculator";
+import { planPrice } from "../../../../../convex/lib/plans";
 import {
   ArrowRight, Building2, CalendarDays, ChevronDown, ClipboardCheck, Home, Route, Wallet,
 } from "lucide-react";
@@ -15,32 +20,31 @@ import { showcaseDestination, showcasePath, trialPath } from "../../marketing/pu
 import { capabilityPath, solutionPath } from "../../marketing/publicDiscoveryRoutes";
 import { HomepagePricing } from "./HomepagePricing";
 import {
-  capabilityStories, faqs, growthStages, industries, pillars, positioning,
+  capabilityStories, faqs, industries, pillars,
   supportingCapabilities, tagline,
 } from "./homepageContent";
 
 function ConversionLinks() {
+  const { t } = useTranslation();
   return (
     <div className="home-conversion-links">
-      <a href={trialPath} className="home-button home-button-solid">Start your free trial <ArrowRight size={17} aria-hidden="true" /></a>
-      <a href="#product-proof" className="home-button home-button-outline">Explore SCRUB</a>
+      <a href={trialPath} className="home-button home-button-solid">{t("homeConversion.trial")} <ArrowRight size={17} aria-hidden="true" /></a>
+      <a href={showcasePath} className="home-button home-button-outline">{t("homeConversion.showcase")}</a>
     </div>
   );
 }
 
 function HomepageHero() {
+  const { t } = useTranslation();
   return (
     <section className="home-hero" aria-labelledby="home-title">
       <div className="home-wrap home-hero-layout">
         <div>
-          <p className="home-kicker">Built from real cleaning business experience</p>
-          <h1 id="home-title">
-            <span className="home-hero-tagline">{tagline}</span>{" "}
-            <span className="home-hero-positioning">{positioning}</span>
-          </h1>
-          <p className="home-hero-copy">From your first client to your next hundred, SCRUB brings your sales, scheduling, team, properties, quality standards, and client relationships together in one connected platform.</p>
+          <p className="home-kicker">{t("homeConversion.eyebrow")}</p>
+          <h1 id="home-title" className="home-transformation">{t("homeConversion.headline")}</h1>
+          <p className="home-hero-copy">{t("homeConversion.heroCopy")}</p>
           <ConversionLinks />
-          <a href={showcasePath} className="home-text-link home-hero-showcase">Explore the SCRUB Showcase <ArrowRight size={16} aria-hidden="true" /></a>
+          <p className="home-hero-showcase">{t("homeConversion.starting", { price: planPrice("solo") })}</p>
           <p className="home-hero-audience">Residential <span aria-hidden="true">·</span> Short-term rental <span aria-hidden="true">·</span> Commercial</p>
         </div>
         <div className="home-hero-preview min-w-0">
@@ -124,12 +128,13 @@ const capabilityRows = [
 ];
 
 function HomepageCapabilities() {
+  const { t } = useTranslation();
   return (
     <section id="platform" className="home-section home-capabilities" aria-labelledby="platform-heading">
       <div className="home-wrap">
         <p className="home-kicker">The SCRUB platform</p>
         <h2 className="home-heading" id="platform-heading">More than managing jobs.</h2>
-        <p className="home-lede">Every part of your cleaning business deserves the right tools.</p>
+        <p className="home-lede">{t("homeConversion.platformIntro")}</p><a className="home-text-link" href="/marketing/platform">{t("homeConversion.platform")} <ArrowRight size={16} aria-hidden="true" /></a>
         <div className="home-capability-rows">
           {capabilityRows.map(({ stories, Preview }) => (
             <div className="home-capability-row" key={stories[0].id}>
@@ -188,28 +193,6 @@ function HomepageSolutions() {
   );
 }
 
-function HomepageGrowth() {
-  return (
-    <section className="home-section home-growth" aria-labelledby="growth-heading">
-      <div className="home-wrap home-editorial-split">
-        <div>
-          <p className="home-kicker">Build from where you are</p>
-          <h2 className="home-heading" id="growth-heading">You don’t have to be big to build something great.</h2>
-          <p className="home-lede">Your ambition sets the direction. SCRUB supports the journey.</p>
-        </div>
-        <ol className="home-growth-list">
-          {growthStages.map(([title, copy]) => (
-            <li key={title}>
-              <h3>{title}</h3>
-              <p>{copy}</p>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
-  );
-}
-
 function HomepageAssessment() {
   if (!isOperationsAssessmentEnabled) return null;
 
@@ -233,6 +216,7 @@ function HomepageAssessment() {
 }
 
 function HomepageFaq() {
+  const { t } = useTranslation();
   return (
     <section id="faq" className="home-section home-faq" aria-labelledby="faq-heading">
       <div className="home-wrap home-editorial-split">
@@ -241,7 +225,7 @@ function HomepageFaq() {
           <h2 className="home-heading" id="faq-heading">Get to know SCRUB.</h2>
         </div>
         <div className="home-faq-list">
-          {faqs.map(([question, answer]) => (
+          {[...faqs, [t("homeConversion.faqQuestion"), t("homeConversion.faqAnswer")]].map(([question, answer]) => (
             <details key={question}>
               <summary>{question}<ChevronDown size={19} aria-hidden="true" /></summary>
               <p>{answer}</p>
@@ -255,19 +239,21 @@ function HomepageFaq() {
 
 export function LandingPage({ snapshot = false }: { snapshot?: boolean } = {}) {
   return (
-    <div className="scrub-home">
+    <div className="scrub-home" onClick={HomepageConversion}>
       <a href="#top" className="home-skip">Skip to content</a>
       <MarketingHeader homepage />
       <main id="top" tabIndex={-1}>
         <HomepageHero />
-        <HomepageFounder />
-        <HomepagePhilosophy />
-        <ConnectedJourney />
+        <HomepagePainPoints />
         <HomepageCapabilities />
+        <HomepageExperiences />
+        <ConnectedJourney />
         <HomepageSolutions />
-        <HomepageGrowth />
-        <HomepageAssessment />
+        <HomepagePhilosophy />
+        <HomepageFounder />
+        <TimeValueCalculator />
         <HomepagePricing snapshot={snapshot} />
+        <HomepageAssessment />
         <HomepageFaq />
         <section className="home-section home-final" aria-labelledby="final-heading">
           <div className="home-wrap">
@@ -278,6 +264,7 @@ export function LandingPage({ snapshot = false }: { snapshot?: boolean } = {}) {
           </div>
         </section>
       </main>
+      <div className="home-wrap home-language"><LanguageSwitcher /></div>
       <MarketingFooter homepage />
     </div>
   );

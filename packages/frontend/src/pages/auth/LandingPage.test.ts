@@ -1,3 +1,4 @@
+import en from "../../i18n/en/common.json";
 // @vitest-environment jsdom
 import { act, createElement, StrictMode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
@@ -11,7 +12,7 @@ vi.mock("../../lib/assessmentFeature", () => ({
   get isOperationsAssessmentEnabled() { return flags.assessment; },
 }));
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { resolvedLanguage: "es" } }),
+  useTranslation: () => ({ t: (key: string, options?: Record<string, unknown>) => { const value = key.split(".").reduce<any>((v, k) => v?.[k], en); return typeof value === "string" ? value.replace(/{{(.*?)}}/g, (_, k) => String(options?.[k] ?? "")) : options?.defaultValue ?? key; }, i18n: { resolvedLanguage: "es" } }),
 }));
 
 import { LandingPage } from "./LandingPage";
@@ -36,15 +37,17 @@ it("follows the approved section, pillar and seven-stage order in the initial do
   const page = renderPage();
   const headings = [...page.querySelectorAll("main > section")].map((section) => section.querySelector("h1, h2")?.textContent);
   expect(headings).toEqual([
-    "cleaning problems. solved. The operating system for modern cleaning businesses.",
-    "We didn’t study cleaning businesses from the outside. We built one.",
-    "Build a business worth scaling.",
-    "From first impressions to lasting relationships.",
+    "Run your cleaning business. Don't let it run you.",
+    "Your business shouldn't depend on you remembering everything.",
     "More than managing jobs.",
+    "Three experiences. One connected business.",
+    "From first impressions to lasting relationships.",
     "Different services. One connected operation.",
-    "You don’t have to be big to build something great.",
+    "Build a business worth scaling.",
+    "We didn’t study cleaning businesses from the outside. We built one.",
+    "What is your time worth?",
+    "One platform. Every feature. Your team size.",
     "Before you grow, understand where you stand.",
-    "Invest in the business you’re building.",
     "Get to know SCRUB.",
     "Build the cleaning business you want to run.",
   ]);
@@ -61,7 +64,7 @@ it("follows the approved section, pillar and seven-stage order in the initial do
   expect(page.textContent).toContain("Riverstone Retreat");
   expect(page.querySelectorAll("#platform article")).toHaveLength(6);
   expect(page.querySelectorAll("#solutions article")).toHaveLength(3);
-  expect(page.querySelectorAll(".home-growth-list li")).toHaveLength(3);
+  expect(page.querySelectorAll(".home-experience-grid article")).toHaveLength(3);
 });
 
 it("preserves live destinations, safe Showcase fallbacks and native FAQ disclosures", () => {
@@ -74,7 +77,7 @@ it("preserves live destinations, safe Showcase fallbacks and native FAQ disclosu
   expect(page.querySelector('a[href^="/platform/"], a[href^="/solutions/"]')).toBeNull();
   expect([...page.querySelectorAll("#faq details")].map((detail) => [
     detail.querySelector("summary")?.textContent, detail.querySelector("p")?.textContent,
-  ])).toEqual(faqs);
+  ])).toEqual([...faqs, [en.homeConversion.faqQuestion, en.homeConversion.faqAnswer]]);
   expect(page.querySelector("#faq details[open]")).toBeNull();
 
   vi.stubEnv("VITE_ENABLE_DEMO_MODE", "true");

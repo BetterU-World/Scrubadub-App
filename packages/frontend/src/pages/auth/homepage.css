@@ -199,3 +199,36 @@ html[data-defer-public-snapshot] #public-app-snapshot { display: none; }
   .home-desktop-nav a { display: flex; align-items: center; min-height: 44px; }
   .home-menu { display: none; }
 }
+/* Conversion refinement: inherit the editorial palette and existing focus treatment. */
+.scrub-home .home-transformation { max-width: 15ch; font: 800 clamp(2.6rem, 4.8vw, 4.5rem)/1.04 var(--home-display); letter-spacing: -.055em; }
+.home-credibility { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; padding-block: 1.6rem; border-block: 1px solid var(--home-line); font-size: .85rem; font-weight: 700; color: var(--home-forest); }
+.home-pain-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.8rem 2.5rem; margin-top: 2.5rem; }
+.home-pain-grid article { border-top: 1px solid var(--home-line); padding-top: 1rem; }
+.home-pain-grid article > span { color: var(--home-green); font-size: .75rem; font-weight: 800; }
+.home-pain-grid h3, .home-experience-grid h3, .home-shared-features h3 { margin-block: .5rem; font-size: 1.2rem; font-weight: 800; }
+.home-pain-grid p, .home-experience-grid p { font-size: .95rem; line-height: 1.7; color: var(--home-muted); }
+.home-experience-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.4rem; margin-top: 2rem; }
+.home-experience-grid article { min-width: 0; }
+.home-experience-grid article > p { margin-bottom: 1.25rem; }
+.home-experience-grid .marketing-proof { overflow: hidden; }
+.home-calculator-layout { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(1.5rem, 5vw, 4rem); margin-block: 2rem; padding: clamp(1.2rem, 3vw, 2.5rem); border: 1px solid var(--home-line); border-radius: 1.5rem; background: white; }
+.home-calculator-controls, .home-calculator-results { min-width: 0; }
+.home-calculator-controls label { display: block; margin-block: 1rem .75rem; font-weight: 700; }
+.home-calculator-controls output { display: block; color: var(--home-green); font-size: 1.5rem; }
+.home-calculator-controls input, .home-calculator-controls select { width: 100%; accent-color: var(--home-green); min-height: 44px; }
+.home-calculator-controls select { border: 1px solid var(--home-line); border-radius: .5rem; padding: .65rem; background: var(--home-light); }
+.home-calculator-controls > p { margin-top: .85rem; }
+.home-calculator-results { padding: 1.5rem; border-radius: 1rem; background: var(--home-light); }
+.home-break-even { font: 800 clamp(2rem, 4vw, 3rem)/1.2 var(--home-display); color: var(--home-forest); margin-block: .5rem 1.25rem; }
+.home-calculator-results dl > div { display: flex; justify-content: space-between; gap: 1rem; border-top: 1px solid var(--home-line); padding-block: .75rem; font-size: .9rem; }
+.home-calculator-results dd { font-weight: 800; white-space: nowrap; }
+.home-calculator-results .home-button { margin-top: 1.2rem; }
+.home-calculator-note { font-size: .8rem; line-height: 1.7; color: var(--home-muted); }
+.home-calculator-negative { margin-block: 1rem; font-weight: 700; color: #8a3519; }
+.home-shared-features { padding: 2rem; border-block: 1px solid var(--home-line); margin-top: 3rem; }
+.home-shared-features ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem 1.5rem; margin-block: 1.5rem; }
+.home-shared-features > p:last-child { margin-top: 1.5rem; max-width: 65ch; line-height: 1.7; }
+@media (max-width: 900px) { .home-experience-grid { grid-template-columns: 1fr; } .home-pain-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .home-credibility, .home-calculator-layout { grid-template-columns: 1fr; } .home-credibility { gap: .65rem; } .home-pain-grid { gap: 1.5rem 1rem; } .home-shared-features { padding: 1.3rem 0; } .home-shared-features ul { grid-template-columns: 1fr; } .home-calculator-results { padding: 1rem; } }
+.home-language { display: flex; justify-content: flex-end; padding-block: 1rem; }
+.scrub-home :is(input, select):focus-visible { outline: 2px solid var(--home-green); outline-offset: 4px; }

@@ -1,3 +1,6 @@
+import { homepagePlans, cleanerLimit, planDisplayName, planPrice } from "./timeValue";
+import { getPublicCapabilities } from "../../marketing/productRegistry";
+import { platformPath, capabilityPath } from "../../marketing/publicDiscoveryRoutes";
 import { CheckCircle, Snowflake, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -5,62 +8,9 @@ import { Link } from "wouter";
 import { getHolidayPhase, holidayCampaign } from "./holidayCampaign";
 import "./holidayPricing.css";
 
-const plans = [
-  {
-    name: "Solo",
-    price: "$34.99",
-    period: "/mo",
-    planKey: "solo",
-    description: "For solo operators managing their own cleans.",
-    features: [
-      "1 cleaner included",
-      "Unlimited properties",
-      "Job scheduling & tracking",
-      "Quality checklists & photo proof",
-      "Available in English and Spanish",
-      "14-day free trial included",
-    ],
-  },
-  {
-    name: "Team",
-    price: "$64.99",
-    period: "/mo",
-    planKey: "team",
-    popular: true,
-    description: "For small teams ready to grow.",
-    features: [
-      "Up to 5 cleaners",
-      "Unlimited properties",
-      "CSV property import",
-      "Team scheduling & job tracking",
-      "Quality checklists & photo proof",
-      "Red flag alerts & maintenance tracking",
-      "Available in English and Spanish",
-      "14-day free trial included",
-    ],
-  },
-  {
-    name: "Pro",
-    price: "$149.99",
-    period: "/mo",
-    planKey: "pro",
-    description:
-      "For cleaning business owners and property managers running large operations.",
-    features: [
-      "Unlimited cleaners",
-      "Unlimited properties",
-      "CSV property import",
-      "Team scheduling & job tracking",
-      "Quality checklists & photo proof",
-      "Red flag alerts & maintenance tracking",
-      "Performance analytics",
-      "Cleaner payments & partner settlements",
-      "Affiliate rewards program",
-      "Available in English and Spanish",
-      "14-day free trial included",
-    ],
-  },
-];
+const plans = homepagePlans.map((planKey) => ({
+  name: planDisplayName(planKey), price: planPrice(planKey), period: "/mo", planKey, popular: planKey === "team",
+}));
 
 export function HomepagePricing({ snapshot = false }: { snapshot?: boolean }) {
   const { t, i18n } = useTranslation();
@@ -103,9 +53,9 @@ export function HomepagePricing({ snapshot = false }: { snapshot?: boolean }) {
     <section id="pricing" aria-labelledby="pricing-heading" className="home-section">
       <div className="home-wrap">
         <div className="text-center">
-          <p className="home-kicker">Pricing</p>
-          <h2 id="pricing-heading" className="home-heading mx-auto">Invest in the business you’re building.</h2>
-          <p className="home-lede mx-auto">Every plan includes a 14-day free trial. Start with the team size and operational depth your business needs today.</p>
+          <p className="home-kicker">{t("homeConversion.pricingLabel")}</p>
+          <h2 id="pricing-heading" className="home-heading mx-auto">{t("homeConversion.pricing")}</h2>
+          <p className="home-lede mx-auto">{t("homeConversion.pricingIntro")}</p>
         </div>
         {phase && (
           <div className="holiday-pricing-banner relative mx-auto mt-10 max-w-4xl overflow-hidden rounded-3xl border border-emerald-900 px-5 py-7 text-center text-white shadow-lg sm:px-12 sm:py-9">
@@ -148,12 +98,12 @@ export function HomepagePricing({ snapshot = false }: { snapshot?: boolean }) {
                 <h3 className="text-xl font-semibold text-gray-900">{plan.name}</h3>
                 {plan.popular && (
                   <span className={`rounded-full bg-primary-600 px-3 py-1 text-xs font-semibold text-white ${phase ? "" : "absolute -top-3 left-1/2 -translate-x-1/2"}`}>
-                    Most Popular
+                    {t("homeConversion.popular")}
                   </span>
                 )}
               </div>
               <p className="mt-2 min-h-12 text-sm leading-6 text-gray-600">
-                {plan.description}
+                {t(`homeConversion.descriptions.${homepagePlans.indexOf(plan.planKey)}`)}
               </p>
               {phase ? (
                 <div className="mt-5 rounded-xl border border-emerald-100 bg-emerald-50/70 p-4">
@@ -184,31 +134,28 @@ export function HomepagePricing({ snapshot = false }: { snapshot?: boolean }) {
                   <span className="text-4xl font-bold text-gray-900">
                     {plan.price}
                   </span>
-                  <span className="text-gray-500">{plan.period}</span>
+                  <span className="text-gray-500">{t("homeConversion.perMonth")}</span>
                 </p>
               )}
               <ul className="mt-6 flex-1 space-y-3">
-                {plan.features.map((feature) => (
-                  <li
-                    key={feature}
-                    className="flex items-start gap-2 text-sm text-gray-600"
-                  >
-                    <CheckCircle
-                      className="mt-0.5 h-4 w-4 flex-none text-primary-600"
-                      aria-hidden="true"
-                    />
-                    {feature}
-                  </li>
-                ))}
+                <li className="font-bold text-primary-800">{cleanerLimit(plan.planKey) === null ? t("homeConversion.unlimited") : t(plan.planKey === "solo" ? "homeConversion.capacity" : "homeConversion.capacityPlural", { count: cleanerLimit(plan.planKey)! })}</li>
+                <li className="flex items-center gap-2"><CheckCircle size={18} aria-hidden="true" />{t("homeConversion.all")}</li>
               </ul>
               <Link
                 href={`/get-started?plan=${plan.planKey}`}
                 className="btn-primary touch-target mt-7 inline-flex w-full items-center justify-center"
               >
-                Start 14 days free
+                {t("homeConversion.trial")}
               </Link>
             </article>
           ))}
+        </div>
+        <div className="home-shared-features">
+          <h3>{t("homeConversion.included")}</h3>
+          <p>{t("homeConversion.paywalls")}</p>
+          <ul>{getPublicCapabilities().map(capability => <li key={capability.id}><a href={capabilityPath(capability.id)}>{t("homeConversion.capabilities." + capability.id, { defaultValue: capability.name })}</a></li>)}</ul>
+          <a className="home-text-link" href={platformPath}>{t("homeConversion.explore")}</a>
+          <p>{t("homeConversion.belief")}</p>
         </div>
       </div>
     </section>

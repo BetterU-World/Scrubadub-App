@@ -27,7 +27,10 @@ test("renders every public route, stable homepage pricing, and the no-script con
       }
       if (page.path === "/") {
         expect(document.querySelectorAll(".journey-panel")).toHaveLength(7);
-        expect(document.querySelectorAll("#faq details p")).toHaveLength(10);
+        expect(document.querySelector("#time-value")?.textContent).toContain("30 minutes");
+        expect(document.querySelector("#time-value")?.textContent).toContain("$650");
+        expect(document.querySelector("#pricing")?.textContent).toContain("All features included");
+        expect(document.querySelectorAll("#faq details p")).toHaveLength(11);
         expect(document.querySelectorAll(".home-pillar-list li")).toHaveLength(6);
         expect(document.querySelector("#pricing")?.textContent).toContain("$34.99");
         expect(document.querySelector("#pricing")?.textContent).not.toContain("SCRUBHOLIDAY");

@@ -1,3 +1,6 @@
+import en from "../i18n/en/common.json";
+import { createInstance } from "i18next";
+import { I18nextProvider } from "react-i18next";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
@@ -90,10 +93,12 @@ describe("Showcase Public Launch V1", () => {
     expect(detail).toContain("Manager permissions");
     expect(detail).toContain("Owner authority remains separate");
   });
-  it("keeps signup and ordinary Showcase links visible in the landing hero", () => {
-    const html = renderToStaticMarkup(createElement(LandingPage));
+  it("keeps signup and ordinary Showcase links visible in the landing hero", async () => {
+    const i18n = createInstance();
+    await i18n.init({ lng: "en", defaultNS: "common", resources: { en: { common: en } } });
+    const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n, children: createElement(LandingPage) }));
     const hero = html.split('class="home-hero"')[1].split("</section>")[0];
-    expect(hero).toMatch(/<a href="\/get-started"[^>]*>Start your free trial/);
-    expect(hero).toMatch(/<a href="\/showcase"[^>]*>Explore the SCRUB Showcase/);
+    expect(hero).toMatch(/<a href="\/get-started"[^>]*>Start your 14-day free trial/);
+    expect(hero).toMatch(/<a href="\/showcase"[^>]*>See SCRUB in action/);
   });
 });

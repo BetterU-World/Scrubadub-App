@@ -1,3 +1,4 @@
+import en from "../src/i18n/en/common.json";
 import { renderToString } from "react-dom/server";
 import { Router } from "wouter";
 import { createInstance } from "i18next";
@@ -38,7 +39,7 @@ export { STAFF_SESSION_KEY };
 
 export async function renderPublicPages(footerYear: number) {
   const i18n = createInstance();
-  await i18n.init({ lng: "en", fallbackLng: "en", resources: { en: { translation: {} } } });
+  await i18n.init({ lng: "en", fallbackLng: "en", defaultNS: "common", resources: { en: { common: en } } });
 
   return publicPagePaths.map((path) => {
     const route = resolvePublicDiscoveryRoute(path);

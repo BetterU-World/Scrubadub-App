@@ -5186,5 +5186,98 @@
     "outsideMethod": "Outside payment method recorded: {{method}}",
     "methodMissing": "Payment method not recorded",
     "affiliateContext": "Stripe account setup is available only in an authorized affiliate referral context. Worker and partner payment onboarding remains retired."
+  },
+  "homeConversion": {
+    "eyebrow": "BUILT BY CLEANING BUSINESS OWNERS",
+    "headline": "Run your cleaning business. Don't let it run you.",
+    "heroCopy": "Win more clients, organize your team, deliver consistent quality, and get paid — all from one connected operating system built for cleaning businesses.",
+    "trial": "Start your 14-day free trial",
+    "showcase": "See SCRUB in action",
+    "starting": "Plans starting at {{price}}/month",
+    "credibility": [
+      "Built from real cleaning business experience.",
+      "Purpose-built for cleaning operations.",
+      "One connected platform for owners, workers and clients."
+    ],
+    "painHeading": "Your business shouldn't depend on you remembering everything.",
+    "painIntro": "You started a cleaning business. You didn't sign up to spend every waking hour coordinating one.",
+    "pains": [
+      [
+        "Endless messages",
+        "Keep job details, assignments and client information organized."
+      ],
+      [
+        "Scheduling chaos",
+        "Know what’s happening, where and who’s responsible."
+      ],
+      [
+        "Inconsistent quality",
+        "Establish standards and verify completed work."
+      ],
+      [
+        "Chasing payments",
+        "Keep invoices and financial records connected to operations."
+      ],
+      [
+        "Scattered information",
+        "Give your business a central source of information."
+      ],
+      [
+        "Owner burnout",
+        "Delegate responsibilities without losing operational visibility."
+      ]
+    ],
+    "solved": "Cleaning problems. Solved.",
+    "experiences": "Three experiences. One connected business.",
+    "roles": [
+      [
+        "Owners",
+        "Maintain visibility across your operation and delegate within assigned permissions."
+      ],
+      [
+        "Workers",
+        "See assigned jobs, property instructions, checklists and execution tools."
+      ],
+      [
+        "Clients",
+        "Request services and access shared documents and eligible invoices."
+      ]
+    ],
+    "calculator": "What is your time worth?",
+    "calculatorIntro": "Explore how much administrative time SCRUB would need to save to justify your investment.",
+    "hours": "Estimated weekly administrative hours saved",
+    "hourly": "Estimated hourly value of your time",
+    "plan": "Plan — choose by cleaner capacity",
+    "monthly": "Estimated monthly time value",
+    "annual": "Estimated annual time value",
+    "netMonthly": "Estimated monthly value after subscription",
+    "netAnnual": "Estimated annual value after subscription",
+    "breakEven": "Weekly time needed to break even",
+    "minutes": "{{count}} minutes",
+    "basis": "Uses standard recurring subscription prices, 52 weeks per year and 12 months per year. Default inputs are hypothetical.",
+    "disclaimer": "Illustrative estimates based on your inputs and standard subscription prices. Time savings are not guaranteed and do not necessarily represent cash savings or additional revenue.",
+    "negative": "At these inputs, estimated time value is less than the subscription cost.",
+    "pricing": "One platform. Every feature. Your team size.",
+    "pricingIntro": "Every SCRUB plan includes the complete platform. Choose the plan that fits your team, not the features you can afford.",
+    "all": "All features included",
+    "included": "Included in every plan",
+    "explore": "Explore everything included",
+    "paywalls": "More cleaners. Not more feature paywalls.",
+    "belief": "We believe you should have the tools to build a professional cleaning business from day one — not just when you can afford the most expensive plan.",
+    "capacity": "{{count}} cleaner",
+    "capacityPlural": "Up to {{count}} cleaners",
+    "unlimited": "Unlimited cleaners",
+    "descriptions": [
+      "For independent cleaning professionals.",
+      "For growing cleaning teams.",
+      "For businesses scaling their workforce."
+    ],
+    "popular": "Most popular",
+    "perMonth": "/month",
+    "faqQuestion": "Do all plans include the same features?",
+    "faqAnswer": "Yes. Solo, Team and Pro include the complete platform. Plans differ by active cleaner capacity: 1, up to 5, or unlimited. Every plan includes a 14-day free trial.",
+    "platform": "Explore the complete platform",
+    "platformIntro": "The operating system for modern cleaning businesses.",
+    "pricingLabel": "Pricing"
   }
 }

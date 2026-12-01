@@ -47,3 +47,85 @@ Before enabling prerendering at `/`, prototype the public-to-authenticated hando
 ## Package 3 prerequisites
 
 Check `/platform` and `/solutions` against production tenant records including drafts and legacy sites. Confirm production availability and plan qualifications for each new capability claim. Audit legacy destination content and live routing before replacing footer links, and publish only working destinations. Keep the homepage industry anchors and stable journey event identifiers as successor pages are added.
+
+## Homepage Conversion Refinement V1 — current review map
+
+Supersedes the historical Package 2 section order above. Baseline: latest fetched `main`, release `feebd2495bc4f0142bb79218da1bebeb77d99d22` (PR #336). One cohesive repository change; no production deployment or new infrastructure.
+
+### Section order and destinations
+
+1. Transformation hero: “Run your cleaning business. Don't let it run you.” Credibility eyebrow: “BUILT BY CLEANING BUSINESS OWNERS”. Operating-system positioning remains in supporting copy and the product introduction.
+2. Compact three-part founder credibility strip.
+3. Six operational pain points and “Cleaning problems. Solved.” transition.
+4. Existing product overview, capability pages and Showcase destinations.
+5. Owner, worker and client experiences, reusing BrightSide product compositions.
+6. Unmodified seven-stage Connected Journey.
+7. Existing residential, short-term rental and commercial solution links.
+8. Six-pillar business philosophy and authentic founder story. The repetitive standalone growth section is consolidated into this business-building narrative.
+9. Time-value calculator.
+10. Cleaner-capacity pricing cards and one shared included-features section.
+11. Optional Operations Assessment, still controlled by the existing rollout flag.
+12. Native FAQ disclosures and final trial CTA. Existing language switcher reused near the footer.
+
+Hero trial CTA: **Start your 14-day free trial** → `/get-started`. Secondary: **See SCRUB in action** → `/showcase`. Hero reassurance reads the Solo price from `convex/lib/plans.ts`. Calculator and pricing signup links use the existing `/get-started?plan=solo|team|pro` mechanism. The final section reuses these two clear actions. No trial/cancellation claims were added beyond the existing 14-day trial. Plans, cleaner caps and recurring display prices use the read-only authoritative helpers; no backend file is changed.
+
+### Calculator contract
+
+`timeValue.ts` imports `planPrice`, `planDisplayName`, `cleanerLimit` and `ScrubPlan` from `convex/lib/plans.ts`; it does not duplicate price or limit configuration. Team is selected initially. Weekly hours default to 5 with a 0–20 range in 0.5-hour steps. Hourly value defaults to $30 with a $10–$150 range in $5 steps. All controls are native, labeled and keyboard operable.
+
+- Monthly time value = weekly hours × hourly value × 52 / 12.
+- Annual time value = weekly hours × hourly value × 52.
+- Monthly value after subscription = monthly time value − regular monthly price.
+- Annual value after subscription = annual time value − regular monthly price × 12.
+- Weekly break-even minutes = ceil(regular monthly price × 12 / 52 / hourly value × 60).
+
+Defaults: $650.00 monthly time value, $7,800.00 annual time value, $585.01 monthly and $7,020.12 annual value after Team subscription, and 30 minutes weekly to break even. USD values retain cents so small losses are visible. Zero savings produces negative net value and an explanatory message. The visible disclaimer explains hypothetical assumptions, regular prices, no guaranteed savings and no equivalence to cash savings or revenue. Promotions remain separate in the existing pricing presentation; they are never annualized in the calculator.
+
+### Acquisition event contract and attribution limits
+
+Reuse the existing Vercel Analytics provider and automatic pageviews at `/` for homepage visits. No duplicate custom visit event is added. Existing Connected Journey and assessment destination telemetry remain owned by those components.
+
+| Event | Meaning | Properties |
+| --- | --- | --- |
+| `homepage_trial_clicked` | Intent to enter signup, including hero, final and pricing links | `placement` (hero/final/pricing/body); `plan` only on pricing cards |
+| `homepage_showcase_clicked` | Product exploration outside the Journey | `placement` |
+| `homepage_platform_explored` | Platform or capability link | `placement` |
+| `homepage_solution_explored` | Industry solution link | `placement` |
+| `homepage_assessment_entered` | Optional assessment entry intent | `placement` |
+| `homepage_calculator_engaged` | First changed calculator input in a mount | none |
+| `homepage_calculator_plan_selected` | Changed plan selection | `plan` |
+| `homepage_calculator_trial_clicked` | Calculator signup CTA | selected `plan` |
+
+There are no events for render, hydration, every slider movement, or calculator input values. One engagement event is guarded by a ref; plan events require an actual changed selection. Root click delegation excludes the Journey and the calculator's individually instrumented CTA, avoiding duplicates. No raw URL, hourly value, savings amount, fixture data, personal identifier or sensitive financial information is sent. Repeated intentional CTA clicks remain separate intent events. These events are never labeled trial starts, real-job activation or paid conversions. Showcase activity stays outside activation metrics.
+
+Audit findings: Stripe webhook subscription synchronization and `invoice.paid` processing are authoritative operational lifecycle sources. `recordAttribution` deduplicates subscription/invoice identifiers but only writes affiliate attribution for referred owners; it is not a general acquisition funnel. A subscription creation record can be trialing and a paid invoice can have zero amount. Public pageviews and intent events do not currently have a verified privacy-safe join to actual trial creation, first non-demo job, positive subscription revenue or test-account exclusions. Do not calculate revenue per visitor or trial-to-paid conversion from clicks or affiliate records alone.
+
+Focused follow-up: design a consent/privacy-compatible acquisition-to-company join, define actual trial entry and positive paid invoice semantics, define first real job with demo/fixture/test exclusions, and deduplicate lifecycle events from their authoritative persisted records. Review retention and test-account handling before instrumenting those sources. No auth, billing webhook, job creation, customer record or analytics warehouse changes are part of this refinement. Live analytics ingestion and custom-event account limits require operator verification.
+
+### Discovery and localization
+
+The same React tree supplies static and client content. The prerender i18next instance now loads the existing English `common` resource so new content is actual copy, not translation keys. Calculator defaults, assumptions, normal prices, capacity distinctions, shared features and FAQ answers are meaningful without JavaScript. Existing 24 routes, metadata/canonicals, sitemap, robots, production indexability/preview noindex, structured data, app-shell handoff, microsites and service worker architecture are unchanged.
+
+All new hero/credibility/pain-point/role/calculator/pricing/feature-parity/FAQ/CTA copy is in English and natural Spanish `common.json` resources. Spanish registry labels retain the registry's capability IDs and destinations. The existing language switcher persists explicit choice with the established helper. Existing editorial sections, Journey, navigation and illustrative product text remain English as before; this sprint does not claim full translation of the legacy homepage. A stale FAQ statement that the entire homepage is English was removed.
+
+### Boundaries and review limitations
+
+Billing, entitlements, cleaner enforcement, Stripe IDs, pricing amounts, trial duration, promotions, checkout, auth, routing, dedicated platform/solution pages, Showcase implementation and Journey behavior are unchanged. No new service, deployment, storage or paid analytics tool was provisioned. Social proof remains deferred. Production was not modified.
+
+Validation results and representative captures are recorded below after execution. Local browser checks do not replace live authenticated role/tenant, actual checkout/cancellation, production analytics ingestion or production HTTP checks. Those flows are intentionally not exercised against customer records.
+
+### Executed validation and evidence
+
+- Frontend and Convex typechecks passed. The final frontend typecheck was repeated after updating the Showcase test.
+- Production-mode frontend-only build passed; all 24 public HTML documents generated with the expected local/preview noindex policy. Existing large-chunk warning remains. Production indexing logic was not changed or deployed.
+- Final focused regression command: `npm exec vitest -- run packages/frontend/src/demo/ShowcasePublicLaunch.test.ts packages/frontend/src/pages/auth packages/frontend/src/marketing packages/frontend/src/StaffAuthApp.test.ts --maxWorkers=2`: **9 suites, 58 tests passed**. Covers calculator formulas/defaults/zero/negative values/break-even/all plans, canonical prices/caps, parity copy, CTA paths, translated rendering, hydration, deduplicated events, Journey navigation and auth/public discovery boundaries.
+- Full repository suite: **2,521 passed, 7 failed, 1 skipped** before updating the one expected hero-copy assertion. That updated Showcase suite then passed in the final focused run. The other **6 failures were reproduced on untouched `origin/main` at `feebd24`** in an isolated checkout (39 tests: 33 passed, 6 failed). No unrelated fixes were mixed into this sprint.
+- Existing baseline failures: `vercelRoutes.test.ts` has three old app-shell/index expectations; `vercelRuntimeGraph.test.ts` rejects sitemap imports outside the frontend directory; `DemoMode.test.ts` and `ClientShowcase.test.ts` each expect the former inline service-worker guard. The current discovery and handoff tests pass. Full CI therefore must not be described as green until those baseline tests are reconciled in follow-up.
+- Local production browser inspection at 1440×1000, 768×1024, 390×844 and 320×800 found no page-level horizontal overflow. Checked desktop/mobile hero, pain/role content, calculator layout, negative estimates, keyboard range controls, plan selection, standard vs holiday prices, Journey Grow/restart, native feature-parity FAQ, language switching, Showcase entrance, and calculator Pro signup selection. No unexpected console errors or warnings observed. Assessment entry is covered in the rollout-enabled regression test; local browser build retains the existing disabled flag.
+- Git whitespace validation passed. No billing, entitlement, auth, route config, dedicated solution/platform page or service-worker source changed.
+- Captures: `artifacts/homepage-conversion-v1/desktop-hero.jpg`, `desktop-calculator.jpg`, `desktop-pricing.jpg`, `desktop-pricing-cards.jpg`, `mobile-hero.jpg`, `mobile-calculator.jpg`, `mobile-calculator-results.jpg`, `mobile-pricing.jpg`, `mobile-pricing-cards.jpg`.
+- Files: homepage `LandingPage.tsx`, `HomepagePricing.tsx`, `homepageContent.ts`, `homepage.css`; new `HomepageConversion.tsx`, `TimeValueCalculator.tsx`, `timeValue.ts`; calculator/homepage/Showcase/prerender regression tests; `build/renderPublicPages.tsx`; English/Spanish `common.json`; this document and the existing brand guide; representative screenshots.
+
+Additional pre-existing presentation issue observed during browser validation: `GetStartedPage.tsx` (outside homepage scope) still lists different features for each tier. Its signup flow remains unchanged and correctly receives the calculator's selected plan. Align its feature presentation in a focused follow-up; do not interpret those old lists as a change to backend entitlements. Live customer checkout, billing/cancellation, backend analytics ingestion, authenticated tenant sessions and production HTTP were not exercised. No Search Console submission, production deployment or production data mutation was performed.
+
+Verdict: **IMPLEMENTATION COMPLETE — VALIDATION LIMITATIONS**. Focused checks pass; six baseline full-suite failures and the live verification limits above remain explicitly documented.
