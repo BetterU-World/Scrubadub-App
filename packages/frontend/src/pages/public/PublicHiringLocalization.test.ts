@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MINI_SITE_TEMPLATE_IDS } from "../../../../../convex/lib/miniSiteTemplates";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -54,7 +55,7 @@ describe("public hiring localization", () => {
   });
 
   for (const locale of locales) {
-    it.each(["A", "B"] as const)("opens the template %s hiring form in " + locale.lang, async (templateId) => {
+    it.each(MINI_SITE_TEMPLATE_IDS)("opens the template %s hiring form in " + locale.lang, async (templateId) => {
       await i18n.changeLanguage(locale.lang);
       const markup = renderToStaticMarkup(createElement(MiniSiteContent, {
         site: { ...company, templateId, serviceArea: "Tampa", additionalServiceAreas: [], services: ["Deep Clean"] },

@@ -15,10 +15,10 @@ describe("microsite accent derivation", () => {
     expect(siteAppearanceTokens({ theme: "light", accent: "url(invalid)" })["--site-brand"]).toBe(DEFAULT_SITE_ACCENT);
   });
 
-  it.each(["light", "dark"] as const)("keeps all ten presets and extreme colors accessible in %s", theme => {
+  it.each(["classic", "signature", "impact"] as const)("keeps accents accessible for %s", layout => {
     expect(Object.keys(SITE_ACCENT_PRESETS)).toHaveLength(10);
-    for (const accent of [...Object.values(SITE_ACCENT_PRESETS), "#FFFFFF", "#000000", "#FFFF00", "#777777", DEFAULT_SITE_ACCENT]) {
-      const palette = siteAppearanceTokens({ theme, accent });
+    for (const theme of ["light", "dark"] as const) for (const accent of [...Object.values(SITE_ACCENT_PRESETS), "#FFFFFF", "#000000", "#FFFF00", "#777777", DEFAULT_SITE_ACCENT]) {
+      const palette = siteAppearanceTokens({ theme, accent }, layout);
       const ratio = (first: keyof typeof palette, second: keyof typeof palette) =>
         siteColorContrast(channels(palette[first]), channels(palette[second]));
       expect(palette["--site-brand"]).toBe(accent);

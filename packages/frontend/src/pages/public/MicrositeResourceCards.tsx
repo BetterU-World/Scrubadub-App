@@ -16,7 +16,7 @@ export function ResourceCards({ heading, entries, isDark, preview }: {
   const { t, i18n } = useTranslation();
   const numbers = new Intl.NumberFormat(i18n.resolvedLanguage, { maximumFractionDigits: 1 });
   if (!entries.length) return null;
-  return <section className={`px-4 py-16 sm:py-20 ${isDark ? "bg-gray-950 text-white" : "bg-gray-50 text-gray-900"}`}>
+  return <section className={`site-resources px-4 py-16 sm:py-20 ${isDark ? "bg-gray-950 text-white" : "bg-gray-50 text-gray-900"}`}>
     <div className="mx-auto max-w-6xl">
       <h2 className="mb-8 text-center text-3xl font-bold">{heading}</h2>
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{entries.map((entry) => {

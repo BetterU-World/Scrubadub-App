@@ -1,3 +1,4 @@
+import { miniSiteTemplateValidator } from "../lib/miniSiteTemplateValidator";
 import { mutation } from "../_generated/server";
 import { miniSiteAppearanceValidator, validateMiniSiteAppearance } from "../lib/miniSiteAppearance";
 import { v } from "convex/values";
@@ -30,7 +31,7 @@ export const upsertSite = mutation({
     sessionToken: v.string(),
     companyId: v.id("companies"),
     slug: v.string(),
-    templateId: v.union(v.literal("A"), v.literal("B")),
+    templateId: miniSiteTemplateValidator,
     appearance: v.optional(v.union(v.null(), miniSiteAppearanceValidator)),
     brandName: v.string(),
     bio: v.string(),

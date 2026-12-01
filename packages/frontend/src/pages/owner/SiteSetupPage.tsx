@@ -19,7 +19,8 @@ import { BRANDING_SLOTS, EMPTY_MEDIA, projectMicrositeMedia, type BrandingSlot, 
 import { BrandingImageField, GalleryFields, TeamFields } from "./MicrositeMediaFields";
 import { MicrositeResourceFields } from "./MicrositeResourceFields";
 import type { ResourceEntry } from "../../../../../convex/lib/micrositeResourcesModel";
-import { legacySiteTheme, normalizeSiteAccent, type MiniSiteAppearance } from "../../../api/_miniSiteAppearance";
+import { MINI_SITE_TEMPLATES, MINI_SITE_TEMPLATE_IDS, miniSiteTemplate, type MiniSiteTemplateId } from "../../../../../convex/lib/miniSiteTemplates";
+import { DEFAULT_SITE_ACCENT, normalizeSiteAccent, type MiniSiteAppearance } from "../../../api/_miniSiteAppearance";
 import { MiniSiteAppearanceFields } from "./MiniSiteAppearanceFields";
 import { useMicrositeImages } from "./useMicrositeImages";
 
@@ -57,7 +58,7 @@ export function SiteSetupPage() {
 
   // Form state
   const [slug, setSlug] = useState("");
-  const [templateId, setTemplateId] = useState<"A" | "B">("A");
+  const [templateId, setTemplateId] = useState<MiniSiteTemplateId>("A");
   const [appearance, setAppearance] = useState<MiniSiteAppearance | null>(null);
   const [appearanceEdited, setAppearanceEdited] = useState(false);
   const [accentHex, setAccentHex] = useState<string | null>(null);
@@ -342,11 +343,11 @@ export function SiteSetupPage() {
 
         {/* Template */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <div id="site-template-label" className="mb-2 text-sm font-medium text-gray-700">
             {t("siteBuilder.template")}
-          </label>
-          <div className="flex gap-3">
-            {(["A", "B"] as const).map((tpl) => (
+          </div>
+          <div role="group" aria-labelledby="site-template-label" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {MINI_SITE_TEMPLATE_IDS.map((tpl) => (
               <button
                 key={tpl}
                 type="button"
@@ -358,15 +359,18 @@ export function SiteSetupPage() {
                 }}
                 className={
                   templateId === tpl
-                    ? "flex-1 p-4 border-2 border-primary-500 rounded-lg bg-primary-50 text-center"
-                    : "flex-1 p-4 border-2 border-gray-200 rounded-lg hover:border-gray-300 text-center"
+                    ? "min-w-0 rounded-xl border-2 border-primary-600 bg-primary-50 p-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    : "min-w-0 rounded-xl border-2 border-gray-200 p-2 text-left hover:border-gray-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                 }
               >
+                <span aria-hidden="true" className="site-template-thumbnail" data-thumbnail={tpl}>
+                  <span /><span /><span /><span /><span />
+                </span>
                 <div className="text-sm font-semibold text-gray-900">
-                  {t(tpl === "A" ? "siteBuilder.templateA" : "siteBuilder.templateB")}
+                  {t(MINI_SITE_TEMPLATES[tpl].nameKey)}
                 </div>
                 <div className="text-xs text-gray-500 mt-1">
-                  {t(tpl === "A" ? "siteBuilder.templateADesc" : "siteBuilder.templateBDesc")}
+                  {t(MINI_SITE_TEMPLATES[tpl].descriptionKey)}
                 </div>
               </button>
             ))}
@@ -376,7 +380,7 @@ export function SiteSetupPage() {
         <MiniSiteAppearanceFields template={templateId} appearance={appearance} hex={accentHex} invalid={invalidAccent}
           onChange={updateAppearance} onHexChange={value => {
             const accent = normalizeSiteAccent(value);
-            if (accent) updateAppearance({ theme: appearance?.theme ?? legacySiteTheme(templateId), accent });
+            if (accent) updateAppearance({ theme: appearance?.theme ?? miniSiteTemplate(templateId).theme, accent });
             setAccentHex(value);
             markDirty();
           }} />

@@ -1,3 +1,4 @@
+import { miniSiteTemplateValidator } from "./lib/miniSiteTemplateValidator";
 import { billingSnapshot, noticeKind, noticeStatus } from "./lib/subscriptionNoticeModel";
 import { miniSiteAppearanceValidator } from "./lib/miniSiteAppearance";
 import { adminPresenceTables } from "./lib/adminPresenceSchema";
@@ -1473,7 +1474,7 @@ export default defineSchema({
     companyId: v.id("companies"),
     slug: v.string(),
     isPublished: v.optional(v.boolean()),
-    templateId: v.union(v.literal("A"), v.literal("B")),
+    templateId: miniSiteTemplateValidator,
     brandName: v.string(),
     bio: v.string(),
     serviceArea: v.string(),

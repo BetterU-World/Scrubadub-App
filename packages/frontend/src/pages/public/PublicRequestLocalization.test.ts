@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MINI_SITE_TEMPLATE_IDS } from "../../../../../convex/lib/miniSiteTemplates";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -63,7 +64,7 @@ describe("public quote localization", () => {
   });
 
   for (const locale of cases) {
-    it.each(["A", "B"] as const)("carries " + locale.lang + " into template %s general and service quote routes", async (templateId) => {
+    it.each(MINI_SITE_TEMPLATE_IDS)("carries " + locale.lang + " into template %s general and service quote routes", async (templateId) => {
       await i18n.changeLanguage(locale.lang);
       const markup = renderToStaticMarkup(createElement(MiniSiteContent, {
         site: { templateId, brandName: company.companyName, bio: "Owner copy.", serviceArea: "Tampa", additionalServiceAreas: [], services: ["Deep Clean"] },
