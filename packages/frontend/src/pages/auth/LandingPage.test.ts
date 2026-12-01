@@ -88,7 +88,7 @@ it("preserves live destinations, safe Showcase fallbacks and native FAQ disclosu
 it("respects assessment rollout and retains standard and localized promotion pricing", () => {
   vi.spyOn(Date, "now").mockReturnValue(Date.parse("2027-02-01T00:00:00Z"));
   const page = renderPage();
-  expect(page.querySelector('a[href="/assessment"]')?.textContent).toContain("Take the free Operations Assessment");
+  expect(page.querySelector('main a[href="/assessment"]')?.textContent).toContain("Take the free Operations Assessment");
   for (const price of ["$34.99", "$64.99", "$149.99"]) expect(page.querySelector("#pricing")?.textContent).toContain(price);
   for (const plan of ["solo", "team", "pro"]) expect(page.querySelector(`a[href="/get-started?plan=${plan}"]`)).not.toBeNull();
   expect(page.textContent).not.toContain("SCRUBHOLIDAY");

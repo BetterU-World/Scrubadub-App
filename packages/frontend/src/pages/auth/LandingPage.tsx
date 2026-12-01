@@ -1,5 +1,5 @@
 import {
-  ArrowRight, Building2, CalendarDays, ChevronDown, ClipboardCheck, Home, Menu, Route, Wallet,
+  ArrowRight, Building2, CalendarDays, ChevronDown, ClipboardCheck, Home, Route, Wallet,
 } from "lucide-react";
 import { isOperationsAssessmentEnabled } from "../../lib/assessmentFeature";
 import { getPublicCapabilities } from "../../marketing/productRegistry";
@@ -9,45 +9,15 @@ import {
   MarketingOwnerJobs,
   brightSideMarketingFixture,
 } from "../../components/marketing/product-proof/MarketingProductCompositions";
-import { ConnectedJourney, showcaseDestination } from "./ConnectedJourney";
+import { ConnectedJourney } from "./ConnectedJourney";
+import { MarketingFooter, MarketingHeader } from "../../marketing/MarketingNavigation";
+import { showcaseDestination, showcasePath, trialPath } from "../../marketing/publicLinks";
+import { capabilityPath, solutionPath } from "../../marketing/publicDiscoveryRoutes";
 import { HomepagePricing } from "./HomepagePricing";
 import {
-  capabilityStories, faqs, growthStages, industries, pillars, positioning, showcasePath,
-  supportingCapabilities, tagline, trialPath,
+  capabilityStories, faqs, growthStages, industries, pillars, positioning,
+  supportingCapabilities, tagline,
 } from "./homepageContent";
-import "./homepage.css";
-
-const navLinks = [
-  ["Platform", "#platform"], ["Solutions", "#solutions"], ["Showcase", showcasePath], ["Pricing", "#pricing"], ["FAQ", "#faq"],
-] as const;
-
-function HomepageHeader() {
-  return (
-    <header className="home-header">
-      <nav className="home-wrap home-nav" aria-label="Main navigation">
-        <a href="#top" aria-label="SCRUB home" className="home-logo">
-          <img src="/logo-icon.png" alt="" width="32" height="32" />
-          <img src="/logo-word.png" alt="SCRUB" className="home-wordmark" />
-        </a>
-        <div className="home-desktop-nav">
-          {navLinks.map(([label, href]) => <a key={href} href={href}>{label}</a>)}
-        </div>
-        <div className="home-nav-actions">
-          <a href="/login" className="home-desktop-login">Log in</a>
-          <a href={trialPath} className="home-button home-button-solid">Start free</a>
-          <details className="home-menu">
-            <summary aria-label="Navigation menu"><Menu size={20} aria-hidden="true" /></summary>
-            <div className="home-menu-links">
-              {([...navLinks, ["Log in", "/login"]] as const).map(([label, href]) => (
-                <a href={href} key={href} onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}>{label}</a>
-              ))}
-            </div>
-          </details>
-        </div>
-      </nav>
-    </header>
-  );
-}
 
 function ConversionLinks() {
   return (
@@ -170,9 +140,12 @@ function HomepageCapabilities() {
                     <article key={id}>
                       <h3>{title}</h3>
                       <p>{copy}</p>
+                      <div className="home-discovery-links">
+                      <a className="home-text-link" href={capabilityPath(id)}>Read about {publicCapabilities.get(id)?.name.toLowerCase()} <ArrowRight size={15} aria-hidden="true" /></a>
                       <a className="home-text-link" href={href}>
                         {href === showcasePath ? "Explore the Showcase" : cta} <ArrowRight size={15} aria-hidden="true" />
                       </a>
+                      </div>
                     </article>
                   );
                 })}
@@ -198,13 +171,14 @@ function HomepageSolutions() {
         <p className="home-kicker">Built for your kind of cleaning</p>
         <h2 className="home-heading" id="solutions-heading">Different services. One connected operation.</h2>
         <div className="home-industries">
-          {industries.map(([title, copy], index) => {
+          {industries.map(([id, title, copy], index) => {
             const Icon = industryIcons[index];
             return (
               <article key={title}>
                 <Icon size={25} aria-hidden="true" />
                 <h3>{title}</h3>
                 <p>{copy}</p>
+                <a className="home-text-link" href={solutionPath(id)}>Explore {title.toLowerCase()} <ArrowRight size={15} aria-hidden="true" /></a>
               </article>
             );
           })}
@@ -279,37 +253,11 @@ function HomepageFaq() {
   );
 }
 
-const footerGroups = [
-  ["Platform", [["See how SCRUB works", "#product-proof"], ["Platform overview", "#platform"], ["Log in", "/login"], ["Start free", trialPath]]],
-  ["Solutions", [["Residential cleaning", "/house-cleaning-business-software"], ["Commercial cleaning", "/commercial-cleaning-software"], ["Janitorial companies", "/janitorial-software"], ["Short-term rentals", "/airbnb-cleaning-software"]]],
-  ["Resources", [["Product Showcase", showcasePath], ["FAQ", "#faq"]]],
-  ["Company", [["Contact", "/contact"]]],
-  ["Pricing and legal", [["Pricing", "#pricing"], ["Privacy", "/privacy"], ["Terms", "/terms"]]],
-] as const;
-
-function HomepageFooter() {
-  return (
-    <footer className="home-footer">
-      <div className="home-wrap">
-        <nav className="home-footer-groups" aria-label="Footer navigation">
-          {footerGroups.map(([group, links]) => (
-            <div key={group}>
-              <h2>{group}</h2>
-              <ul>{links.map(([label, href]) => <li key={href}><a href={href}>{label}</a></li>)}</ul>
-            </div>
-          ))}
-        </nav>
-        <p className="home-footer-legal">© {new Date().getFullYear()} Scrubadub Solutions LLC. All rights reserved.</p>
-      </div>
-    </footer>
-  );
-}
-
 export function LandingPage() {
   return (
     <div className="scrub-home">
       <a href="#top" className="home-skip">Skip to content</a>
-      <HomepageHeader />
+      <MarketingHeader homepage />
       <main id="top" tabIndex={-1}>
         <HomepageHero />
         <HomepageFounder />
@@ -330,7 +278,7 @@ export function LandingPage() {
           </div>
         </section>
       </main>
-      <HomepageFooter />
+      <MarketingFooter homepage />
     </div>
   );
 }

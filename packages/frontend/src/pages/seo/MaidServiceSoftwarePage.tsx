@@ -12,8 +12,8 @@ import {
 
 const features = [
   { icon: Calendar, title: "Booking & Scheduling", description: "Schedule recurring cleans, one-time visits, and deep cleans — all from one calendar your team can see." },
-  { icon: ClipboardCheck, title: "Custom Cleaning Checklists", description: "Create task lists for each home or service type. Require photo proof so clients know the job was done right." },
-  { icon: Users, title: "Team Coordination", description: "Assign maids to jobs based on availability and location. Everyone sees their schedule on their phone." },
+  { icon: ClipboardCheck, title: "Custom Cleaning Checklists", description: "Set up cleaning task lists and review required photos where applicable." },
+  { icon: Users, title: "Team Coordination", description: "Review worker availability when assigning work. Workers can view their own assigned schedule." },
   { icon: Eye, title: "Job Tracking", description: "See when jobs start, track progress, and know the moment they're marked complete — all in real time." },
   { icon: Star, title: "Client Satisfaction", description: "Catch issues with red flag alerts before clients notice. Maintain the consistency that earns repeat bookings." },
   { icon: MessageSquare, title: "Client Requests", description: "Let clients submit requests and special instructions directly into your workflow — no more back-and-forth texts." },

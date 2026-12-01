@@ -11,11 +11,11 @@ import {
 } from "lucide-react";
 
 const features = [
-  { icon: Building2, title: "Facility & Site Management", description: "Set up each facility with its own floor plan, supply requirements, and access details — all in one place." },
+  { icon: Building2, title: "Facility & Site Management", description: "Keep supported service location details, expected supplies, and access instructions together." },
   { icon: Users, title: "Crew Scheduling", description: "Assign janitorial crews to recurring shifts or one-off jobs with clear task breakdowns and accountability." },
   { icon: ClipboardCheck, title: "Inspection Checklists", description: "Digital checklists with photo verification replace paper logs and ensure consistent cleaning standards." },
   { icon: Eye, title: "Supervisor Visibility", description: "Supervisors and account managers see job progress in real time — no need to walk the building." },
-  { icon: Calendar, title: "Recurring Job Scheduling", description: "Set up daily, weekly, or custom cleaning schedules that automatically assign to the right crew." },
+  { icon: Calendar, title: "Recurring Job Scheduling", description: "Configure supported recurring service schedules and review assignments for the generated work." },
   { icon: BarChart3, title: "Performance Tracking", description: "Track completion rates, response times, and quality scores to keep your contracts healthy." },
 ];
 

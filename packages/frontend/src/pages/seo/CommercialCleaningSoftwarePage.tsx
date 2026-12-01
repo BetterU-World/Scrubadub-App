@@ -13,7 +13,7 @@ import {
 const features = [
   { icon: Building2, title: "Multi-Site Management", description: "Manage offices, retail spaces, warehouses, and other commercial facilities — each with its own setup, supplies, and schedule." },
   { icon: Users, title: "Crew Assignment", description: "Assign dedicated crews or rotating staff to each site. Everyone gets clear instructions and task breakdowns." },
-  { icon: ClipboardCheck, title: "Inspection-Ready Checklists", description: "Digital checklists with photo proof that satisfy client audits and help you maintain contract standards." },
+  { icon: ClipboardCheck, title: "Inspection-Ready Checklists", description: "Review checklists and applicable photos against the standards defined by your business." },
   { icon: Eye, title: "Real-Time Oversight", description: "Track which sites have been serviced, which are in progress, and which need attention — across your entire portfolio." },
   { icon: ShieldCheck, title: "Issue Detection", description: "Red flag alerts catch missed areas, late arrivals, and recurring problems before they escalate to client complaints." },
   { icon: BarChart3, title: "Contract-Grade Reporting", description: "Pull performance data and completion reports to demonstrate value to commercial clients at review time." },
@@ -72,7 +72,7 @@ export function CommercialCleaningSoftwarePage() {
           SCRUB Helps You Deliver on Every Contract
         </h2>
         <p className="text-gray-500">
-          SCRUB gives commercial cleaning companies a centralized system to manage every site, assign crews, run inspections, and track compliance. Your teams get clear daily task lists. Your managers get real-time dashboards. And when clients ask for proof — you have it.
+          SCRUB gives commercial cleaning companies a centralized system to manage every site, assign crews, run inspections, and track compliance. Assigned teams can follow job instructions. Authorized reviewers can check submitted records and follow up on issues.
         </p>
       </section>
 

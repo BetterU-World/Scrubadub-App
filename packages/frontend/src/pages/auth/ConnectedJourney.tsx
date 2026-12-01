@@ -4,21 +4,15 @@ import {
   ShieldCheck, Users,
 } from "lucide-react";
 import { useRef, useState } from "react";
-import { isDemoModeEnabled } from "../../demo/demoRoute";
-import { getCapabilityShowcasePath, type PublicCapability } from "../../marketing/productRegistry";
+import { showcaseDestination, showcasePath } from "../../marketing/publicLinks";
 import { brightSideMarketingFixture } from "../../components/marketing/product-proof/MarketingProductCompositions";
-import { journeyStages, showcasePath } from "./homepageContent";
+import { journeyStages } from "./homepageContent";
 
 const stageIcons = [Globe2, FileText, CalendarDays, ClipboardCheck, ShieldCheck, CreditCard, Users] as const;
 const lastStageIndex = journeyStages.length - 1;
 
 type Stage = (typeof journeyStages)[number];
 type Navigation = "direct" | "continue" | "previous" | "restart" | "showcase";
-
-export function showcaseDestination(id: PublicCapability["id"]) {
-  const demoEnabled = isDemoModeEnabled(import.meta.env.VITE_ENABLE_DEMO_MODE);
-  return getCapabilityShowcasePath(id, demoEnabled) ?? showcasePath;
-}
 
 function stageProperties(index: number, method: Navigation) {
   return { stage_id: journeyStages[index].id, navigation_method: method };

@@ -3,8 +3,6 @@ import { industrySolutions, type PublicCapability } from "../../marketing/produc
 
 export const positioning = "The operating system for modern cleaning businesses.";
 export const tagline = "cleaning problems. solved.";
-export const trialPath = "/get-started";
-export const showcasePath = "/showcase";
 
 export const pillars = [
   ["Look professional.", "Build trust before the first clean."],
@@ -120,9 +118,9 @@ export const supportingCapabilities = [
 ] as const;
 
 export const industries = [
-  [industrySolutions["residential-cleaning"], "Build dependable recurring service relationships through organized schedules, clear client expectations, proposals, add-ons, and consistent service standards."],
-  [industrySolutions["short-term-rental-cleaning"], "Get ready for the next guest with iCal calendar synchronization, property instructions, inventory standards, turnover coordination, and quality documentation."],
-  [industrySolutions["commercial-cleaning"], "Manage service commitments across accounts and locations through recurring work, agreements, team assignments, and delegated oversight."],
+  ["residential-cleaning", industrySolutions["residential-cleaning"], "Build dependable recurring service relationships through organized schedules, clear client expectations, proposals, add-ons, and consistent service standards."],
+  ["short-term-rental-cleaning", industrySolutions["short-term-rental-cleaning"], "Get ready for the next guest with iCal calendar synchronization, property instructions, inventory standards, turnover coordination, and quality documentation."],
+  ["commercial-cleaning", industrySolutions["commercial-cleaning"], "Manage service commitments across accounts and locations through recurring work, agreements, team assignments, and delegated oversight."],
 ] as const;
 
 export const growthStages = [

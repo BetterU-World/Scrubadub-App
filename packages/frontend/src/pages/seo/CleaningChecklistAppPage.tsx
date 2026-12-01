@@ -12,11 +12,11 @@ import {
 
 const features = [
   { icon: ListChecks, title: "Custom Checklists", description: "Build task-by-task checklists for every property type — turnovers, deep cleans, move-outs, and more." },
-  { icon: Camera, title: "Photo Verification", description: "Require photo proof for every checklist item so you can verify work without being on-site." },
-  { icon: ShieldCheck, title: "Quality Enforcement", description: "Flag incomplete or skipped tasks automatically. Know what was missed before the client finds out." },
+  { icon: Camera, title: "Photo Verification", description: "Use photo requirements where supported and review the evidence submitted with the job." },
+  { icon: ShieldCheck, title: "Quality Enforcement", description: "Review submitted responses and red flags. Authorized reviewers can request rework or approve." },
   { icon: Smartphone, title: "Mobile-Friendly for Cleaners", description: "Your team completes checklists on their phone — no training needed, works in English and Spanish." },
   { icon: ClipboardCheck, title: "Built-In SOPs & Manuals", description: "Attach Gold Standard operating procedures directly to checklists so your team always knows the standard." },
-  { icon: Globe, title: "Bilingual by Default", description: "Every checklist, notification, and workflow runs in English and Spanish — no extra setup." },
+  { icon: Globe, title: "Bilingual by Default", description: "The app includes English and Spanish options, with coverage that varies by screen." },
 ];
 
 export function CleaningChecklistAppPage() {
@@ -48,7 +48,7 @@ export function CleaningChecklistAppPage() {
           The Cleaning Checklist App That Proves the Work Got Done
         </h1>
         <p className="mt-4 text-lg text-gray-500 max-w-xl mx-auto">
-          Build custom checklists for every property. Require photo proof for every task. Know exactly what was completed — without being on-site.
+          Build cleaning checklists, collect required photos where applicable, and review submitted work.
         </p>
         <div className="mt-8 flex justify-center gap-3">
           <Link href="/get-started" className="btn-primary px-6 py-2.5">Start Free Trial</Link>
@@ -72,7 +72,7 @@ export function CleaningChecklistAppPage() {
           Photo-Verified Checklists Your Team Actually Uses
         </h2>
         <p className="text-gray-500">
-          SCRUB gives every cleaner a mobile-friendly checklist tied to the specific property they're working on. Each task can require a photo before it's marked complete. You see the results in real time — and you have proof if anyone ever questions the quality.
+          SCRUB gives every cleaner a mobile-friendly checklist tied to the specific property they're working on. Photos are collected where required for the assignment. Authorized reviewers can decide what needs attention before approving work.
         </p>
       </section>
 

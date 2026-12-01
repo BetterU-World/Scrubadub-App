@@ -12,8 +12,8 @@ import {
 
 const features = [
   { icon: Home, title: "Property Setup & Import", description: "Import your entire Airbnb portfolio via CSV. Capture amenities, access instructions, linens, and supplies for every listing." },
-  { icon: Calendar, title: "Turnover Scheduling", description: "Schedule turnovers, deep cleans, and maintenance jobs — so nothing gets missed between bookings." },
-  { icon: ClipboardCheck, title: "Photo-Verified Checklists", description: "Every clean is verified with photo proof against your custom checklist before the next guest arrives." },
+  { icon: Calendar, title: "Turnover Scheduling", description: "Review events from supported iCal feeds. Eligible owner-confirmed guest events can generate jobs with automation enabled. Assign cleaners separately." },
+  { icon: ClipboardCheck, title: "Photo-Verified Checklists", description: "Review submitted checklists and required photos during your own readiness review." },
   { icon: Eye, title: "Real-Time Job Tracking", description: "See exactly what's been completed, what's in progress, and what needs attention — across all your listings." },
   { icon: ShieldCheck, title: "Red Flag Alerts", description: "Get notified about missed tasks, late starts, and maintenance issues before they become guest complaints." },
   { icon: Upload, title: "Switch Without Rebuilding", description: "Migrate from spreadsheets or other tools in seconds. No need to rebuild your property list from scratch." },
@@ -72,7 +72,7 @@ export function AirbnbCleaningSoftwarePage() {
           SCRUB Keeps Every Turnover on Track
         </h2>
         <p className="text-gray-500">
-          SCRUB gives short-term rental operators a single system to manage every turnover. Your cleaners get clear job details with property-specific instructions. You get real-time visibility and photo-verified proof that every listing is guest-ready. No more guesswork.
+          SCRUB organizes rental turnovers, property instructions, and submitted work. Import supported iCal feeds rather than connecting directly to a property management system API. Your business reviews events, confirms assignments, and checks evidence.
         </p>
       </section>
 

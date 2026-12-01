@@ -13,14 +13,24 @@ import { ShowcaseEntryPage } from "./pages/demo/ShowcaseEntryPage";
 import { EnvironmentBanner } from "./components/shared/EnvironmentBanner";
 import { ErrorBoundary } from "./components/shared/ErrorBoundary";
 import { StaffSessionRecovery } from "./components/shared/StaffSessionRecovery";
+import { resolvePublicDiscoveryRoute } from "./marketing/publicDiscoveryRoutes";
 
 const showcaseEntry = window.location.pathname === "/showcase";
+const discoveryRoute = resolvePublicDiscoveryRoute(window.location.pathname);
 const demoMode = shouldRenderDemoApp(
   window.location.pathname,
   import.meta.env.VITE_ENABLE_DEMO_MODE,
 );
 
-if (showcaseEntry) {
+if (discoveryRoute) {
+  const root = ReactDOM.createRoot(document.getElementById("root")!);
+  void import("./marketing/PublicDiscoveryPage").then(({ PublicDiscoveryPage, applyPublicDiscoveryMetadata }) => {
+    applyPublicDiscoveryMetadata(document, discoveryRoute);
+    root.render(<React.StrictMode><PublicDiscoveryPage route={discoveryRoute} /></React.StrictMode>);
+  }).catch(() => {
+    root.render(<main><h1>Page temporarily unavailable</h1><a href="/">Return to SCRUB</a></main>);
+  });
+} else if (showcaseEntry) {
   ReactDOM.createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
       <ShowcaseEntryPage />

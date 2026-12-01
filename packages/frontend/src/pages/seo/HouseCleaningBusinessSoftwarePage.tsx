@@ -16,7 +16,7 @@ const features = [
   { icon: ClipboardCheck, title: "Cleaning Checklists", description: "Create room-by-room checklists tailored to each home. Require photos so clients can see the results." },
   { icon: Users, title: "Cleaner Management", description: "Assign jobs, track who's working where, and keep your team accountable without micromanaging." },
   { icon: Eye, title: "Owner Dashboard", description: "See every scheduled job, active clean, and completed task across your entire client base at a glance." },
-  { icon: Upload, title: "Easy Onboarding", description: "Import your client list via CSV and start scheduling in minutes — no need to rebuild from scratch." },
+  { icon: Upload, title: "Easy Onboarding", description: "Add client relationships and property details. Import eligible property data from CSV where your plan supports it." },
 ];
 
 export function HouseCleaningBusinessSoftwarePage() {
@@ -72,7 +72,7 @@ export function HouseCleaningBusinessSoftwarePage() {
           SCRUB Runs Your House Cleaning Business Behind the Scenes
         </h2>
         <p className="text-gray-500">
-          SCRUB stores every client's home details, schedules recurring cleans automatically, and gives your cleaners clear task lists for every visit. You see everything happening across your business in one dashboard — and you have photo proof of every completed job to share with clients.
+          Keep home instructions with the assigned work, schedule repeat visits through supported workflows, and review checklists and required photos when the team submits its work.
         </p>
       </section>
 
