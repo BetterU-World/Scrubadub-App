@@ -5279,5 +5279,19 @@
     "platform": "Explore the complete platform",
     "platformIntro": "The operating system for modern cleaning businesses.",
     "pricingLabel": "Pricing"
+  },
+  "signupPricing": {
+    "title": "Get Started with SCRUB",
+    "trialIncluded": "14-day free trial included",
+    "email": "Email",
+    "canceled": "Checkout was canceled. No worries — you can try again anytime.",
+    "afterCheckout": "You'll create your account after checkout.",
+    "haveAccount": "Already have an account?",
+    "features": {
+      "operations": "Scheduling, properties and team tools",
+      "quality": "Quality checklists, red flags and reworks",
+      "portals": "Client and worker portals",
+      "financials": "Financial operations, analytics and reporting"
+    }
   }
 }

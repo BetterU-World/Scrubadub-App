@@ -5294,5 +5294,19 @@
     "platform": "Explora la plataforma completa",
     "platformIntro": "El sistema operativo para empresas de limpieza modernas.",
     "pricingLabel": "Precios"
+  },
+  "signupPricing": {
+    "title": "Empieza con SCRUB",
+    "trialIncluded": "Prueba gratis de 14 días incluida",
+    "email": "Correo electrónico",
+    "canceled": "Se canceló el proceso de pago. Puedes volver a intentarlo cuando quieras.",
+    "afterCheckout": "Crearás tu cuenta después del proceso de pago.",
+    "haveAccount": "¿Ya tienes una cuenta?",
+    "features": {
+      "operations": "Agenda, propiedades y herramientas de equipo",
+      "quality": "Listas de calidad, alertas y correcciones",
+      "portals": "Portales de clientes y trabajadores",
+      "financials": "Operaciones financieras, análisis e informes"
+    }
   }
 }
