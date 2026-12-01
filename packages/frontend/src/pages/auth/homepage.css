@@ -11,6 +11,8 @@
   color: var(--home-ink);
 }
 
+html[data-defer-public-snapshot] #public-app-snapshot { display: none; }
+
 .scrub-home :is(a, button, summary):focus-visible,
 .journey-story h3:focus-visible {
   outline: 2px solid currentColor;

@@ -19,11 +19,13 @@ const features = [
   { icon: Globe, title: "Bilingual by Default", description: "The app includes English and Spanish options, with coverage that varies by screen." },
 ];
 
+export const CleaningChecklistAppPageMetadata = { title: "Cleaning Checklist App | SCRUB", description: "SCRUB's cleaning checklist app lets you build custom checklists with photo verification, enforce quality standards, and track every task across your cleaning team." };
+
 export function CleaningChecklistAppPage() {
   useEffect(() => {
-    document.title = "Cleaning Checklist App | SCRUB";
+    document.title = CleaningChecklistAppPageMetadata.title;
     const meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.setAttribute("content", "SCRUB's cleaning checklist app lets you build custom checklists with photo verification, enforce quality standards, and track every task across your cleaning team.");
+    if (meta) meta.setAttribute("content", CleaningChecklistAppPageMetadata.description);
   }, []);
 
   return (

@@ -19,11 +19,13 @@ const features = [
   { icon: Globe, title: "Bilingual Operations", description: "The app includes English and Spanish options. Translation coverage varies by screen." },
 ];
 
+export const CleaningCompanyManagementSoftwarePageMetadata = { title: "Cleaning Company Management Software | SCRUB", description: "SCRUB is cleaning company management software that helps you manage teams, properties, schedules, quality, and performance — all from one platform." };
+
 export function CleaningCompanyManagementSoftwarePage() {
   useEffect(() => {
-    document.title = "Cleaning Company Management Software | SCRUB";
+    document.title = CleaningCompanyManagementSoftwarePageMetadata.title;
     const meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.setAttribute("content", "SCRUB is cleaning company management software that helps you manage teams, properties, schedules, quality, and performance — all from one platform.");
+    if (meta) meta.setAttribute("content", CleaningCompanyManagementSoftwarePageMetadata.description);
   }, []);
 
   return (

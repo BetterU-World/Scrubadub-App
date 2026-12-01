@@ -19,11 +19,13 @@ const features = [
   { icon: ShieldCheck, title: "Red Flag Alerts", description: "Review reported red flags and concerns that need follow-up." },
 ];
 
+export const CleaningBusinessSoftwarePageMetadata = { title: "Cleaning Business Software | SCRUB", description: "SCRUB is the all-in-one cleaning business software to manage properties, teams, schedules, checklists, and quality — built for real cleaning operations." };
+
 export function CleaningBusinessSoftwarePage() {
   useEffect(() => {
-    document.title = "Cleaning Business Software | SCRUB";
+    document.title = CleaningBusinessSoftwarePageMetadata.title;
     const meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.setAttribute("content", "SCRUB is the all-in-one cleaning business software to manage properties, teams, schedules, checklists, and quality — built for real cleaning operations.");
+    if (meta) meta.setAttribute("content", CleaningBusinessSoftwarePageMetadata.description);
   }, []);
 
   return (

@@ -11,19 +11,21 @@ import {
 } from "lucide-react";
 
 const features = [
-  { icon: Home, title: "Property Setup & Import", description: "Import your entire Airbnb portfolio via CSV. Capture amenities, access instructions, linens, and supplies for every listing." },
+  { icon: Home, title: "Property Setup & Import", description: "Record amenities, access instructions, linens, and supplies. Import eligible property details from a supported CSV where your plan allows it." },
   { icon: Calendar, title: "Turnover Scheduling", description: "Review events from supported iCal feeds. Eligible owner-confirmed guest events can generate jobs with automation enabled. Assign cleaners separately." },
   { icon: ClipboardCheck, title: "Photo-Verified Checklists", description: "Review submitted checklists and required photos during your own readiness review." },
   { icon: Eye, title: "Real-Time Job Tracking", description: "See exactly what's been completed, what's in progress, and what needs attention — across all your listings." },
-  { icon: ShieldCheck, title: "Red Flag Alerts", description: "Get notified about missed tasks, late starts, and maintenance issues before they become guest complaints." },
-  { icon: Upload, title: "Switch Without Rebuilding", description: "Migrate from spreadsheets or other tools in seconds. No need to rebuild your property list from scratch." },
+  { icon: ShieldCheck, title: "Red Flag Review", description: "Review reported concerns and follow up on issues requiring attention before the next service." },
+  { icon: Upload, title: "Bring Over Property Details", description: "Use a supported property spreadsheet or enter property information directly." },
 ];
+
+export const AirbnbCleaningSoftwarePageMetadata = { title: "Airbnb Cleaning Software | SCRUB", description: "SCRUB is the Airbnb cleaning software built for short-term rental operators. Manage turnovers, cleaners, checklists, and quality across all your listings." };
 
 export function AirbnbCleaningSoftwarePage() {
   useEffect(() => {
-    document.title = "Airbnb Cleaning Software | SCRUB";
+    document.title = AirbnbCleaningSoftwarePageMetadata.title;
     const meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.setAttribute("content", "SCRUB is the Airbnb cleaning software built for short-term rental operators. Manage turnovers, cleaners, checklists, and quality across all your listings.");
+    if (meta) meta.setAttribute("content", AirbnbCleaningSoftwarePageMetadata.description);
   }, []);
 
   return (

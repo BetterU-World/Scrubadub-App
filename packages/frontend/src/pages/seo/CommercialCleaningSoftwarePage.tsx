@@ -19,11 +19,13 @@ const features = [
   { icon: BarChart3, title: "Contract-Grade Reporting", description: "Pull performance data and completion reports to demonstrate value to commercial clients at review time." },
 ];
 
+export const CommercialCleaningSoftwarePageMetadata = { title: "Commercial Cleaning Software | SCRUB", description: "SCRUB helps businesses coordinate commercial cleaning locations, crew assignments, service schedules, and reviews of submitted work." };
+
 export function CommercialCleaningSoftwarePage() {
   useEffect(() => {
-    document.title = "Commercial Cleaning Software | SCRUB";
+    document.title = CommercialCleaningSoftwarePageMetadata.title;
     const meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.setAttribute("content", "SCRUB is commercial cleaning software for companies managing office, retail, and facility cleaning. Track crews, inspections, and contract compliance from one platform.");
+    if (meta) meta.setAttribute("content", CommercialCleaningSoftwarePageMetadata.description);
   }, []);
 
   return (
@@ -72,7 +74,7 @@ export function CommercialCleaningSoftwarePage() {
           SCRUB Helps You Deliver on Every Contract
         </h2>
         <p className="text-gray-500">
-          SCRUB gives commercial cleaning companies a centralized system to manage every site, assign crews, run inspections, and track compliance. Assigned teams can follow job instructions. Authorized reviewers can check submitted records and follow up on issues.
+          Organize commercial service locations and crew assignments. Assigned teams can follow job instructions, and authorized reviewers can check submitted records and follow up on issues.
         </p>
       </section>
 
@@ -113,7 +115,7 @@ export function CommercialCleaningSoftwarePage() {
             <ul className="space-y-1.5 text-sm text-gray-500">
               <li className="flex items-start gap-2"><CheckCircle className="w-4 h-4 text-primary-500 mt-0.5 flex-shrink-0" />Handle diverse site requirements</li>
               <li className="flex items-start gap-2"><CheckCircle className="w-4 h-4 text-primary-500 mt-0.5 flex-shrink-0" />Track crew performance by site</li>
-              <li className="flex items-start gap-2"><CheckCircle className="w-4 h-4 text-primary-500 mt-0.5 flex-shrink-0" />Generate compliance reports</li>
+              <li className="flex items-start gap-2"><CheckCircle className="w-4 h-4 text-primary-500 mt-0.5 flex-shrink-0" />Review recorded job and issue activity</li>
             </ul>
           </div>
           <div className="card">

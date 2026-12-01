@@ -25,6 +25,9 @@ vi.mock("convex/react", () => ({
       return { _id: "staff", companyId: "company", name: "Test Staff", companyName: "Test Company", role, status: "active", isSuperadmin: false };
     }
     if (name === "queries/dashboard:getStats") return undefined;
+    if (["queries/jobs:getForManager", "queries/jobs:getForCleaner", "queries/teams:listMyTeams"].includes(name)) return [];
+    if (name === "queries/workers:getWorkerProfileForUser") return null;
+    if (name === "queries/notifications:unreadCount") return 0;
     if (name === "queries/manuals:getVisibleManuals") return [];
     if (onboardingFailure && name === `ownerOnboarding:${onboardingFailure.query}`) throw onboardingFailure.error;
     if (name === "ownerOnboarding:preferences") return preferences;
@@ -84,6 +87,19 @@ async function mount(path: string) {
 }
 
 describe("real App staff-auth boundary wiring", () => {
+  it.each([
+    ["manager", "queries/jobs:getForManager"],
+    ["cleaner", "queries/jobs:getForCleaner"],
+  ] as const)("enters the %s workspace from the verified root", async (currentRole, query) => {
+    role = currentRole;
+    setStaffSessionToken("synthetic-verified-session");
+    await mount("/");
+    expect(calls).toContain(query);
+    expect(host.querySelector("h1")).not.toBeNull();
+    expect(host.textContent).not.toContain("Public landing");
+    expect(host.querySelector('[data-testid="staff-sign-in"]')).toBeNull();
+  });
+
   it("waits for staff verification at root and sends a rejected stored session through recovery", async () => {
     sessionState = "pending";
     setStaffSessionToken("synthetic-pending-session");

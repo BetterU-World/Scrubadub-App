@@ -285,7 +285,7 @@ function SolutionsOverview() {
   </>;
 }
 
-export function PublicDiscoveryPage({ route }: { route: PublicDiscoveryRoute }) {
+export function PublicDiscoveryPage({ route, footerYear }: { route: PublicDiscoveryRoute; footerYear?: number }) {
   const { path } = publicDiscoveryMetadata(route);
   const content = route.kind === "platform" ? <PlatformOverview />
     : route.kind === "capability" ? <CapabilityDetail capability={route.capability} />
@@ -297,7 +297,7 @@ export function PublicDiscoveryPage({ route }: { route: PublicDiscoveryRoute }) 
       <a className="home-skip" href="#top">Skip to content</a>
       <MarketingHeader current={path} />
       <main id="top" tabIndex={-1}>{content}</main>
-      <MarketingFooter />
+      <MarketingFooter year={footerYear} />
       <Analytics />
     </div>
   );

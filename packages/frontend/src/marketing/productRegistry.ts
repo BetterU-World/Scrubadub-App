@@ -42,13 +42,11 @@ interface CapabilityCopy {
 
 interface CapabilityRecord extends CapabilityCopy {
   availability: Availability;
-  sourceReferences: readonly string[];
   showcasePath?: `/internal/demo/${string}`;
 }
 
 const allIndustries = Object.keys(industrySolutions) as Industry[];
 
-// Source paths are relative to frontend/src and remain verification data.
 const registry: Record<CapabilityId, CapabilityRecord> = {
   "company-microsites": {
     name: "Company microsites",
@@ -59,10 +57,6 @@ const registry: Record<CapabilityId, CapabilityRecord> = {
     pillars: ["look-professional"],
     availability: "limited",
     limitations: "Publishing requires an eligible company site with owner-provided details. Customization uses SCRUB templates and supported sections.",
-    sourceReferences: [
-      "pages/owner/SiteSetupPage.tsx",
-      "pages/public/PublicSitePage.tsx",
-    ],
   },
   "sales-and-proposals": {
     name: "Sales and proposals",
@@ -73,11 +67,6 @@ const registry: Record<CapabilityId, CapabilityRecord> = {
     pillars: ["look-professional","price-confidently"],
     availability: "released",
     limitations: "Proposal acceptance and agreement delivery are separate steps. An issued proposal must be accessible to its intended recipient.",
-    sourceReferences: [
-      "components/owner/ProposalEditor.tsx",
-      "pages/public/ProposalViewPage.tsx",
-      "components/owner/ServiceAgreementCard.tsx",
-    ],
     showcasePath: "/internal/demo/owner/requests",
   },
   "scheduling-and-jobs": {
@@ -89,10 +78,6 @@ const registry: Record<CapabilityId, CapabilityRecord> = {
     pillars: ["deliver-consistently"],
     availability: "limited",
     limitations: "Calendar import uses iCal feeds. Guest classification and enabled automation are required for the import-to-job workflow. Cleaner assignment remains manual for imported jobs.",
-    sourceReferences: [
-      "pages/owner/JobFormPage.tsx",
-      "components/owner/CalendarSyncTab.tsx",
-    ],
     showcasePath: "/internal/demo/owner/jobs",
   },
   "property-management": {
@@ -104,10 +89,6 @@ const registry: Record<CapabilityId, CapabilityRecord> = {
     pillars: ["establish-your-standards"],
     availability: "released",
     limitations: "Inventory templates describe expected stock. Automated replenishment is outside this workflow.",
-    sourceReferences: [
-      "pages/owner/PropertyDetailPage.tsx",
-      "pages/owner/InventoryTemplatesPage.tsx",
-    ],
     showcasePath: "/internal/demo/owner/properties",
   },
   "worker-portal": {
@@ -119,11 +100,6 @@ const registry: Record<CapabilityId, CapabilityRecord> = {
     pillars: ["deliver-consistently","establish-your-standards"],
     availability: "released",
     limitations: "Workers see work and records available to their account. Job evidence requirements depend on the assignment.",
-    sourceReferences: [
-      "pages/worker/WorkerJobFormPage.tsx",
-      "components/JobTimingPanel.tsx",
-      "pages/worker/WorkerPaymentsPage.tsx",
-    ],
     showcasePath: "/internal/demo/worker/jobs",
   },
   "quality-management": {
@@ -135,11 +111,6 @@ const registry: Record<CapabilityId, CapabilityRecord> = {
     pillars: ["maintain-quality"],
     availability: "released",
     limitations: "Evidence and issue reporting support human review.",
-    sourceReferences: [
-      "pages/worker/WorkerJobFormPage.tsx",
-      "pages/manager/ManagerRedFlagsPage.tsx",
-      "pages/manager/ManagerJobDetailPage.tsx",
-    ],
   },
   "client-portal": {
     name: "Client portal",
@@ -150,13 +121,6 @@ const registry: Record<CapabilityId, CapabilityRecord> = {
     pillars: ["look-professional","deliver-consistently"],
     availability: "limited",
     limitations: "Access depends on the client relationship and records shared or issued to that client. Scheduling decisions remain with the cleaning business.",
-    sourceReferences: [
-      "pages/client/ClientServicesPage.tsx",
-      "pages/client/ClientRequestNewPage.tsx",
-      "pages/client/ClientDocumentsPage.tsx",
-      "pages/client/ClientBillingPage.tsx",
-      "pages/client/ClientLocationsPage.tsx",
-    ],
     showcasePath: "/internal/demo/client",
   },
   "team-and-manager-management": {
@@ -168,11 +132,6 @@ const registry: Record<CapabilityId, CapabilityRecord> = {
     pillars: ["scale-your-operations"],
     availability: "limited",
     limitations: "Manager access depends on responsibility and scope. Owner-only business controls remain restricted.",
-    sourceReferences: [
-      "pages/owner/WorkerDetailPage.tsx",
-      "pages/manager/ManagerJobListPage.tsx",
-      "pages/manager/ManagerRedFlagsPage.tsx",
-    ],
     showcasePath: "/internal/demo/owner/employees",
   },
   "financial-operations": {
@@ -184,11 +143,6 @@ const registry: Record<CapabilityId, CapabilityRecord> = {
     pillars: ["price-confidently","scale-your-operations"],
     availability: "limited",
     limitations: "Customer payment collection depends on invoice and payment-account eligibility. Recording an outside worker payment records the owner’s declaration.",
-    sourceReferences: [
-      "pages/owner/CommercialInvoiceListPage.tsx",
-      "pages/owner/CleanerPaymentsPage.tsx",
-      "pages/worker/WorkerPaymentsPage.tsx",
-    ],
     showcasePath: "/internal/demo/owner/financials",
   },
   "analytics-and-reporting": {
@@ -200,10 +154,6 @@ const registry: Record<CapabilityId, CapabilityRecord> = {
     pillars: ["scale-your-operations","maintain-quality"],
     availability: "released",
     limitations: "Reports reflect recorded activity and the account’s available data.",
-    sourceReferences: [
-      "pages/owner/AnalyticsPage.tsx",
-      "pages/owner/FinancialOverviewPage.tsx",
-    ],
     showcasePath: "/internal/demo/owner/analytics",
   },
 };

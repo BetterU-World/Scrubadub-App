@@ -253,7 +253,7 @@ function HomepageFaq() {
   );
 }
 
-export function LandingPage() {
+export function LandingPage({ snapshot = false }: { snapshot?: boolean } = {}) {
   return (
     <div className="scrub-home">
       <a href="#top" className="home-skip">Skip to content</a>
@@ -267,7 +267,7 @@ export function LandingPage() {
         <HomepageSolutions />
         <HomepageGrowth />
         <HomepageAssessment />
-        <HomepagePricing />
+        <HomepagePricing snapshot={snapshot} />
         <HomepageFaq />
         <section className="home-section home-final" aria-labelledby="final-heading">
           <div className="home-wrap">

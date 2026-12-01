@@ -62,7 +62,7 @@ export function MarketingHeader({ homepage = false, current }: { homepage?: bool
   );
 }
 
-export function MarketingFooter({ homepage = false }: { homepage?: boolean }) {
+export function MarketingFooter({ homepage = false, year = new Date().getUTCFullYear() }: { homepage?: boolean; year?: number }) {
   const groups: readonly (readonly [string, Links])[] = [
     ["Platform", [["Platform overview", platformPath], ...liveCapabilities.slice(0, 5).map(({ id, name }) => [name, capabilityPath(id)] as const)]],
     ["Solutions", [["Solutions overview", solutionsPath], ...solutionIds.map((id) => [industrySolutions[id], solutionPath(id)] as const)]],
@@ -82,7 +82,7 @@ export function MarketingFooter({ homepage = false }: { homepage?: boolean }) {
             </div>
           ))}
         </nav>
-        <p className="home-footer-legal">© {new Date().getUTCFullYear()} Scrubadub Solutions LLC. All rights reserved.</p>
+        <p className="home-footer-legal">© {year} Scrubadub Solutions LLC. All rights reserved.</p>
       </div>
     </footer>
   );

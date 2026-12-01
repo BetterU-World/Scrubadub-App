@@ -19,11 +19,13 @@ const features = [
   { icon: BarChart3, title: "Performance Tracking", description: "Track completion rates, response times, and quality scores to keep your contracts healthy." },
 ];
 
+export const JanitorialSoftwarePageMetadata = { title: "Janitorial Software | SCRUB", description: "SCRUB is janitorial software that helps you manage crews, facilities, inspections, and schedules — built for janitorial companies running real operations." };
+
 export function JanitorialSoftwarePage() {
   useEffect(() => {
-    document.title = "Janitorial Software | SCRUB";
+    document.title = JanitorialSoftwarePageMetadata.title;
     const meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.setAttribute("content", "SCRUB is janitorial software that helps you manage crews, facilities, inspections, and schedules — built for janitorial companies running real operations.");
+    if (meta) meta.setAttribute("content", JanitorialSoftwarePageMetadata.description);
   }, []);
 
   return (
@@ -105,7 +107,7 @@ export function JanitorialSoftwarePage() {
             <ul className="space-y-1.5 text-sm text-gray-500">
               <li className="flex items-start gap-2"><CheckCircle className="w-4 h-4 text-primary-500 mt-0.5 flex-shrink-0" />Manage multiple facilities</li>
               <li className="flex items-start gap-2"><CheckCircle className="w-4 h-4 text-primary-500 mt-0.5 flex-shrink-0" />Schedule recurring shifts</li>
-              <li className="flex items-start gap-2"><CheckCircle className="w-4 h-4 text-primary-500 mt-0.5 flex-shrink-0" />Prove compliance to clients</li>
+              <li className="flex items-start gap-2"><CheckCircle className="w-4 h-4 text-primary-500 mt-0.5 flex-shrink-0" />Review service evidence</li>
             </ul>
           </div>
           <div className="card">

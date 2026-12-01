@@ -19,11 +19,13 @@ const features = [
   { icon: Upload, title: "Easy Onboarding", description: "Add client relationships and property details. Import eligible property data from CSV where your plan supports it." },
 ];
 
+export const HouseCleaningBusinessSoftwarePageMetadata = { title: "House Cleaning Business Software | SCRUB", description: "SCRUB is house cleaning business software that helps you manage clients, schedules, cleaners, and quality — built for residential cleaning companies that want to grow." };
+
 export function HouseCleaningBusinessSoftwarePage() {
   useEffect(() => {
-    document.title = "House Cleaning Business Software | SCRUB";
+    document.title = HouseCleaningBusinessSoftwarePageMetadata.title;
     const meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.setAttribute("content", "SCRUB is house cleaning business software that helps you manage clients, schedules, cleaners, and quality — built for residential cleaning companies that want to grow.");
+    if (meta) meta.setAttribute("content", HouseCleaningBusinessSoftwarePageMetadata.description);
   }, []);
 
   return (

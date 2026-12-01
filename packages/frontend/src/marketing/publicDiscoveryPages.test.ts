@@ -8,6 +8,7 @@ import { RESERVED_SLUGS as convexReservations } from "../../../../convex/lib/slu
 import { RESERVED_SLUGS as edgeReservations, validMiniSiteSlug } from "../../api/_miniSiteRuntime";
 import { renderSitemap } from "../../api/sitemap";
 import { getShowcasePage } from "../demo/showcaseRegistry";
+import { publicHtmlPath } from "./publicPagePaths";
 import { MarketingHeader, MarketingFooter } from "./MarketingNavigation";
 import { capabilityPages, solutionPages } from "./publicDiscoveryContent";
 import { applyPublicDiscoveryMetadata, PublicDiscoveryPage, publicDiscoveryMetadata } from "./PublicDiscoveryPage";
@@ -53,7 +54,7 @@ test("publishes an exact allowlist under deep routes without taking tenant roots
   for (const path of paths) {
     expect(resolvePublicDiscoveryRoute(path)).toBeDefined();
     expect(resolvePublicDiscoveryRoute(`${path}/`)).toEqual(resolvePublicDiscoveryRoute(path));
-    expect(firstRewrite(path)).toBe("/index.html");
+    expect(firstRewrite(path)).toBe(publicHtmlPath(path));
   }
   for (const path of ["/platform", "/solutions", "/platform/cleaner", "/solutions/cleaner", "/marketing", "/marketing/cleaner",
     "/marketing/platform/missing", "/marketing/solutions/cleaner", "/marketing/platform/client-portal/extra", "/r/fake-token",
@@ -71,7 +72,7 @@ test("retains historical route declarations, reservations, and sitemap destinati
     expect(renderSitemap([])).toContain(`https://scrubscrubscrub.com/${slug}</loc>`);
     expect(resolvePublicDiscoveryRoute(`/${slug}`)).toBeUndefined();
   }
-  expect(renderSitemap([])).not.toContain("/marketing/");
+  for (const path of paths) expect(renderSitemap([])).toContain(`https://scrubscrubscrub.com${path}</loc>`);
 });
 
 test("renders distinct substantive pages with usable breadcrumbs, FAQ answers and unique metadata", () => {

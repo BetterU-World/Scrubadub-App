@@ -62,9 +62,9 @@ const plans = [
   },
 ];
 
-export function HomepagePricing() {
+export function HomepagePricing({ snapshot = false }: { snapshot?: boolean }) {
   const { t, i18n } = useTranslation();
-  const [phase, setPhase] = useState(() => getHolidayPhase());
+  const [phase, setPhase] = useState(() => snapshot ? undefined : getHolidayPhase());
   const [copyStatus, setCopyStatus] = useState<"copied" | "copyFailed">();
   const promo = { percent: holidayCampaign.percentOff, months: holidayCampaign.months };
   const currency = new Intl.NumberFormat(i18n.resolvedLanguage === "es" ? "es-US" : "en-US", {

@@ -19,11 +19,13 @@ const features = [
   { icon: MessageSquare, title: "Client Requests", description: "Let clients submit requests and special instructions directly into your workflow — no more back-and-forth texts." },
 ];
 
+export const MaidServiceSoftwarePageMetadata = { title: "Maid Service Software | SCRUB", description: "SCRUB is maid service software that helps you schedule jobs, manage your cleaning team, track quality, and keep clients happy — all from one platform." };
+
 export function MaidServiceSoftwarePage() {
   useEffect(() => {
-    document.title = "Maid Service Software | SCRUB";
+    document.title = MaidServiceSoftwarePageMetadata.title;
     const meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.setAttribute("content", "SCRUB is maid service software that helps you schedule jobs, manage your cleaning team, track quality, and keep clients happy — all from one platform.");
+    if (meta) meta.setAttribute("content", MaidServiceSoftwarePageMetadata.description);
   }, []);
 
   return (
@@ -72,7 +74,7 @@ export function MaidServiceSoftwarePage() {
           SCRUB Puts Your Maid Service on Autopilot
         </h2>
         <p className="text-gray-500">
-          SCRUB gives maid service owners a single place to manage every client, every cleaner, and every job. Your team gets clear schedules with property-specific instructions. You get real-time visibility into every visit — and photo proof that the work meets your standards.
+          Keep client, worker, and job records together. Assign cleaners with home-specific instructions and review the submitted checklist and any photos required for the visit.
         </p>
       </section>
 

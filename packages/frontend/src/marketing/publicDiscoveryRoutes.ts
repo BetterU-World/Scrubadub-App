@@ -1,4 +1,4 @@
-import { getPublicCapabilities, industrySolutions, type PublicCapability } from "./productRegistry";
+import { getPublicCapabilities, industrySolutions, type PublicCapability } from "./productRegistry.js";
 
 export const platformPath = "/marketing/platform";
 export const solutionsPath = "/marketing/solutions";
