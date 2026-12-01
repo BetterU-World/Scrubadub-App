@@ -36,7 +36,7 @@ describe("Resource section model", () => {
       expect(locale.resourcesHub[key]).toBeTruthy();
     }
     for (const locale of [en, es]) for (const key of ["fileHint", "replaceHint", "sizeError"] as const) {
-      expect(locale.resourcesHub[key]).toContain("50 MB");
+      expect(locale.resourcesHub[key]).toContain("50 MiB");
     }
   });
 });

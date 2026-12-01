@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { PDF_LIMITS } from "./lib/micrositePdfContract";
 
 const sandbox = vi.hoisted(() => ({
   create: vi.fn(), stop: vi.fn(), runCommand: vi.fn(), writeFiles: vi.fn(),
@@ -56,4 +57,49 @@ it("transfers one exact file only after the disposable deny-all sandbox is confi
   expect(JSON.parse((await call()).value).status).toBe("unavailable");
   expect(sandbox.writeFiles).toHaveBeenCalledOnce();
   expect(sandbox.stop).toHaveBeenCalledTimes(2);
+});
+
+it.each([
+  [10 * 1024 * 1024, "passed"],
+  [10 * 1024 * 1024 + 1, "passed"],
+  [PDF_LIMITS.bytes - 1, "passed"],
+  [PDF_LIMITS.bytes, "passed"],
+  [PDF_LIMITS.bytes + 1, "unavailable"],
+] as const)("enforces the bounded transfer for %i declared bytes", async (length, status) => {
+  const data = Buffer.alloc(length, 0x42);
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(data, {
+    headers: { "Content-Type": "application/pdf", "Content-Length": String(length) },
+  })));
+  expect(JSON.parse((await call()).value).status).toBe(status);
+  if (status === "passed") {
+    const [files] = sandbox.writeFiles.mock.calls[0];
+    expect(files[0].content.equals(data)).toBe(true);
+    const [command] = sandbox.runCommand.mock.calls[1];
+    expect(command.args.at(-1)).toContain(`INPUT.stat().st_size <= ${PDF_LIMITS.bytes}`);
+    expect(sandbox.stop).toHaveBeenCalledOnce();
+  } else expect(sandbox.create).not.toHaveBeenCalled();
+});
+
+it("cancels an overlong response even when its first chunk fills the declared length", async () => {
+  const cancel = vi.fn();
+  let byte = 0;
+  const stream = new ReadableStream({
+    pull(controller) { controller.enqueue(Uint8Array.of(++byte)); },
+    cancel,
+  });
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(stream, {
+    headers: { "Content-Type": "application/pdf", "Content-Length": "1" },
+  })));
+  expect(JSON.parse((await call()).value).status).toBe("unavailable");
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(sandbox.create).not.toHaveBeenCalled();
+});
+
+it("fails closed on inspector timeout and stops the disposable sandbox", async () => {
+  sandbox.runCommand.mockResolvedValue({ exitCode: 124 });
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("test", {
+    headers: { "Content-Type": "application/pdf", "Content-Length": "4" },
+  })));
+  expect(JSON.parse((await call()).value).status).toBe("unavailable");
+  expect(sandbox.stop).toHaveBeenCalledOnce();
 });

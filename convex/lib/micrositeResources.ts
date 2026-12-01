@@ -2,6 +2,12 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { miniSiteSectionEnabled } from "./miniSiteSections";
 import { PDF_INSPECTOR, PDF_LIMITS, PDF_POLICY, resourceEntryId, type PublicResource, type ResourceEntry } from "./micrositeResourcesModel";
+import { LEGACY_PUBLIC_PDF_BYTES } from "../../packages/frontend/src/lib/micrositePdfContract";
+
+export function publicPdfInspectionMaxBytes() {
+  // Enable new large inspections only after the matching Vercel worker is live.
+  return process.env.MICROSITE_PDF_ENABLE_LARGER_FILES === "true" ? PDF_LIMITS.bytes : LEGACY_PUBLIC_PDF_BYTES;
+}
 
 export function eligibleResource(resource: Doc<"companyResources"> | null, companyId: Id<"companies">): resource is Doc<"companyResources"> {
   return !!resource && resource.companyId === companyId && resource.status === "active" &&

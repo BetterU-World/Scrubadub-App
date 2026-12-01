@@ -1,9 +1,9 @@
-import { v, type Infer } from "convex/values";
+import { ConvexError, v, type Infer } from "convex/values";
 import { internalAction, internalMutation, mutation, query } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { requireOwnerSession } from "./lib/sessionAuth";
 import { checkRateLimit } from "./lib/rateLimit";
-import { approvedResource, currentDesignation, eligibleResource, fileInspection } from "./lib/micrositeResources";
+import { approvedResource, currentDesignation, eligibleResource, fileInspection, publicPdfInspectionMaxBytes } from "./lib/micrositeResources";
 import { miniSiteSectionEnabled } from "./lib/miniSiteSections";
 import { isMiniSitePublished, validMiniSiteSlug } from "./lib/miniSiteSeo";
 import { PDF_INSPECTOR, PDF_LIMITS, PDF_POLICY, resourceEntryId } from "./lib/micrositeResourcesModel";
@@ -12,6 +12,14 @@ const resourceId = v.id("companyResources");
 const jobId = v.id("micrositePdfInspections");
 const outcome = v.union(v.literal("passed"), v.literal("rejected"), v.literal("unavailable"));
 const staffArgs = { sessionToken: v.string(), resourceId };
+
+export const uploadLimit = query({
+  args: { sessionToken: v.string() }, returns: v.number(),
+  handler: async (ctx, { sessionToken }) => {
+    await requireOwnerSession(ctx, sessionToken);
+    return publicPdfInspectionMaxBytes();
+  },
+});
 
 export const list = query({
   args: { sessionToken: v.string(), selected: v.optional(v.array(resourceId)) },
@@ -31,10 +39,12 @@ export const list = query({
       const document = await ctx.db.get(id);
       if (document?.companyId === owner.companyId) rows.push(document);
     }
+    const maxBytes = publicPdfInspectionMaxBytes();
     return Promise.all(rows.map(async (resource) => {
-      const eligible = eligibleResource(resource, owner.companyId);
-      const designated = eligible && !!currentDesignation(resource);
+      const withinPolicy = eligibleResource(resource, owner.companyId);
+      const designated = withinPolicy && !!currentDesignation(resource);
       const inspection = designated ? await fileInspection(ctx, resource) : null;
+      const eligible = withinPolicy && (resource.sizeBytes <= maxBytes || inspection !== null);
       const state = inspection?.status === "checking" && inspection.leaseUntil <= Date.now()
         ? "unavailable" as const : inspection?.status ?? "unchecked" as const;
       return {
@@ -52,7 +62,7 @@ export const requestInspection = mutation({
     const owner = await requireOwnerSession(ctx, args.sessionToken);
     const resource = await ctx.db.get(args.resourceId);
     if (!eligibleResource(resource, owner.companyId) ||
-      (await ctx.db.system.get("_storage", resource.storageId))?.size !== resource.sizeBytes) throw new Error("Choose an eligible company PDF.");
+      (await ctx.db.system.get("_storage", resource.storageId))?.size !== resource.sizeBytes) throw new ConvexError("PDF_VERSION_UNAVAILABLE");
     const now = Date.now();
     if (!currentDesignation(resource)) {
       await ctx.db.patch(resource._id, { publicDesignation: { storageId: resource.storageId, key: crypto.randomUUID(),
@@ -61,14 +71,20 @@ export const requestInspection = mutation({
     const current = await fileInspection(ctx, resource);
     if (current?.status === "passed" || current?.status === "rejected" ||
       (current?.status === "checking" && current.leaseUntil > now)) return null;
-    if ((current?.attempts ?? 0) >= PDF_LIMITS.attempts) throw new Error("Document check retry limit reached.");
+    if (resource.sizeBytes > publicPdfInspectionMaxBytes()) throw new ConvexError("PDF_SIZE_UNAVAILABLE");
+    if ((current?.attempts ?? 0) >= PDF_LIMITS.attempts) throw new ConvexError("PDF_RETRY_LIMIT");
     const usage = await ctx.db.query("micrositePdfUsage").withIndex("by_key", (q) => q.eq("key", "global")).unique();
     const day = Math.floor(now / 86_400_000);
     const launches = (usage?.day === day ? usage.launches : 0) + 1;
     const active = await ctx.db.query("micrositePdfInspections").withIndex("by_status_lease",
       (q) => q.eq("status", "checking").gt("leaseUntil", now)).take(PDF_LIMITS.concurrent);
-    if (usage?.suspended || launches > PDF_LIMITS.daily || active.length >= PDF_LIMITS.concurrent) throw new Error("Document checks are temporarily unavailable.");
-    await checkRateLimit(ctx, { key: `public-pdf:${owner.companyId}`, limit: PDF_LIMITS.companyHourly, windowMs: 3_600_000 });
+    if (usage?.suspended || launches > PDF_LIMITS.daily || active.length >= PDF_LIMITS.concurrent) throw new ConvexError("PDF_CHECK_CAPACITY");
+    try {
+      await checkRateLimit(ctx, { key: `public-pdf:${owner.companyId}`, limit: PDF_LIMITS.companyHourly, windowMs: 3_600_000 });
+    } catch (error) {
+      if (error instanceof ConvexError) throw new ConvexError("PDF_CHECK_CAPACITY");
+      throw error;
+    }
     if (usage) await ctx.db.patch(usage._id, { day, launches });
     else await ctx.db.insert("micrositePdfUsage", { key: "global", day, launches, suspended: false });
     const nonce = crypto.randomUUID();
@@ -93,7 +109,7 @@ export const approve = mutation({
     const designation = resource && currentDesignation(resource);
     if (!eligibleResource(resource, owner.companyId) || designation?.key !== args.expectedVersion ||
       (await fileInspection(ctx, resource))?.status !== "passed" ||
-      (await ctx.db.system.get("_storage", resource.storageId))?.size !== resource.sizeBytes) throw new Error("Check the current document before approving it.");
+      (await ctx.db.system.get("_storage", resource.storageId))?.size !== resource.sizeBytes) throw new ConvexError("PDF_VERSION_UNAVAILABLE");
     if (designation.approval) return designation.approval;
     const approval = crypto.randomUUID();
     await ctx.db.patch(resource._id, { publicDesignation: { ...designation, approval } });

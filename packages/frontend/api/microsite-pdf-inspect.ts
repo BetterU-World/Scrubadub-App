@@ -20,16 +20,17 @@ async function boundedBytes(response: Response) {
   const output = Buffer.alloc(length);
   const reader = response.body.getReader();
   let offset = 0;
+  let finished = false;
   try {
     for (;;) {
       const { value, done } = await reader.read();
-      if (done) break;
+      if (done) { finished = true; break; }
       if (offset + value.length > length) throw new Error("File length changed");
       output.set(value, offset);
       offset += value.length;
     }
   } finally {
-    if (offset !== length) await reader.cancel().catch(() => {});
+    if (!finished) await reader.cancel().catch(() => {});
     reader.releaseLock();
   }
   if (offset !== length) throw new Error("File length changed");

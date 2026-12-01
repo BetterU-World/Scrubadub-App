@@ -170,7 +170,7 @@ export function ResourcesSection() {
           <h3 className="break-words font-semibold text-gray-900">{row.title}</h3>
           {row.description && <p className="mt-1 break-words text-sm text-gray-600">{row.description}</p>}
           <p className="mt-2 break-all text-xs text-gray-500">{t("resourcesHub.filename")}: {row.originalFileName}</p>
-          <p className="mt-1 text-xs text-gray-500">{t("resourcesHub.fileType")}: {({ "application/pdf": "PDF", "image/jpeg": "JPEG", "image/png": "PNG", "image/webp": "WebP" } as Record<string, string>)[row.mimeType] ?? row.mimeType} · {t("resourcesHub.size")}: {(row.sizeBytes / 1024 / 1024).toFixed(2)} MB</p>
+          <p className="mt-1 text-xs text-gray-500">{t("resourcesHub.fileType")}: {({ "application/pdf": "PDF", "image/jpeg": "JPEG", "image/png": "PNG", "image/webp": "WebP" } as Record<string, string>)[row.mimeType] ?? row.mimeType} · {t("resourcesHub.size")}: {(row.sizeBytes / 1024 / 1024).toFixed(2)} MiB</p>
           <p className="mt-1 text-xs text-gray-500">{t("resourcesHub.updated", { date: new Date(row.updatedAt).toLocaleDateString() })}</p>
           {shares && <p className="mt-1 text-xs text-gray-500">{t("resourcesHub.sharedCount", { count: countFor(row) })}</p>}
           <div className="mt-3 flex flex-wrap gap-2 text-sm">
