@@ -15,13 +15,15 @@ Template A keeps the historical light default and B keeps the historical dark de
 
 ## Release and rollback
 
+Automatic Vercel deployments are disabled for the V4 review branch. The rule matches that branch only, so it does not affect the production branch or change deployment protection.
+
 After visual approval, deploy the widened Convex validator before enabling the new Vercel frontend. Confirm the hosted fallback function receives valid public data from the updated query. Use a designated QA site to switch among A–D, check unsaved preview isolation, save and publish, verify a service quote and hiring route in English and Spanish, open gallery media and an existing approved PDF, then unpublish and confirm public access ends. Check an existing A/B site and a missing slug. Where possible, use an existing authorized QA environment and fixture.
 
 Once C or D is stored, keep the widened Convex schema and validators during rollback. Reverting to the old schema can fail validation for stored C/D rows. An older editor also cannot safely represent those selections. A frontend rollback should retain V4 ID support and can route C/D to a compatible presentation while keeping the stored IDs. Require an explicit owner-approved conversion before narrowing the validators.
 
 ## Founder design review
 
-These full-page browser screenshots use the same fictional business, photographs, section order and accent. Desktop is 1440 px and mobile is 390 px. Images are generated fixture assets.
+These full-page browser screenshots use the same fictional business, photographs, section order and accent. Desktop is 1440 px and mobile is 390 px. Images are generated fixture assets. In a full-page mobile capture, the bottom action bar appears at the bottom of the first viewport. It stays at the viewport edge during scrolling, and the footer can scroll completely clear of it.
 
 | Template | Desktop light | Desktop dark | Mobile light | Mobile dark |
 | --- | --- | --- | --- | --- |

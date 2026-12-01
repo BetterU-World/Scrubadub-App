@@ -1,7 +1,10 @@
 {
   "trailingSlash": false,
   "git": {
-    "deploymentEnabled": { "codex/public-pricing-redirect": false }
+    "deploymentEnabled": {
+      "codex/public-pricing-redirect": false,
+      "codex/my-site-v4-templates": false
+    }
   },
   "redirects": [
     { "source": "/pricing", "destination": "/#pricing", "permanent": true }

@@ -1,4 +1,4 @@
-import { Fragment, createContext, useContext, useEffect, useState, type ComponentPropsWithoutRef } from "react";
+import { Fragment, createContext, useContext, useEffect, useState, type FocusEvent, type ComponentPropsWithoutRef } from "react";
 import { useParams } from "wouter";
 import { useQuery } from "convex/react";
 import { miniSiteTemplate, type DesignedMiniSiteLayout } from "../../../../../convex/lib/miniSiteTemplates";
@@ -233,6 +233,18 @@ function SiteLink({ children, className, ...props }: ComponentPropsWithoutRef<"a
     : <a className={className} {...props}>{children}</a>;
 }
 
+function revealFocusAboveMobileActions(event: FocusEvent<HTMLDivElement>) {
+  const target = event.target;
+  const actions = event.currentTarget.querySelector<HTMLElement>(".site-mobile-actions");
+  if (!actions?.offsetHeight || actions.contains(target)) return;
+
+  requestAnimationFrame(() => {
+    if (document.activeElement !== target || !actions.offsetHeight) return;
+    const overlap = target.getBoundingClientRect().bottom + 6 - actions.getBoundingClientRect().top;
+    if (overlap > 0) window.scrollBy({ top: overlap, behavior: "instant" });
+  });
+}
+
 export function MiniSiteContent({
   site, sections, slug, publicRequestToken, reviews, addOns, preview = false,
 }: {
@@ -258,7 +270,7 @@ export function MiniSiteContent({
 
   return (
     <MiniSitePreviewContext.Provider value={preview}>
-    <div {...siteAppearanceScope(appearance, template.layout)} data-site-template={site.templateId} data-site-layout={template.layout} lang={i18n.resolvedLanguage ?? i18n.language} className={`min-h-screen [overflow-wrap:anywhere] ${isDark ? "bg-gray-950" : "bg-white"}`}>
+    <div {...siteAppearanceScope(appearance, template.layout)} data-site-template={site.templateId} data-site-layout={template.layout} onFocusCapture={designed && !preview ? revealFocusAboveMobileActions : undefined} lang={i18n.resolvedLanguage ?? i18n.language} className={`min-h-screen [overflow-wrap:anywhere] ${isDark ? "bg-gray-950" : "bg-white"}`}>
       {/* ── Navigation bar ─────────────────────────────────────── */}
       <nav
         className={`${preview ? "" : "sticky top-0 z-50"} backdrop-blur-sm border-b ${
@@ -376,11 +388,12 @@ export function MiniSiteContent({
         email={site.publicEmail}
         phone={site.publicPhone}
         serviceArea={site.serviceArea}
+        impact={template.layout === "impact"}
       />
 
       {/* ── Sticky mobile CTA ──────────────────────────────────── */}
       <div
-        className={`site-mobile-actions sm:hidden ${preview ? "sticky bottom-0" : "fixed bottom-0 left-0 right-0 z-50"} border-t p-3 ${
+        className={`site-mobile-actions sm:hidden ${preview || designed ? "sticky bottom-0" : "fixed bottom-0 left-0 right-0"} ${preview ? "" : "z-50"} border-t p-3 ${
           isDark ? "bg-gray-950 border-gray-800" : "bg-white border-gray-200"
         }`}
       >
@@ -677,7 +690,7 @@ function ServicesSection({
               {requestHref && (
                 <SiteLink
                   href={`${requestHref}?service=${encodeURIComponent(card.name)}`}
-                  className="inline-flex items-center gap-1 text-sm font-medium text-primary-500 hover:text-primary-400"
+                  className={`inline-flex items-center gap-1 text-sm font-medium text-primary-500 ${designed ? "hover:underline underline-offset-4" : "hover:text-primary-400"}`}
                 >
                   {t("sitePresentation.serviceQuote")} <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </SiteLink>
@@ -1157,15 +1170,17 @@ function FooterSection({
   email,
   phone,
   serviceArea,
+  impact,
 }: {
   brandName: string;
   email?: string | null;
   phone?: string | null;
   serviceArea: string;
+  impact: boolean;
 }) {
   const { t } = useTranslation();
   return (
-    <footer className="bg-gray-900 text-gray-400 py-12 sm:pb-12 pb-24">
+    <footer className={`site-footer bg-gray-900 py-12 sm:pb-12 pb-24 ${impact ? "" : "text-gray-400"}`}>
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
           {/* Brand */}
