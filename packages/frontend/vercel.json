@@ -2,7 +2,8 @@
   "trailingSlash": false,
   "git": {
     "deploymentEnabled": {
-      "codex/public-pricing-redirect": false
+      "codex/public-pricing-redirect": false,
+      "codex/public-discovery-foundation": false
     }
   },
   "redirects": [
