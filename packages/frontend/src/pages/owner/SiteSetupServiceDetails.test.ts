@@ -83,12 +83,12 @@ describe("My Site service detail associations", () => {
     expect(savedSite).not.toHaveProperty("appearance");
   });
 
-  it("previews both new layouts before saving and can return to either classic template", async () => {
+  it("previews all eight layouts without saving and preserves content when saving Essential", async () => {
     await act(async () => root.render(createElement(SiteSetupPage)));
     const findButton = (label: string) => [...host.querySelectorAll("button")].find(node => node.textContent?.includes(label))!;
     await act(async () => findButton("siteAppearance.presets.blue").click());
     await act(async () => findButton("miniSiteSections.preview").click());
-    for (const id of ["C", "D", "B", "A"]) {
+    for (const id of ["C", "D", "E", "F", "G", "H", "B", "A"]) {
       const button = findButton("siteBuilder.template" + id + "Desc");
       await act(async () => button.click());
       expect(button.getAttribute("aria-pressed")).toBe("true");
@@ -99,9 +99,21 @@ describe("My Site service detail associations", () => {
       expect(preview?.querySelector("a[href]")).toBeNull();
       expect(upsert).not.toHaveBeenCalled();
     }
-    await act(async () => findButton("siteBuilder.templateDDesc").click());
+    await act(async () => findButton("siteBuilder.templateHDesc").click());
     await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
-    expect(savedSite).toMatchObject({ templateId: "D", appearance: { theme: "light", accent: "#2563EB" }, brandName: "Association Test" });
+    expect(savedSite).toMatchObject({ templateId: "H", appearance: { theme: "light", accent: "#2563EB" }, brandName: "Association Test" });
+  });
+
+  it.each(["E", "F", "G", "H"] as const)("saves %s with shared services and appearance intact", async templateId => {
+    persistedSite = { ...persistedSite, services: [first.name, second.name] };
+    await act(async () => root.render(createElement(SiteSetupPage)));
+    const findButton = (label: string) => [...host.querySelectorAll("button")].find(node => node.textContent?.includes(label))!;
+    await act(async () => findButton("siteAppearance.presets.blue").click());
+    await act(async () => findButton("siteBuilder.template" + templateId + "Desc").click());
+    expect(savedSite.templateId).toBe("A");
+    expect(upsert).not.toHaveBeenCalled();
+    await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    expect(savedSite).toMatchObject({ templateId, brandName: "Association Test", services: [first.name, second.name], appearance: { theme: "light", accent: "#2563EB" } });
   });
 
   it("previews unsaved appearance, preserves it across template changes, and resets it without changing authored data", async () => {

@@ -1,3 +1,4 @@
+import { MINI_SITE_TEMPLATE_IDS, MINI_SITE_TEMPLATES } from "../../../../../convex/lib/miniSiteTemplates";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -137,5 +138,30 @@ describe("microsite business presentation", () => {
       ...site, sections: publicMiniSiteSections(hidden), presentation: publicMiniSitePresentation(brand, site.services, hidden),
     });
     expect(hiddenHtml).not.toMatch(/Care for|Office hours|side door|instagram.com|yelp.com/);
+  });
+});
+
+
+describe("complete template registry", () => {
+  it("keeps stable IDs and a presentation for every supported template", () => {
+    expect(MINI_SITE_TEMPLATE_IDS).toEqual(["A", "B", "C", "D", "E", "F", "G", "H"]);
+    expect(new Set(Object.values(MINI_SITE_TEMPLATES).map(template => template.layout)).size).toBe(7);
+  });
+  it.each(MINI_SITE_TEMPLATE_IDS)("renders public actions and sparse/preview content for %s", templateId => {
+    for (const theme of ["light", "dark"] as const) {
+      const props = { site: { ...site, templateId, appearance: { theme, accent: "#FFFFFF" } }, slug: site.slug, publicRequestToken: site.publicRequestToken, sections, reviews: [], addOns: [] };
+      const html = renderToStaticMarkup(createElement(MiniSiteContent, props));
+      expect(html).toContain('data-site-template="' + templateId + '"');
+      expect(html).toContain('data-site-layout="' + MINI_SITE_TEMPLATES[templateId].layout + '"');
+      expect(html).toContain('data-site-appearance="' + theme + '"');
+      expect(html).toContain('href="/r/test-request"');
+      expect(html).toContain('href="/bright-homes/cleaner"');
+      expect(html).toContain("Before your visit");
+      const preview = renderToStaticMarkup(createElement(MiniSiteContent, { ...props, preview: true }));
+      expect(preview).not.toMatch(/\shref=|test-request/);
+      const sparse = renderToStaticMarkup(createElement(MiniSiteContent, { ...props, site: { ...props.site, bio: "", services: [], serviceArea: "", publicEmail: null, publicPhone: null }, publicRequestToken: null }));
+      expect(sparse).toContain("Bright Homes");
+      expect(sparse).not.toMatch(/site-services|site-gallery|site-team|site-resources|src=""/);
+    }
   });
 });

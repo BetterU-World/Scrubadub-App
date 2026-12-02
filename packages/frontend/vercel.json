@@ -2,6 +2,7 @@
   "trailingSlash": false,
   "git": {
     "deploymentEnabled": {
+      "codex/my-site-v5-templates": false,
       "codex/admin-subscription-retention-v1": false,
       "codex/public-pricing-redirect": false,
       "codex/public-discovery-foundation": false,

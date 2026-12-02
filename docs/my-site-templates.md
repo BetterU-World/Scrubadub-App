@@ -4,7 +4,7 @@ The owner editor, saved preview and public client route share the template regis
 
 All templates use the same public content and preview adapters. Authorization, publication, media, exact-version document approvals, quote and hiring behavior continue through the existing paths. The Vercel route still produces the standard, escaped HTML and metadata as its fallback. The React renderer applies the template when the client loads.
 
-Template A keeps the historical light default and B keeps the historical dark default. Signature starts light with a warm neutral palette. Impact starts dark with a high-contrast neutral palette. Explicit theme and accent preferences override template defaults. Clearing appearance returns the site to its template default. The public-content component resolves presentation and passes one ordered section model through the shared components.
+Template A keeps the historical light default and B keeps the historical dark default. Signature starts light with a warm neutral palette. Impact starts dark with a high-contrast neutral palette. Serenity starts light with warm neutrals; Executive, Vibrant and Essential start light with shared neutral surfaces. Explicit theme and accent preferences override template defaults. Clearing appearance returns the site to its template default. The public-content component resolves presentation and passes one ordered section model through the shared components.
 
 ## Add another template
 
@@ -29,3 +29,9 @@ These full-page browser screenshots use the same fictional business, photographs
 | --- | --- | --- | --- | --- |
 | Signature | [View](my-site-v4-screenshots/signature-desktop-light.webp) | [View](my-site-v4-screenshots/signature-desktop-dark.webp) | [View](my-site-v4-screenshots/signature-mobile-light.webp) | [View](my-site-v4-screenshots/signature-mobile-dark.webp) |
 | Impact | [View](my-site-v4-screenshots/impact-desktop-light.webp) | [View](my-site-v4-screenshots/impact-desktop-dark.webp) | [View](my-site-v4-screenshots/impact-mobile-light.webp) | [View](my-site-v4-screenshots/impact-mobile-dark.webp) |
+
+## V5 collection
+
+The same registry now includes E (Serenity), F (Executive), G (Vibrant) and H (Essential). All four use the existing designed hero/section markup with distinct responsive CSS compositions. They share the canonical services, informational sections, team, galleries, resources, quote and hiring handlers. No new operational components, data fields, media processing or generated files were introduced.
+
+See [V5 review and release notes](my-site-v5-review.md) for structural differences, screenshots, validation, deployment order and rollback requirements. The V5 branch disables its automatic Vercel deployments.

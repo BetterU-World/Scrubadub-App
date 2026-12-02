@@ -15,7 +15,7 @@ describe("microsite accent derivation", () => {
     expect(siteAppearanceTokens({ theme: "light", accent: "url(invalid)" })["--site-brand"]).toBe(DEFAULT_SITE_ACCENT);
   });
 
-  it.each(["classic", "signature", "impact"] as const)("keeps accents accessible for %s", layout => {
+  it.each(["classic", "signature", "impact", "serenity", "executive", "vibrant", "essential"] as const)("keeps accents accessible for %s", layout => {
     expect(Object.keys(SITE_ACCENT_PRESETS)).toHaveLength(10);
     for (const theme of ["light", "dark"] as const) for (const accent of [...Object.values(SITE_ACCENT_PRESETS), "#FFFFFF", "#000000", "#FFFF00", "#777777", DEFAULT_SITE_ACCENT]) {
       const palette = siteAppearanceTokens({ theme, accent }, layout);
