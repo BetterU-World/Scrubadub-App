@@ -1,3 +1,5 @@
+import type { MiniSiteLayout } from "../../../convex/lib/miniSiteTemplates";
+
 export type MiniSiteAppearance = { theme: "light" | "dark"; accent?: string };
 
 export const DEFAULT_SITE_ACCENT = "#059669";
@@ -52,9 +54,9 @@ const impactNeutral = {
   dark: { canvas: "#111614", surface: "#1B231F", muted: "#252F29", text: "#F4FAF6", secondary: "#CBD9D0", border: "#8DA497" },
 };
 
-export function siteAppearanceTokens(appearance: MiniSiteAppearance, layout?: "classic" | "signature" | "impact") {
+export function siteAppearanceTokens(appearance: MiniSiteAppearance, layout?: MiniSiteLayout) {
   const dark = appearance.theme === "dark";
-  const palette = layout === "signature" ? signatureNeutral : layout === "impact" ? impactNeutral : neutral;
+  const palette = layout === "signature" || layout === "serenity" ? signatureNeutral : layout === "impact" ? impactNeutral : neutral;
   const colors = palette[appearance.theme];
   const raw = normalizeSiteAccent(appearance.accent ?? "") ?? DEFAULT_SITE_ACCENT;
   const accent = rgb(raw);
