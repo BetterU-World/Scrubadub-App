@@ -7,7 +7,7 @@ import i18n from "../../i18n";
 import { cleanerLimit, planDisplayName, planPrice, type ScrubPlan } from "../../../../../convex/lib/plans";
 import { GetStartedPage } from "./GetStartedPage";
 import { SubscribePage } from "../owner/SubscribePage";
-import { TimeValueCalculator } from "../auth/TimeValueCalculator";
+import { TimeRecoveryCalculator } from "../auth/TimeRecoveryCalculator";
 import { HomepagePricing } from "../auth/HomepagePricing";
 
 const mocks = vi.hoisted(() => ({ checkout: vi.fn(), status: "canceled", feedback: vi.fn() }));
@@ -73,7 +73,7 @@ it("retains default and invalid-query fallback and passes each chosen plan to un
 });
 
 it.each(plans)("preserves %s from calculator through the existing signup query", async plan => {
-  await mount(TimeValueCalculator);
+  await mount(TimeRecoveryCalculator);
   const select = container.querySelector("select")!;
   await act(async () => { select.value = plan; select.dispatchEvent(new Event("change", { bubbles: true })); });
   const destination = container.querySelector("a")!.getAttribute("href")!;

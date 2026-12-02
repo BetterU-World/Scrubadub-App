@@ -211,24 +211,62 @@ html[data-defer-public-snapshot] #public-app-snapshot { display: none; }
 .home-experience-grid article { min-width: 0; }
 .home-experience-grid article > p { margin-bottom: 1.25rem; }
 .home-experience-grid .marketing-proof { overflow: hidden; }
-.home-calculator-layout { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(1.5rem, 5vw, 4rem); margin-block: 2rem; padding: clamp(1.2rem, 3vw, 2.5rem); border: 1px solid var(--home-line); border-radius: 1.5rem; background: white; }
-.home-calculator-controls, .home-calculator-results { min-width: 0; }
-.home-calculator-controls label { display: block; margin-block: 1rem .75rem; font-weight: 700; }
-.home-calculator-controls output { display: block; color: var(--home-green); font-size: 1.5rem; }
-.home-calculator-controls input, .home-calculator-controls select { width: 100%; accent-color: var(--home-green); min-height: 44px; }
-.home-calculator-controls select { border: 1px solid var(--home-line); border-radius: .5rem; padding: .65rem; background: var(--home-light); }
-.home-calculator-controls > p { margin-top: .85rem; }
-.home-calculator-results { padding: 1.5rem; border-radius: 1rem; background: var(--home-light); }
-.home-break-even { font: 800 clamp(2rem, 4vw, 3rem)/1.2 var(--home-display); color: var(--home-forest); margin-block: .5rem 1.25rem; }
-.home-calculator-results dl > div { display: flex; justify-content: space-between; gap: 1rem; border-top: 1px solid var(--home-line); padding-block: .75rem; font-size: .9rem; }
-.home-calculator-results dd { font-weight: 800; white-space: nowrap; }
-.home-calculator-results .home-button { margin-top: 1.2rem; }
-.home-calculator-note { font-size: .8rem; line-height: 1.7; color: var(--home-muted); }
-.home-calculator-negative { margin-block: 1rem; font-weight: 700; color: #8a3519; }
 .home-shared-features { padding: 2rem; border-block: 1px solid var(--home-line); margin-top: 3rem; }
 .home-shared-features ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem 1.5rem; margin-block: 1.5rem; }
 .home-shared-features > p:last-child { margin-top: 1.5rem; max-width: 65ch; line-height: 1.7; }
 @media (max-width: 900px) { .home-experience-grid { grid-template-columns: 1fr; } .home-pain-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 600px) { .home-credibility, .home-calculator-layout { grid-template-columns: 1fr; } .home-credibility { gap: .65rem; } .home-pain-grid { gap: 1.5rem 1rem; } .home-shared-features { padding: 1.3rem 0; } .home-shared-features ul { grid-template-columns: 1fr; } .home-calculator-results { padding: 1rem; } }
+@media (max-width: 600px) { .home-credibility { grid-template-columns: 1fr; } .home-credibility { gap: .65rem; } .home-pain-grid { gap: 1.5rem 1rem; } .home-shared-features { padding: 1.3rem 0; } .home-shared-features ul { grid-template-columns: 1fr; }  }
 .home-language { display: flex; justify-content: flex-end; padding-block: 1rem; }
 .scrub-home :is(input, select):focus-visible { outline: 2px solid var(--home-green); outline-offset: 4px; }
+/* Time recovery is scoped to its existing section; surrounding typography is unchanged. */
+.home-recovery-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(1.5rem, 5vw, 4rem); align-items: start; }
+.home-recovery-controls, .home-recovery-results { min-width: 0; }
+.home-recovery-controls .home-heading { max-width: 17ch; }
+.home-recovery-controls .home-lede { font-size: 1rem; }
+.home-recovery-input-heading { margin-top: 1.75rem; font-size: 1rem; font-weight: 800; }
+.home-recovery-note { margin-top: .5rem; font-size: .85rem; line-height: 1.6; color: var(--home-muted); }
+.home-recovery-sliders { margin-top: 1.1rem; }
+.home-recovery-task { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .2rem .75rem; padding-block: .55rem; border-top: 1px solid var(--home-line); }
+.home-recovery-task label { font-size: .9rem; font-weight: 700; }
+.home-recovery-task output { align-self: start; color: var(--home-green); font-size: .8rem; font-weight: 700; white-space: nowrap; }
+.home-recovery-task input { grid-column: 1 / -1; width: 100%; min-width: 0; min-height: 44px; margin: 0; accent-color: var(--home-green); cursor: pointer; }
+.home-recovery-workload { padding: 1rem; margin-top: .65rem; border-radius: .8rem; background: var(--home-light); }
+.home-recovery-workload p { font-size: .9rem; }
+.home-recovery-workload strong { display: block; margin-top: .2rem; color: var(--home-forest); font-size: 1.3rem; }
+.home-recovery-results { border: 1px solid var(--home-line); border-radius: 1.5rem; padding: clamp(1.15rem, 3vw, 2rem); background: var(--home-light); }
+.home-recovery-scenarios legend { font-weight: 800; }
+.home-recovery-options { display: flex; gap: .6rem; margin-top: .75rem; }
+.home-recovery-scenarios button { min-height: 44px; flex: 1; border: 1px solid var(--home-line); border-radius: .6rem; background: white; font-weight: 800; }
+.home-recovery-scenarios button[aria-pressed="true"] { background: var(--home-forest); border-color: var(--home-forest); color: white; }
+.home-recovery-scenarios button { padding: .55rem .25rem; }
+.home-recovery-scenarios button span { display: block; font-size: 1.15rem; }
+.home-recovery-scenarios button small { display: block; margin-top: .15rem; font-size: .7rem; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.home-recovery-comparison { margin-top: .75rem; font-size: .85rem; line-height: 1.5; }
+.home-recovery-visual { margin-top: .65rem; }
+.home-recovery-bar { display: flex; height: .65rem; overflow: hidden; border-radius: 1rem; background: var(--home-line); }
+.home-recovery-bar [data-workload-remaining] { background: #b8c9be; }
+.home-recovery-bar [data-workload-recovered] { background: var(--home-green); }
+.home-recovery-legend { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin-top: .4rem; font-size: .7rem; line-height: 1.4; }
+.home-recovery-legend span::before { content: ""; display: inline-block; width: .55rem; height: .55rem; margin-right: .35rem; border-radius: 50%; background: #b8c9be; }
+.home-recovery-legend span:last-child::before { background: var(--home-green); }
+.home-recovery-results-heading { margin-top: 1.5rem; font-weight: 800; }
+.home-recovery-monthly { margin-top: .2rem; color: var(--home-forest); }
+.home-recovery-monthly strong { font: 800 clamp(2.7rem, 5vw, 4rem)/1.05 var(--home-display); letter-spacing: -.04em; margin-right: .25rem; }
+.home-recovery-detail { margin-top: 1.1rem; }
+.home-recovery-detail > div { display: flex; justify-content: space-between; gap: 1rem; padding-block: .55rem; border-top: 1px solid var(--home-line); font-size: .9rem; }
+.home-recovery-detail dd { font-weight: 800; white-space: nowrap; }
+.home-recovery-days { margin-top: .5rem; padding-top: .9rem; border-top: 1px solid var(--home-line); }
+.home-recovery-days strong { color: var(--home-forest); font-size: 1.9rem; font-weight: 800; }
+.home-recovery-days p { font-weight: 700; font-size: .9rem; }
+.home-recovery-plan-label { display: block; margin-top: 1.4rem; font-weight: 800; }
+.home-recovery-results select { width: 100%; min-width: 0; min-height: 44px; margin-top: .6rem; border: 1px solid var(--home-line); border-radius: .6rem; background: white; padding: .6rem; font-size: .9rem; }
+.home-recovery-parity { margin-top: .65rem; font-size: .85rem; line-height: 1.6; font-weight: 700; }
+.home-recovery-cost { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid var(--home-line); }
+.home-recovery-cost p { font-size: .9rem; }
+.home-recovery-cost strong { color: var(--home-forest); font-size: 1.4rem; white-space: nowrap; }
+.home-recovery-disclaimer { margin-block: 1.2rem; font-size: .9rem; line-height: 1.65; color: var(--home-ink); }
+.home-recovery-results .home-button { width: 100%; }
+@media (max-width: 900px) { .home-recovery-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 420px) { .home-recovery-task { grid-template-columns: minmax(0, 1fr); gap: .15rem; } .home-recovery-task input { min-height: 44px; } .home-recovery-task output { white-space: normal; } }
+
+.home-recovery-selected-capacity { margin-top: .35rem; font-size: .95rem; font-weight: 800; color: var(--home-forest); }

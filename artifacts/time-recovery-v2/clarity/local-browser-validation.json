@@ -1,0 +1,121 @@
+{
+  "scenarios": [
+    {
+      "recovered": "10%",
+      "remaining": "90%",
+      "sentence": "If you cut your administrative workload by 10%, you'd go from 13.5 hours to 12.15 hours per week.",
+      "weekly": "1.4 hours"
+    },
+    {
+      "recovered": "25%",
+      "remaining": "75%",
+      "sentence": "If you cut your administrative workload by 25%, you'd go from 13.5 hours to 10.13 hours per week.",
+      "weekly": "3.4 hours"
+    },
+    {
+      "recovered": "50%",
+      "remaining": "50%",
+      "sentence": "If you cut your administrative workload by 50%, you'd go from 13.5 hours to 6.75 hours per week.",
+      "weekly": "6.8 hours"
+    }
+  ],
+  "widths": [
+    {
+      "barWidth": 643.484375,
+      "buttonLabels": [
+        {
+          "scroll": 206,
+          "text": "10%Less admin time",
+          "width": 206
+        },
+        {
+          "scroll": 206,
+          "text": "25%Less admin time",
+          "width": 206
+        },
+        {
+          "scroll": 206,
+          "text": "50%Less admin time",
+          "width": 206
+        }
+      ],
+      "scrollWidth": 753,
+      "width": 768
+    },
+    {
+      "barWidth": 304.21875,
+      "buttonLabels": [
+        {
+          "scroll": 93,
+          "text": "10%Less admin time",
+          "width": 93
+        },
+        {
+          "scroll": 93,
+          "text": "25%Less admin time",
+          "width": 93
+        },
+        {
+          "scroll": 93,
+          "text": "50%Less admin time",
+          "width": 93
+        }
+      ],
+      "scrollWidth": 375,
+      "width": 390
+    },
+    {
+      "barWidth": 234.21875,
+      "buttonLabels": [
+        {
+          "scroll": 70,
+          "text": "10%Less admin time",
+          "width": 70
+        },
+        {
+          "scroll": 70,
+          "text": "25%Less admin time",
+          "width": 70
+        },
+        {
+          "scroll": 70,
+          "text": "50%Less admin time",
+          "width": 70
+        }
+      ],
+      "scrollWidth": 305,
+      "width": 320
+    }
+  ],
+  "plans": [
+    {
+      "cost": "$3.23",
+      "href": "/get-started?plan=solo",
+      "monthly": "10.8",
+      "plan": "solo"
+    },
+    {
+      "cost": "$6.00",
+      "href": "/get-started?plan=team",
+      "monthly": "10.8",
+      "plan": "team"
+    },
+    {
+      "cost": "$13.85",
+      "href": "/get-started?plan=pro",
+      "monthly": "10.8",
+      "plan": "pro"
+    }
+  ],
+  "zero": {
+    "recoveredSegment": "0%",
+    "cost": "—",
+    "neutralAccessibleLabel": true
+  },
+  "languages": [
+    "en",
+    "es"
+  ],
+  "unexpectedConsoleErrors": [],
+  "notes": "Five independent keyboard adjustments; 13.5-hour scenarios; default and zero states; Spanish 320px labels fit; existing Pro CTA navigated to signup without submitting."
+}
