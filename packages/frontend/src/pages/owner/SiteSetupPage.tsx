@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, FormEvent } from "react";
+import { useState, useEffect, FormEvent } from "react";
 import { useQuery, useMutation } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useTranslation } from "react-i18next";
@@ -7,7 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { PageLoader, LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { ExternalLink, Eye, Globe2, Plus, X } from "lucide-react";
-import { ShareKit } from "@/components/owner/ShareKit";
+import { ConnectYourSite } from "@/components/owner/ConnectYourSite";
 import { DialogShell } from "@/components/ui/DialogShell";
 import { MiniSiteContent } from "@/pages/public/PublicSitePage";
 import { isMiniSitePublished, MAX_ADDITIONAL_AREAS, normalizedAdditionalAreas } from "../../../../../convex/lib/miniSiteSeo";
@@ -37,25 +37,6 @@ export function SiteSetupPage() {
   );
 
   const upsert = useMutation(api.mutations.companySites.upsertSite);
-  const ensureToken = useMutation(
-    api.mutations.companySites.ensurePublicRequestToken
-  );
-
-  // Auto-generate booking token when site exists but token is missing
-  const tokenEnsured = useRef(false);
-  const [tokenError, setTokenError] = useState("");
-  useEffect(() => {
-    if (!user?.companyId || !site || site.publicRequestToken || tokenEnsured.current)
-      return;
-    tokenEnsured.current = true;
-    ensureToken({ userId: user._id, sessionToken, companyId: user.companyId }).catch(
-      (err: any) => {
-        tokenEnsured.current = false; // allow retry
-        setTokenError(err.message || t("siteBuilder.failedToGenerateLink"));
-      }
-    );
-  }, [user, site]);
-
   // Form state
   const [slug, setSlug] = useState("");
   const [templateId, setTemplateId] = useState<MiniSiteTemplateId>("A");
@@ -237,6 +218,8 @@ export function SiteSetupPage() {
         title={t("siteBuilder.title")}
         description={t("guidance.owner.siteSetup")}
       />
+      <ConnectYourSite />
+      <h2 className="mb-4 text-xl font-semibold">{t("connectSite.build")}</h2>
       <nav aria-label={t("miniSiteMedia.editorNavigation")} className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium">
         <a className="inline-flex min-h-11 items-center text-primary-700 underline" href="#site-business">{t("miniSiteMedia.business")}</a>
         <a className="inline-flex min-h-11 items-center text-primary-700 underline" href="#microsite-sections-heading">{t("miniSiteSections.title")}</a>
@@ -274,33 +257,7 @@ export function SiteSetupPage() {
         </div>
       )}
 
-      {tokenError && (
-        <div className="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg text-yellow-800 text-sm flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <span>{tokenError}</span>
-          <button
-            type="button"
-            onClick={() => {
-              setTokenError("");
-              tokenEnsured.current = false;
-              if (!user.companyId) return;
-              ensureToken({
-                userId: user._id,
-                sessionToken,
-                companyId: user.companyId,
-              }).catch((err: any) => {
-                tokenEnsured.current = false;
-                setTokenError(
-                  err.message || t("siteBuilder.failedToGenerateLink")
-                );
-              });
-            }}
-            className="touch-target text-yellow-800 underline hover:text-yellow-900 sm:ml-3 whitespace-nowrap"
-          >
-            {t("siteBuilder.retry")}
-          </button>
-        </div>
-      )}
-
+      <p id="slug-application-restriction" className="mb-3 text-sm text-gray-600">{t("connectSite.restriction")}</p>
       <form id="site-business" onSubmit={handleSubmit} className="card">
         <fieldset disabled={saving} className="min-w-0 space-y-5">
         <section aria-labelledby="get-found-heading" className="rounded-lg border border-primary-100 bg-primary-50/40 p-4">
@@ -328,6 +285,8 @@ export function SiteSetupPage() {
             </span>
             <input
               className="input-field flex-1"
+              disabled={site?.applicationsEnabled ?? (site ? isMiniSitePublished(site) : false)}
+              aria-describedby="slug-application-restriction"
               value={slug}
               onChange={(e) => {
                 setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""));
@@ -663,15 +622,6 @@ export function SiteSetupPage() {
           />
         ) : <PageLoader />}
       </DialogShell>
-
-      {/* Share Kit */}
-      {site && sitePublished && (
-        <ShareKit
-          slug={site.slug}
-          publicRequestToken={site.publicRequestToken}
-          brandName={site.brandName}
-        />
-      )}
     </div>
   );
 }

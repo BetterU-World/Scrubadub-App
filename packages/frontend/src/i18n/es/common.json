@@ -5360,5 +5360,34 @@
     "announcement": "Recuperación posible: {{monthly}} al mes y {{days}} en bloques equivalentes de ocho horas al año. Costo de suscripción por hora que podrías recuperar: {{cost}}.",
     "perMonth_one": "Recuperada al mes",
     "perMonth_other": "Recuperadas al mes"
-  }
+  },
+  "connectSite": {
+  "title": "Conecta tu sitio",
+  "build": "Crea tu sitio web",
+  "intro": "¿Ya tienes un sitio web? Consérvalo. Agrega estos enlaces de SCRUB a los botones de tu sitio para recibir solicitudes de servicio y de empleo directamente en SCRUB.",
+  "request": "Enlace de solicitud de servicio",
+  "application": "Enlace de solicitud de empleo",
+  "enable": "Activar solicitudes de empleo",
+  "disable": "Desactivar solicitudes de empleo",
+  "enabled": "Solicitudes de empleo activadas",
+  "disabled": "Solicitudes de empleo desactivadas",
+  "setup": "Activa las solicitudes de empleo para configurar tu enlace.",
+  "instructions": "Copia cada URL, edita el botón correspondiente de tu sitio, pega la URL en el campo del enlace, guarda y prueba el botón.",
+  "restriction": "Desactiva las solicitudes de empleo antes de cambiar el slug. El cambio rompe los enlaces anteriores; otro negocio podría usar el slug anterior.",
+  "loading": "Cargando enlaces…",
+  "generating": "Generar enlace de solicitud de servicio",
+  "error": "No se pudieron actualizar los enlaces. Inténtalo de nuevo.",
+  "retry": "Reintentar",
+  "ready": "Disponible",
+  "copy": "Copiar enlace",
+  "open": "Abrir/probar enlace",
+  "copied": "Copiado",
+  "copyError": "No se pudo copiar. Selecciona y copia la URL manualmente.",
+  "website": "Sitio web",
+  "privacy": "La información que envíes se entrega a este negocio de limpieza a través de SCRUB para responder a tu solicitud de servicio o de empleo.",
+  "policy": "Política de privacidad de SCRUB",
+  "qr": "QR",
+  "hideQr": "Ocultar QR",
+  "caption": "Texto"
+}
 }

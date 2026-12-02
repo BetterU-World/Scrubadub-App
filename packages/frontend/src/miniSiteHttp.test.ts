@@ -137,6 +137,12 @@ describe("raw mini-site HTTP response", () => {
     expect(result.body).toContain('src="/assets/index-test.js"');
   });
 
+  it("rejects reserved application slugs with a noindex 404", async () => {
+    const result = await request("login", "cleaner");
+    expect(result.statusCode).toBe(404);
+    expect(result.headers["X-Robots-Tag"]).toBe("noindex");
+  });
+
   it("reports unavailable if the Convex URL is missing at function runtime", async () => {
     delete process.env.VITE_CONVEX_URL;
     const result = await request("cleaning-example");

@@ -11,7 +11,7 @@ import { CleanerStubPage } from "./CleanerStubPage";
 import { MiniSiteContent } from "./PublicSitePage";
 
 const { createLead } = vi.hoisted(() => ({ createLead: vi.fn() }));
-const company = { brandName: "Fictional & Co. — Limpieza", bio: "Owner-authored copy." };
+const company = { brandName: "Fictional & Co. — Limpieza", bio: "Owner-authored copy.", websitePublished: true };
 let siteResult: (typeof company & { appearance?: { theme: "light" | "dark"; accent?: string } }) | undefined | null;
 
 vi.mock("convex/react", () => ({ useQuery: () => siteResult, useMutation: () => createLead }));
@@ -75,6 +75,13 @@ describe("public hiring localization", () => {
       expect([...host.querySelectorAll("input:required")].map(field => field.id)).toEqual(["hiring-name", "hiring-email"]);
     });
   }
+
+  it("hides marketing back links for independent applications", async () => {
+    siteResult = { ...company, websitePublished: false };
+    await render();
+    expect(host.querySelector('a[href="/synthetic"]')).toBeNull();
+    expect(host.querySelector('a[href="/privacy"]')).not.toBeNull();
+  });
 
   async function fill(selector: string, value: string) {
     const field = host.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector)!;
