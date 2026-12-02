@@ -1,4 +1,5 @@
 import { eligibleFounderStripeDetails, founderStripeLaunchSeconds } from "./lib/founderLaunch";
+import { subscriptionLifecycleLaunchAt } from "./lib/subscriptionLifecycleModel";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { v } from "convex/values";
@@ -15,7 +16,19 @@ export const billing = internalMutation({
     if (!fact) await ctx.db.insert("founderBillingFacts", { customerId: args.customerId, subscriptionId: args.subscriptionId, access, payment });
     else await ctx.db.patch(fact._id, { access: fact.access && eligibleFounderStripeDetails("access", fact.access) ? fact.access : access, payment: fact.payment && eligibleFounderStripeDetails("paid", fact.payment) ? fact.payment : payment });
     const company = await ctx.db.query("companies").withIndex("by_stripeCustomerId", q => q.eq("stripeCustomerId", args.customerId)).first();
-    if (company) await reconcileFounderBilling(ctx, company._id, payment);
+    if (company) {
+      await reconcileFounderBilling(ctx, company._id, payment);
+      const paidAt = Number(payment?.["Paid at"]) * 1000;
+      const launch = subscriptionLifecycleLaunchAt();
+      if (payment && launch !== null && paidAt >= launch) {
+        const account = await ctx.db.query("subscriptionLifecycleAccounts").withIndex("by_subscription", q => q.eq("snapshot.subscriptionId", args.subscriptionId)).unique();
+        const key = `verified-first-payment:${args.subscriptionId}`;
+        const existing = await ctx.db.query("subscriptionLifecycleEvents").withIndex("by_key", q => q.eq("key", key)).unique();
+        if (account && !existing) await ctx.db.insert("subscriptionLifecycleEvents", { companyId: company._id,
+          subscriptionId: args.subscriptionId, key, kind: account.snapshot.trialEnd && paidAt >= account.snapshot.trialEnd ? "Trial converted to paid (verified invoice)" : "First subscription payment verified",
+          at: paidAt, plan: account.snapshot.plan, context: "Previously paid (verified invoice)" });
+      }
+    }
     return null;
   },
 });

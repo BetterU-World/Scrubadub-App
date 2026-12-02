@@ -1,4 +1,7 @@
 import { paginationOptsValidator } from "convex/server";
+import { subscriptionDisplayStatus, cancellationRecorded } from "./lib/subscriptionLifecycleModel";
+import { companySubscriptionAllowsWrites } from "./lib/subscriptionGating";
+import { storedSubscriptionPeriodEndMs } from "./lib/stripeSubscriptionCompatibility";
 import { v } from "convex/values";
 import { internalQuery, query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
@@ -77,6 +80,10 @@ async function card(ctx: QueryCtx, company: Doc<"companies">, now: number) {
     ? Math.max(observation.startedAt, company._creationTime)
     : null;
   const s = snapshot?.snapshot;
+  const lifecycle = company.stripeSubscriptionId ? await ctx.db.query("subscriptionLifecycleAccounts")
+    .withIndex("by_subscription", q => q.eq("snapshot.subscriptionId", company.stripeSubscriptionId!)).unique() : null;
+  const ls = lifecycle?.snapshot;
+  const historyStateMatches = !!ls && ls.status === company.subscriptionStatus && ls.scheduled === !!(company.cancelAtPeriodEnd || company.subscriptionCancelAt);
   return {
     id: company._id,
     measuredAt: now,
@@ -86,8 +93,17 @@ async function card(ctx: QueryCtx, company: Doc<"companies">, now: number) {
     createdAt: company._creationTime,
     ownerContacts: owners.map((u) => ({ name: u.name, email: u.email })),
     billing: {
+      displayStatus: subscriptionDisplayStatus(company),
+      lifecycleAt: lifecycle?.eventCreated ?? null,
+      historyStateMatches,
+      subscriptionId: company.stripeSubscriptionId ?? null,
+      startedAt: ls?.startedAt ?? s?.createdAt ?? null,
+      requestedAt: historyStateMatches ? ls?.requestedAt ?? null : null,
+      endsAt: (historyStateMatches ? ls?.endsAt : undefined) ?? company.subscriptionCancelAt ?? (company.cancelAtPeriodEnd ? storedSubscriptionPeriodEndMs(company.currentPeriodEnd) ?? null : null),
+      renewal: company.subscriptionStatus === "canceled" ? "Ended" : company.cancelAtPeriodEnd || company.subscriptionCancelAt ? "Cancelled; access may remain" : company.subscriptionStatus ? "Not scheduled to cancel" : "Unavailable",
+      access: await companySubscriptionAllowsWrites(ctx, company) ? "Writes permitted by current SCRUB policy" : "Read-only by current SCRUB policy",
       trialEnd: s?.trialEnd ?? null,
-      awardedUntil: s?.awardedUntil ?? null,
+      awardedUntil: ls?.awardedUntil ?? s?.awardedUntil ?? null,
       plan: reportingPlan(company.tier),
       storedTier: company.tier ?? null,
       status: company.subscriptionStatus ?? "Unknown / unset",
@@ -97,10 +113,7 @@ async function card(ctx: QueryCtx, company: Doc<"companies">, now: number) {
         ? !!(s.awardedUntil && s.awardedUntil > now) ||
           s.discounts.some((d) => d.start <= now && (!d.end || d.end > now))
         : null,
-      cancellation:
-        !!company.cancelAtPeriodEnd ||
-        !!company.subscriptionCancelAt ||
-        company.subscriptionStatus === "canceled",
+      cancellation: cancellationRecorded(company),
       snapshotAt: snapshot?.updatedAt ?? null,
       stale: !snapshot || now - snapshot.updatedAt > DAY,
       // Founder notification facts deliberately do not establish universal payment evidence.
@@ -132,6 +145,8 @@ export const companies = query({
     readKey: v.optional(v.string()),
     paginationOpts: paginationOptsValidator,
     search: v.string(),
+    statusFilter: v.optional(v.string()),
+    sort: v.optional(v.union(v.literal("asc"), v.literal("desc"))),
   },
   returns: v.object({
     page: v.array(companyCard),
@@ -150,9 +165,12 @@ export const companies = query({
           .query("companies")
           .withSearchIndex("search_name", (q) => q.search("name", search))
           .paginate(opts)
-      : await ctx.db.query("companies").order("desc").paginate(opts);
+      : await ctx.db.query("companies").order(args.sort ?? "desc").paginate(opts);
+    const cards = await Promise.all(result.page.map((c) => card(ctx, c, Date.now())));
     return {
-      page: await Promise.all(result.page.map((c) => card(ctx, c, Date.now()))),
+      page: cards.filter(c => !args.statusFilter || (args.statusFilter === "cancellation" ? c.billing.cancellation :
+        args.statusFilter === "awarded" ? c.billing.cancellation && !!c.billing.awardedUntil && c.billing.awardedUntil > c.measuredAt && c.billing.access.startsWith("Writes permitted") :
+        args.statusFilter === "payment" ? ["past_due", "unpaid", "incomplete", "incomplete_expired"].includes(c.billing.status) : c.billing.displayStatus === args.statusFilter)),
       isDone: result.isDone,
       continueCursor: result.continueCursor,
     };
@@ -272,6 +290,9 @@ export const scan = internalQuery({
           if (row.billing.promotion === null)
             increment(counts, "promotionUnknown");
           if (row.billing.cancellation) increment(counts, "cancellation");
+          if (row.billing.displayStatus === "Cancellation scheduled") increment(counts, "scheduledCancellation");
+          if (row.billing.status === "canceled") increment(counts, "endedSubscription");
+          if (row.billing.cancellation && row.billing.awardedUntil && row.billing.awardedUntil > args.asOf && row.billing.access.startsWith("Writes permitted")) increment(counts, "cancelledAwardAccess");
           if (row.billing.stale) increment(counts, "staleBilling");
           increment(counts, "paymentUnverified");
           increment(counts, `engagement7:${row.engagement7}`);

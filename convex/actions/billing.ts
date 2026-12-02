@@ -145,7 +145,7 @@ export const createBillingPortalSession = action({
 
 /** One-step authenticated cancellation. A winner cancels at the entire award end, not this month's invoice end. */
 export const cancelAutomaticRenewal = action({
-  args: { userId: v.id("users"), sessionToken: v.string() }, returns: v.null(),
+  args: { userId: v.id("users"), sessionToken: v.string(), feedbackId: v.optional(v.id("subscriptionCancellationFeedback")) }, returns: v.null(),
   handler: async (ctx, args) => {
     const principal = await requireOwnerSession(ctx, args.sessionToken, args.userId);
     const data = await ctx.runQuery(internal.queries.billing.getCompanyForBilling, { userId: principal.userId });
@@ -155,10 +155,18 @@ export const cancelAutomaticRenewal = action({
     const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
     if (customerId !== data.stripeCustomerId) throw new Error("Subscription customer mismatch");
     const award = winnerAwardEnd(sub, process.env.SCRUB_WINNER_PROMOTION_CODE_ID);
+    const feedback = args.feedbackId ? await ctx.runQuery(internal.subscriptionLifecycle.feedbackForAction, {
+      id: args.feedbackId, companyId: data.companyId, subscriptionId: sub.id, ownerId: principal.userId,
+    }) : null;
     // Setting the desired cancellation state is idempotent. A permanent request key would
     // incorrectly replay an old result if the owner resumed and canceled again within 24 hours.
     if ((award && sub.cancel_at !== award) || (!sub.cancel_at && !sub.cancel_at_period_end)) {
-      await stripe.subscriptions.update(sub.id, cancellationParameters(sub, award));
+      await stripe.subscriptions.update(sub.id, { ...cancellationParameters(sub, award),
+        ...(feedback ? { metadata: { scrub_cancellation_intent: feedback.intentId } } : {}),
+      });
+    } else if (feedback) {
+      // Already scheduled: update only survey correlation, never the cancellation date.
+      await stripe.subscriptions.update(sub.id, { metadata: { scrub_cancellation_intent: feedback.intentId } });
     }
     return null;
   },

@@ -16,6 +16,10 @@ import { useAuth } from "@/hooks/useAuth";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { PageLoader } from "@/components/ui/LoadingSpinner";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
+import {
+  SubscriptionHistory,
+  SubscriptionRetention,
+} from "./SubscriptionRetention";
 
 type Report = FunctionReturnType<typeof api.adminHub.report>;
 type Company = NonNullable<FunctionReturnType<typeof api.adminHubData.company>>;
@@ -122,6 +126,11 @@ export function SuperAdminPage() {
           />
         )}
       </ErrorBoundary>
+      {path === "/admin/billing" && (
+        <ErrorBoundary>
+          <SubscriptionRetention />
+        </ErrorBoundary>
+      )}
       <section className="card">
         <h2 className="mb-3 flex items-center gap-2 font-semibold text-gray-900">
           <Shield className="h-4 w-4" />
@@ -496,11 +505,33 @@ export function BillingSummary({ counts: c }: { counts: Counts }) {
               ["Promotion observed", "promotion"],
               ["Promotion unknown", "promotionUnknown"],
               ["Complimentary entitlement", "complimentary"],
-              ["Cancellation recorded", "cancellation"],
+              ["Companies with cancellation recorded", "cancellation"],
+              ["Companies scheduled to cancel", "scheduledCancellation"],
+              ["Companies with ended subscriptions", "endedSubscription"],
+              [
+                "Cancellation recorded; awarded access remains",
+                "cancelledAwardAccess",
+              ],
               ["Payment unverified", "paymentUnverified"],
             ].map(([label, key]) => (
               <div key={key} className="flex justify-between gap-4 text-sm">
-                <dt>{label}</dt>
+                <dt>
+                  {[
+                    "cancellation",
+                    "scheduledCancellation",
+                    "endedSubscription",
+                    "cancelledAwardAccess",
+                  ].includes(key) ? (
+                    <Link
+                      className="text-primary-700 underline"
+                      href={`/admin/companies?subscription=${key === "scheduledCancellation" ? "Cancellation scheduled" : key === "endedSubscription" ? "Cancelled" : key === "cancelledAwardAccess" ? "awarded" : "cancellation"}`}
+                    >
+                      {label}
+                    </Link>
+                  ) : (
+                    label
+                  )}
+                </dt>
                 <dd className="font-semibold">{number(c[key] ?? 0)}</dd>
               </div>
             ))}
@@ -517,10 +548,13 @@ export function BillingSummary({ counts: c }: { counts: Counts }) {
           ))}
       </div>
       <p className="text-xs leading-relaxed text-gray-600">
-        Stored subscription status is not proof of payment. Promotion evidence
-        comes from the last available subscription snapshot; snapshots older
-        than 24 hours are stale. Missing plan data stays unknown. No Stripe
-        calls or billing changes are made.
+        Companies with cancellation recorded combines scheduled cancellation
+        flags and canceled status, including trials. It is not paid churn or a
+        count of historical subscriptions. Open a company for current access and
+        captured cancellation history. Stored subscription status is not proof
+        of payment. Promotion evidence comes from the last available
+        subscription snapshot; snapshots older than 24 hours are stale. Missing
+        plan data stays unknown. No Stripe calls or billing changes are made.
       </p>
     </section>
   );
@@ -604,6 +638,10 @@ function CompanyDirectory() {
   const [search, setSearch] = useState(""),
     [submitted, setSubmitted] = useState("");
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
+  const [statusFilter, setStatusFilter] = useState(
+    () => new URLSearchParams(window.location.search).get("subscription") ?? "",
+  );
+  const [sort, setSort] = useState<"asc" | "desc">("desc");
   const result = useQuery(
     api.adminHubData.companies,
     user?.isSuperadmin && sessionToken
@@ -611,6 +649,8 @@ function CompanyDirectory() {
           userId: user._id,
           sessionToken,
           search: submitted,
+          statusFilter,
+          sort,
           readKey,
           paginationOpts: { numItems: 10, cursor: cursors[cursors.length - 1] },
         }
@@ -637,6 +677,53 @@ function CompanyDirectory() {
             placeholder="Search company name…"
           />
         </label>
+        <label className="text-sm font-medium text-gray-700">
+          Subscription
+          <select
+            className="input mt-1 w-full"
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setCursors([null]);
+            }}
+          >
+            <option value="">All statuses</option>
+            <option value="cancellation">
+              Companies with cancellation recorded
+            </option>
+            <option value="awarded">
+              Cancellation recorded; awarded access remains
+            </option>
+            {[
+              "No subscription",
+              "Active",
+              "Trialing",
+              "Cancellation scheduled",
+              "Cancelled",
+              "Past due",
+              "Unpaid",
+              "Paused",
+              "Incomplete",
+            ].map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+            <option value="payment">Payment issues</option>
+          </select>
+        </label>
+        <label className="text-sm font-medium text-gray-700">
+          Created date
+          <select
+            className="input mt-1 w-full"
+            value={sort}
+            onChange={(e) => {
+              setSort(e.target.value as "asc" | "desc");
+              setCursors([null]);
+            }}
+          >
+            <option value="desc">Newest first</option>
+            <option value="asc">Oldest first</option>
+          </select>
+        </label>
         <button className="btn-primary min-h-11 self-end" type="submit">
           Search
         </button>
@@ -652,8 +739,9 @@ function CompanyDirectory() {
         </button>
       </form>
       <p className="text-xs text-gray-600">
-        All companies included. Name search matches indexed words and prefixes.
-        Counts load per company in bounded pages.
+        Name search matches indexed words and prefixes. Subscription filters
+        apply across the directory using bounded pages; use Next to continue
+        scanning if a page has no matches.
       </p>
       {!result ? (
         <p role="status" className="card">
@@ -661,7 +749,8 @@ function CompanyDirectory() {
         </p>
       ) : result.page.length === 0 ? (
         <div className="card text-sm text-gray-600">
-          No companies match this search.
+          No matching companies in this page.
+          {!result.isDone && " Continue with Next to inspect more companies."}
         </div>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -748,12 +837,27 @@ export function BillingBadges({ company }: { company: Company }) {
   return (
     <div className="flex flex-wrap gap-2">
       <Status>{b.plan}</Status>
-      <Status>{b.status}</Status>
+      <Status>{b.displayStatus}</Status>
+      <Status>{b.access}</Status>
       {b.complimentary && <Status>Complimentary</Status>}
       {b.trial && <Status>Trial</Status>}
       {b.promotion === true && <Status>Promotion observed</Status>}
       {b.promotion === null && <Status>Promotion unknown</Status>}
-      {b.cancellation && <Status>Cancellation recorded</Status>}
+      {b.cancellation && <Status>{b.renewal}</Status>}
+      {b.cancellation &&
+        b.trial &&
+        b.access?.startsWith("Writes permitted") && (
+          <Status>Trial access continues under current policy</Status>
+        )}
+      {b.cancellation &&
+        b.awardedUntil !== null &&
+        b.awardedUntil > company.measuredAt &&
+        b.access?.startsWith("Writes permitted") && (
+          <Status>
+            Automatic renewal cancelled; awarded access through{" "}
+            {utc(b.awardedUntil)}
+          </Status>
+        )}
       <Status>Payment unverified</Status>
       {b.stale && <Status>Billing evidence stale / missing</Status>}
     </div>
@@ -789,6 +893,57 @@ function CompanyDetail({ companyId }: { companyId: Id<"companies"> }) {
       />
       <section className="card space-y-3">
         <BillingBadges company={company} />
+        {company.billing.lifecycleAt != null &&
+          !company.billing.historyStateMatches && (
+            <p className="text-sm text-amber-800">
+              The captured subscription snapshot differs from current company
+              billing state. Current status and access use the company record;
+              uncertain cancellation dates remain unavailable.
+            </p>
+          )}
+        <dl className="grid gap-2 text-sm sm:grid-cols-2">
+          {[
+            ["Stripe status", company.billing.status],
+            ["Automatic renewal", company.billing.renewal],
+            [
+              "Subscription started",
+              company.billing.startedAt === null
+                ? "Historical date unavailable"
+                : utc(company.billing.startedAt),
+            ],
+            [
+              "Cancellation requested",
+              company.billing.requestedAt === null
+                ? "Historical date unavailable"
+                : utc(company.billing.requestedAt),
+            ],
+            [
+              "Effective subscription end",
+              company.billing.endsAt === null
+                ? "Unavailable / not scheduled"
+                : utc(company.billing.endsAt),
+            ],
+            ["Current SCRUB access", company.billing.access],
+          ].map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-gray-600">{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+        {company.billing.endsAt !== null &&
+          company.billing.displayStatus === "Cancellation scheduled" && (
+            <p className="text-sm">
+              Scheduled subscription access remaining:{" "}
+              {Math.max(
+                0,
+                Math.ceil(
+                  (company.billing.endsAt - company.measuredAt) / 86400000,
+                ),
+              )}{" "}
+              days. Current SCRUB access follows the policy shown above.
+            </p>
+          )}
         {company.qa && <Status>Marked QA fixture · included in totals</Status>}
         <p className="break-all text-sm text-gray-700">
           Company contact: {company.contactEmail ?? "Not recorded"}
@@ -811,6 +966,7 @@ function CompanyDetail({ companyId }: { companyId: Id<"companies"> }) {
             : utc(company.billing.awardedUntil)}
         </p>
       </section>
+      <SubscriptionHistory companyId={companyId} />
       <ReportState
         state={{
           ...state,

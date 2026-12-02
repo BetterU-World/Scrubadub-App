@@ -20,7 +20,7 @@ export const dispatch = internalAction({
       await ctx.runMutation(internal.founderNotifications.finish, { id, state: "skipped" });
       return null;
     }
-    if (row.kind === "assessment") {
+    if (row.details["Admin path"]) {
       try { row.details["Admin link"] = requireAppUrl() + row.details["Admin path"]; delete row.details["Admin path"]; } catch { /* Keep the verified relative route if APP_URL is unavailable. */ }
     }
     const outcome = await deliverFounderEmail({ email: recipient, subject: subjects[row.kind as FounderKind], details: row.details, idempotencyKey: `founder/${id}` });
