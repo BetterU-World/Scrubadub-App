@@ -1,4 +1,4 @@
-import { homepagePlans, cleanerLimit, planDisplayName, planPrice } from "./timeValue";
+import { subscriptionPlans as homepagePlans, cleanerLimit, planDisplayName, planPrice } from "../../lib/subscriptionPlans";
 import { getPublicCapabilities } from "../../marketing/productRegistry";
 import { platformPath, capabilityPath } from "../../marketing/publicDiscoveryRoutes";
 import { CheckCircle, Snowflake, Sparkles } from "lucide-react";

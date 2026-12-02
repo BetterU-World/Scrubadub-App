@@ -48,6 +48,7 @@ describe("holiday campaign", () => {
       expect(html).toContain('href="/get-started?plan=' + plan + '"');
     }
     expect(html).toContain("Black Friday Sale");
+    expect(html).not.toContain("holidayCampaign.");
     expect(html).toContain("50% off your first 3 months");
     expect(html).toContain("Regular monthly pricing resumes afterward.");
     expect(html).not.toContain("50OFF3");
@@ -67,6 +68,7 @@ describe("holiday campaign", () => {
     vi.setSystemTime(new Date("2026-12-05T12:00:00Z"));
     const html = renderToStaticMarkup(page());
     expect(html).toContain("Oferta de fiestas");
+    expect(html).not.toContain("holidayCampaign.");
     expect(html).toContain("50 % de descuento durante tus primeros 3 meses");
     expect(html).toContain("Copiar código promocional SCRUBHOLIDAY");
     expect(html).toContain("Después se aplica el precio mensual habitual.");

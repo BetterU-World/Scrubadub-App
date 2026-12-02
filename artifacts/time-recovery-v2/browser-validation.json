@@ -1,0 +1,86 @@
+{
+  "desktop": {
+    "scroll": 1440,
+    "width": 1440
+  },
+  "scenarios": [
+    {
+      "percentage": 10,
+      "monthly": "4.3"
+    },
+    {
+      "percentage": 50,
+      "monthly": "21.7"
+    },
+    {
+      "percentage": 25,
+      "monthly": "10.8"
+    }
+  ],
+  "plans": [
+    {
+      "plan": "solo",
+      "hours": "10.8",
+      "cost": "$3.23",
+      "href": "/get-started?plan=solo"
+    },
+    {
+      "plan": "pro",
+      "hours": "10.8",
+      "cost": "$13.85",
+      "href": "/get-started?plan=pro"
+    },
+    {
+      "plan": "team",
+      "hours": "10.8",
+      "cost": "$6.00",
+      "href": "/get-started?plan=team"
+    }
+  ],
+  "sliders": [
+    {
+      "task": "scheduling",
+      "total": "10.5 hours per week"
+    },
+    {
+      "task": "communication",
+      "total": "11 hours per week"
+    },
+    {
+      "task": "quality",
+      "total": "11.5 hours per week"
+    },
+    {
+      "task": "invoicing",
+      "total": "12 hours per week"
+    },
+    {
+      "task": "organization",
+      "total": "12.5 hours per week"
+    }
+  ],
+  "tablet": {
+    "scroll": 753,
+    "width": 768
+  },
+  "mobile": {
+    "scroll": 375,
+    "width": 390
+  },
+  "narrowSpanish": {
+    "capacity": "Personal de limpieza ilimitado",
+    "heading": "¿Qué harías con más tiempo?",
+    "option": "Pro — $149.99/mes",
+    "scroll": 305,
+    "width": 320
+  },
+  "zero": {
+    "hours": "0",
+    "cost": "—"
+  },
+  "signup": {
+    "url": "http://127.0.0.1:4173/get-started?plan=pro",
+    "selected": "Pro\n$149.99/month\nUnlimited cleaners\nAll features included"
+  },
+  "console": []
+}

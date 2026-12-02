@@ -1,7 +1,7 @@
 import { LanguageSwitcher } from "../../components/shared/LanguageSwitcher";
 import { useTranslation } from "react-i18next";
 import { HomepageConversion, HomepageExperiences, HomepagePainPoints } from "./HomepageConversion";
-import { TimeValueCalculator } from "./TimeValueCalculator";
+import { TimeRecoveryCalculator } from "./TimeRecoveryCalculator";
 import { planPrice } from "../../../../../convex/lib/plans";
 import {
   ArrowRight, Building2, CalendarDays, ChevronDown, ClipboardCheck, Home, Route, Wallet,
@@ -251,7 +251,7 @@ export function LandingPage({ snapshot = false }: { snapshot?: boolean } = {}) {
         <HomepageSolutions />
         <HomepagePhilosophy />
         <HomepageFounder />
-        <TimeValueCalculator />
+        <TimeRecoveryCalculator />
         <HomepagePricing snapshot={snapshot} />
         <HomepageAssessment />
         <HomepageFaq />

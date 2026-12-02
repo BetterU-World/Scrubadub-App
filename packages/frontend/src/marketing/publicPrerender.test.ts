@@ -27,8 +27,9 @@ test("renders every public route, stable homepage pricing, and the no-script con
       }
       if (page.path === "/") {
         expect(document.querySelectorAll(".journey-panel")).toHaveLength(7);
-        expect(document.querySelector("#time-value")?.textContent).toContain("30 minutes");
-        expect(document.querySelector("#time-value")?.textContent).toContain("$650");
+        expect(document.querySelector("[data-recovered-monthly]")?.textContent).toBe("10.8");
+        expect(document.querySelector("[data-recovered-days]")?.textContent).toBe("16.3 days");
+        expect(document.querySelector("[data-recovery-cost]")?.textContent).toBe("$6.00");
         expect(document.querySelector("#pricing")?.textContent).toContain("All features included");
         expect(document.querySelectorAll("#faq details p")).toHaveLength(11);
         expect(document.querySelectorAll(".home-pillar-list li")).toHaveLength(6);
