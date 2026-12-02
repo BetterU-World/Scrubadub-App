@@ -113,6 +113,15 @@ export function countJob(counts: Counts, job: JobEvidence, now: number) {
 }
 
 export const billingEvidence = v.object({
+  displayStatus: v.string(),
+  lifecycleAt: v.union(v.number(), v.null()),
+  historyStateMatches: v.boolean(),
+  subscriptionId: v.union(v.string(), v.null()),
+  startedAt: v.union(v.number(), v.null()),
+  requestedAt: v.union(v.number(), v.null()),
+  endsAt: v.union(v.number(), v.null()),
+  renewal: v.string(),
+  access: v.string(),
   trialEnd: v.union(v.number(), v.null()),
   awardedUntil: v.union(v.number(), v.null()),
   plan: v.string(),

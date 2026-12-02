@@ -3,6 +3,11 @@ import type { MutationCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 
 export const subjects = {
+  cancellation_requested: "SCRUB — Subscription Cancellation Requested",
+  subscription_ended: "SCRUB — Subscription Ended",
+  cancellation_reversed: "SCRUB — Cancellation Reversed",
+  reactivated: "SCRUB — Customer Reactivated",
+  cancellation_feedback: "SCRUB — New Cancellation Feedback",
   signup: "SCRUB — New Company Signup",
   access: "SCRUB — Subscription/Trial Started",
   paid: "SCRUB — First Paid Subscription",

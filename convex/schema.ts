@@ -1,4 +1,5 @@
 import { miniSiteTemplateValidator } from "./lib/miniSiteTemplateValidator";
+import { lifecycleTables } from "./lib/subscriptionLifecycleModel";
 import { billingSnapshot, noticeKind, noticeStatus } from "./lib/subscriptionNoticeModel";
 import { miniSiteAppearanceValidator } from "./lib/miniSiteAppearance";
 import { adminPresenceTables } from "./lib/adminPresenceSchema";
@@ -29,10 +30,11 @@ import {
 } from "./lib/securityEvents";
 
 export default defineSchema({
+  ...lifecycleTables,
   ...adminPresenceTables,
   ...outgoingTables,
   founderNotifications: defineTable({
-    key: v.string(), kind: v.union(v.literal("signup"), v.literal("access"), v.literal("paid"), v.literal("assessment"), v.literal("giveaway")),
+    key: v.string(), kind: v.union(v.literal("signup"), v.literal("access"), v.literal("paid"), v.literal("assessment"), v.literal("giveaway"), v.literal("cancellation_requested"), v.literal("subscription_ended"), v.literal("cancellation_reversed"), v.literal("reactivated"), v.literal("cancellation_feedback")),
     details: v.record(v.string(), v.string()), createdAt: v.number(),
     state: v.union(v.literal("pending"), v.literal("sending"), v.literal("accepted"), v.literal("failed"), v.literal("unknown"), v.literal("skipped")),
     claimedAt: v.optional(v.number()), providerMessageId: v.optional(v.string()),

@@ -1,4 +1,5 @@
 import { bestEffortFounder } from "./lib/founderLaunch";
+import { stripeLifecycleSnapshot, stripeCancellationFeedbackChanged } from "./lib/stripeLifecycleSnapshot";
 import { founderAccess } from "./lib/founderStripe";
 import Stripe from "stripe";
 import { subscriptionPeriodEndMs, invoiceSubscriptionId } from "./lib/stripeSubscriptionCompatibility";
@@ -187,6 +188,10 @@ const stripeWebhook = httpAction(async (ctx, request) => {
             : subscription.customer?.id ?? "";
         const priceId = subscription.items?.data?.[0]?.price?.id ?? "";
         const currentPeriodEnd = subscriptionPeriodEndMs(subscription);
+        let reactivatedFrom: string | null = null;
+        if (verifiedEvent.type === "customer.subscription.created" && ["active", "trialing"].includes(subscription.status)) await bestEffortFounder(async () => {
+          reactivatedFrom = await ctx.runQuery(internal.subscriptionLifecycle.reactivationEvidence, { customerId: subCustomerId, subscriptionId: subscription.id, eventCreated: verifiedEvent.created });
+        });
         if (currentPeriodEnd === undefined) console.warn("[STRIPE-WEBHOOK] subscription period unavailable; past-due grace disabled", { eventId: verifiedEvent.id });
 
         await ctx.runMutation(internal.mutations.billing.syncSubscription, {
@@ -220,6 +225,21 @@ const stripeWebhook = httpAction(async (ctx, request) => {
           const access = founderAccess(subscription, verifiedEvent.created);
           if (access) await ctx.runMutation(internal.founderNotifications.billing, { customerId: subCustomerId, subscriptionId: subscription.id, access });
         });
+        // Independent of company-level canonical ordering and entitlement selection.
+        // A failed history transaction retries via the existing verified webhook ledger.
+        const lifecyclePrevious = verifiedEvent.data.previous_attributes as Partial<Stripe.Subscription> | undefined;
+        await ctx.runMutation(internal.subscriptionLifecycle.observe, {
+          snapshot: stripeLifecycleSnapshot(subscription), eventCreated: verifiedEvent.created * 1000,
+          eventId: verifiedEvent.id, previousStatus: lifecyclePrevious?.status,
+          previousScheduled: lifecyclePrevious && ("cancel_at_period_end" in lifecyclePrevious || "cancel_at" in lifecyclePrevious)
+            ? !!(lifecyclePrevious.cancel_at_period_end || lifecyclePrevious.cancel_at) : undefined,
+          previousRequestedAt: lifecyclePrevious?.canceled_at ? lifecyclePrevious.canceled_at * 1000 : undefined,
+          intentId: subscription.metadata?.scrub_cancellation_intent,
+          feedbackChanged: stripeCancellationFeedbackChanged(lifecyclePrevious, subscription),
+          reactivatedFrom: reactivatedFrom ?? undefined,
+          deleted: verifiedEvent.type === "customer.subscription.deleted",
+        });
+
         break;
       }
       case "invoice.paid": {
