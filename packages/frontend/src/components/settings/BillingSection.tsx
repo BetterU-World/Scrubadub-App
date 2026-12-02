@@ -93,6 +93,7 @@ export function BillingSection() {
   const saveFeedback = useMutation(api.subscriptionLifecycle.saveIntent);
   const { i18n } = useTranslation();
   const es = i18n.language.startsWith("es");
+  const [cancellationIntent, setCancellationIntent] = useState(false);
   const [feedback, setFeedback] = useState<FeedbackValue>({
     reason: "",
     comment: "",
@@ -138,6 +139,9 @@ export function BillingSection() {
   const isCanceledInPeriod =
     isActive &&
     !!(subscription?.cancelAtPeriodEnd || subscription?.subscriptionCancelAt);
+  const displayedDate = isCanceledInPeriod
+    ? (subscription?.subscriptionCancelAt ?? subscription?.currentPeriodEnd)
+    : subscription?.currentPeriodEnd;
 
   const handleCancel = async (skip = false) => {
     setLoading("cancel");
@@ -165,6 +169,7 @@ export function BillingSection() {
         ...(feedbackId ? { feedbackId } : {}),
       });
       setFeedback({ reason: "", comment: "" });
+      setCancellationIntent(false);
       setIntentId(crypto.randomUUID());
       showToast(
         feedbackFailed
@@ -283,7 +288,7 @@ export function BillingSection() {
           </div>
 
           {/* Next billing / access-until date */}
-          {subscription.currentPeriodEnd && isActive && (
+          {displayedDate && isActive && (
             <div className="flex items-center justify-between text-sm">
               <span className="text-gray-500">
                 {isCanceledInPeriod
@@ -295,13 +300,7 @@ export function BillingSection() {
                     : "Next Billing Date"}
               </span>
               <span className="font-medium text-gray-900">
-                {formatDate(
-                  isCanceledInPeriod
-                    ? (subscription.subscriptionCancelAt ??
-                        subscription.currentPeriodEnd)
-                    : subscription.currentPeriodEnd,
-                  es,
-                )}
+                {formatDate(displayedDate, es)}
               </span>
             </div>
           )}
@@ -309,14 +308,19 @@ export function BillingSection() {
           {/* Cancellation notice */}
           {isCanceledInPeriod && (
             <p className="text-xs text-yellow-600 bg-yellow-50 px-3 py-2 rounded-lg">
-              {es
-                ? "Tu renovación automática está cancelada. El acceso continúa hasta la fecha indicada arriba."
-                : "Your automatic renewal is canceled. Access continues until the date shown above."}
+              {displayedDate
+                ? es
+                  ? "Tu renovación automática está cancelada. El acceso continúa hasta la fecha indicada arriba."
+                  : "Your automatic renewal is canceled. Access continues until the date shown above."
+                : es
+                  ? "Tu renovación automática está cancelada. Esto no finaliza tu acceso de inmediato. La fecha de finalización programada no está disponible aquí."
+                  : "Your automatic renewal is canceled. This does not end your access immediately. The scheduled end date is not available here."}
             </p>
           )}
         </div>
 
-        {((isActive && !isCanceledInPeriod) || cancellationEpisode) && (
+        {((cancellationIntent && isActive && !isCanceledInPeriod) ||
+          cancellationEpisode) && (
           <CancellationFeedback
             value={feedback}
             onChange={(value) => {
@@ -374,8 +378,12 @@ export function BillingSection() {
             <button
               type="button"
               disabled={loading !== null}
-              className="btn-secondary text-sm"
-              onClick={() => void handleCancel()}
+              className="btn-secondary text-sm min-h-11"
+              onClick={() =>
+                cancellationIntent
+                  ? void handleCancel()
+                  : setCancellationIntent(true)
+              }
             >
               {loading === "cancel"
                 ? es
@@ -386,7 +394,7 @@ export function BillingSection() {
                   : "Cancel automatic renewal"}
             </button>
           )}
-          {isActive && !isCanceledInPeriod && (
+          {cancellationIntent && isActive && !isCanceledInPeriod && (
             <button
               type="button"
               disabled={loading !== null}
@@ -401,7 +409,7 @@ export function BillingSection() {
           <button
             onClick={handleManageBilling}
             disabled={loading !== null}
-            className="btn-secondary text-sm flex items-center gap-1.5"
+            className="btn-secondary text-sm min-h-11 flex items-center gap-1.5"
           >
             <ExternalLink className="w-3.5 h-3.5" />
             {loading === "portal"

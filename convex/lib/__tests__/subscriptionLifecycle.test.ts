@@ -7,12 +7,46 @@ import { hashToken } from "../tokens";
 import { subscriptionAllowsWrites } from "../stripeSubscriptionCompatibility";
 import { subscriptionDisplayStatus } from "../subscriptionLifecycleModel";
 import * as lifecycle from "../../subscriptionLifecycle";
+import { stripeCancellationFeedbackChanged } from "../stripeLifecycleSnapshot";
 
 const modules = import.meta.glob("../../**/*.ts");
 const mail = vi.hoisted(() => vi.fn());
 vi.mock("../email", () => ({ deliverFounderEmail: mail }));
 const NOW = Date.parse("2026-12-02T12:00:00Z");
 const DAY = 86400000;
+it("requires a changed native feedback or comment field, not a termination-reason-only change", () => {
+  const current = {
+    cancellation_details: {
+      feedback: "unused",
+      comment: "Same comment",
+      reason: "cancellation_requested",
+    },
+  } as Stripe.Subscription;
+  const previous = (details: unknown) =>
+    ({ cancellation_details: details }) as Partial<Stripe.Subscription>;
+  expect(stripeCancellationFeedbackChanged(undefined, current)).toBe(false);
+  expect(
+    stripeCancellationFeedbackChanged(
+      previous({ reason: "payment_failed" }),
+      current,
+    ),
+  ).toBe(false);
+  expect(
+    stripeCancellationFeedbackChanged(
+      previous({ feedback: "unused", comment: "Same comment " }),
+      current,
+    ),
+  ).toBe(false);
+  expect(
+    stripeCancellationFeedbackChanged(previous({ feedback: null }), current),
+  ).toBe(true);
+  expect(
+    stripeCancellationFeedbackChanged(
+      previous({ comment: "Older comment" }),
+      current,
+    ),
+  ).toBe(true);
+});
 const base = {
   subscriptionId: "sub_one",
   customerId: "cus_test",
@@ -169,6 +203,92 @@ async function webhook(
   });
 }
 describe("subscription-specific observability", () => {
+  it("suppresses post-launch observations of pre-launch requests and unchanged native feedback", async () => {
+    const { t, observe, cancel } = await setup();
+    const old = {
+      ...cancel,
+      requestedAt: NOW - 3 * DAY,
+      stripeFeedback: "unused",
+    };
+    await observe(old);
+    await observe(old, NOW + 1000);
+    expect(
+      await t.run((ctx) => ctx.db.query("founderNotifications").collect()),
+    ).toEqual([]);
+    expect(
+      await t.run((ctx) =>
+        ctx.db.query("subscriptionCancellationEpisodes").collect(),
+      ),
+    ).toHaveLength(1);
+  });
+  it("does not promote an ambiguous historical missing-date episode into a new request", async () => {
+    const { t, observe } = await setup();
+    const old = {
+      ...base,
+      scheduled: true,
+      endsAt: NOW + DAY,
+      stripeFeedback: "unused",
+    };
+    await observe(old);
+    await observe(old, NOW + 1000, { previousScheduled: false });
+    expect(
+      await t.run((ctx) => ctx.db.query("founderNotifications").collect()),
+    ).toEqual([]);
+    expect(
+      (
+        await t.run((ctx) =>
+          ctx.db.query("subscriptionCancellationEpisodes").collect(),
+        )
+      )[0].requestedAt,
+    ).toBeUndefined();
+  });
+  it("uses the fixed cutoff even for episodes captured before the cutoff was configured", async () => {
+    const { t, observe, cancel } = await setup();
+    vi.stubEnv("SCRUB_SUBSCRIPTION_LIFECYCLE_LAUNCH_AT", "");
+    const old = { ...cancel, requestedAt: NOW - 3 * DAY };
+    await observe(old, NOW - 2 * DAY);
+    vi.stubEnv(
+      "SCRUB_SUBSCRIPTION_LIFECYCLE_LAUNCH_AT",
+      "2026-12-01T00:00:00Z",
+    );
+    await observe({ ...old, stripeFeedback: "unused" });
+    expect(
+      await t.run((ctx) => ctx.db.query("founderNotifications").collect()),
+    ).toEqual([]);
+  });
+  it("notifies a genuinely new termination after a pre-launch cancellation request", async () => {
+    const { t, observe, cancel } = await setup();
+    const old = { ...cancel, requestedAt: NOW - 3 * DAY };
+    await observe(old);
+    await observe(
+      { ...old, status: "canceled", endedAt: NOW + 1000 },
+      NOW + 1000,
+      { deleted: true },
+    );
+    expect(
+      (
+        await t.run((ctx) => ctx.db.query("founderNotifications").collect())
+      ).map((n) => n.kind),
+    ).toEqual(["subscription_ended"]);
+  });
+  it("notifies reliable new feedback on an older cancellation without resending its request", async () => {
+    const { t, observe, cancel } = await setup();
+    const old = {
+      ...cancel,
+      requestedAt: NOW - 3 * DAY,
+      stripeFeedback: "unused",
+    };
+    await observe(old);
+    await observe({ ...old, stripeComment: "Newly shared today" }, NOW + 1000, {
+      feedbackChanged: true,
+    });
+    await observe({ ...old, stripeComment: "Newly shared today" }, NOW + 2000);
+    expect(
+      (
+        await t.run((ctx) => ctx.db.query("founderNotifications").collect())
+      ).map((n) => n.kind),
+    ).toEqual(["cancellation_feedback"]);
+  });
   it("notifies an authoritative deletion even when historical timestamps are unavailable", async () => {
     const { t, observe } = await setup();
     await observe({ ...base, status: "canceled" }, NOW, { deleted: true });

@@ -1,5 +1,5 @@
 import { bestEffortFounder } from "./lib/founderLaunch";
-import { stripeLifecycleSnapshot } from "./lib/stripeLifecycleSnapshot";
+import { stripeLifecycleSnapshot, stripeCancellationFeedbackChanged } from "./lib/stripeLifecycleSnapshot";
 import { founderAccess } from "./lib/founderStripe";
 import Stripe from "stripe";
 import { subscriptionPeriodEndMs, invoiceSubscriptionId } from "./lib/stripeSubscriptionCompatibility";
@@ -235,7 +235,7 @@ const stripeWebhook = httpAction(async (ctx, request) => {
             ? !!(lifecyclePrevious.cancel_at_period_end || lifecyclePrevious.cancel_at) : undefined,
           previousRequestedAt: lifecyclePrevious?.canceled_at ? lifecyclePrevious.canceled_at * 1000 : undefined,
           intentId: subscription.metadata?.scrub_cancellation_intent,
-          feedbackChanged: !!lifecyclePrevious && "cancellation_details" in lifecyclePrevious,
+          feedbackChanged: stripeCancellationFeedbackChanged(lifecyclePrevious, subscription),
           reactivatedFrom: reactivatedFrom ?? undefined,
           deleted: verifiedEvent.type === "customer.subscription.deleted",
         });

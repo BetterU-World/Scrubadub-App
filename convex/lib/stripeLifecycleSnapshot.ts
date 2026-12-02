@@ -1,6 +1,22 @@
 import type Stripe from "stripe";
 import { subscriptionPeriodEndMs } from "./stripeSubscriptionCompatibility";
 
+/** A reason-only update (e.g. termination cause) is not evidence of new feedback. */
+export function stripeCancellationFeedbackChanged(
+  previous: Partial<Stripe.Subscription> | undefined,
+  current: Stripe.Subscription,
+) {
+  const details = previous?.cancellation_details;
+  if (!details) return false;
+  return (
+    ("feedback" in details &&
+      details.feedback !== current.cancellation_details?.feedback) ||
+    ("comment" in details &&
+      (details.comment?.trim() ?? "") !==
+        (current.cancellation_details?.comment?.trim() ?? ""))
+  );
+}
+
 /** Observability only. This projection never grants access or changes Stripe. */
 export function stripeLifecycleSnapshot(s: Stripe.Subscription) {
   const metadata = s.metadata ?? {};

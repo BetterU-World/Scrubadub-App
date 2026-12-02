@@ -77,7 +77,7 @@ export function CancellationFeedback({
   return (
     <fieldset
       disabled={disabled}
-      className="mb-4 space-y-3 rounded-lg border border-gray-300 p-4"
+      className="mb-4 min-w-0 space-y-3 rounded-lg border border-gray-300 p-4"
     >
       <legend className="px-1 font-semibold">
         {lang ? "Tu opinión es opcional" : "Optional cancellation feedback"}
@@ -98,7 +98,7 @@ export function CancellationFeedback({
       </label>
       <select
         id="cancellation-reason"
-        className="input w-full min-h-11"
+        className="input w-full min-w-0 min-h-11"
         value={value.reason}
         onChange={(e) =>
           onChange({

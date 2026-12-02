@@ -476,6 +476,13 @@ export const observe = internalMutation({
         });
     }
     context = episode?.context ?? context;
+    // Re-evaluate against the fixed cutoff: an episode may have been captured
+    // before notification rollout was configured. Event recency cannot make
+    // an ambiguous or pre-launch request new.
+    const historicalCancellation =
+      !!episode &&
+      (episode.historical === true ||
+        !notifyFor(episode.requestedAt ?? episode.observedAt));
     // Link only explicit action feedback or an exact intent echoed in Stripe metadata.
     if (episode && (args.feedbackId || args.intentId)) {
       const candidate = args.feedbackId
@@ -528,7 +535,7 @@ export const observe = internalMutation({
           comment: stripeComment,
           createdAt: at,
           notificationHandled:
-            !notifications || (!!episode?.historical && !args.feedbackChanged),
+            !notifications || (historicalCancellation && !args.feedbackChanged),
           fingerprint: await feedbackFingerprint([
             "stripe",
             s.subscriptionId,
@@ -562,6 +569,7 @@ export const observe = internalMutation({
       s.scheduled &&
       s.status !== "canceled" &&
       episode &&
+      !historicalCancellation &&
       (prevScheduled === false || (!account && !!requestAt))
     )
       events.push({
