@@ -1,3 +1,4 @@
+import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher";
 import { siteAppearanceScope } from "@/lib/siteAppearanceScope";
 import type { MiniSiteAppearance } from "../../../api/_miniSiteAppearance";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -21,7 +22,7 @@ export function CleanerStubPage() {
   const slug = params.slug ?? "";
 
   const site = useQuery(
-    api.queries.companySites.getBySlug,
+    api.queries.companySites.getApplicationBySlug,
     slug ? { slug } : "skip"
   );
 
@@ -74,7 +75,7 @@ export function CleanerStubPage() {
 
   if (submitted) {
     return (
-      <Shell slug={slug} brandName={site.brandName} appearance={site.appearance}>
+      <Shell slug={slug} websitePublished={site.websitePublished} brandName={site.brandName} appearance={site.appearance}>
         <div className="card text-center py-12">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary-100">
             <svg
@@ -97,12 +98,12 @@ export function CleanerStubPage() {
           <p className="text-gray-500 mb-6">
             {t("publicHiring.receivedHelp")}
           </p>
-          <a
+          {site.websitePublished && <a
             href={`/${slug}`}
             className="text-primary-600 hover:underline text-sm"
           >
             <span aria-hidden="true">&larr;</span> {t("publicHiring.back", { company: site.brandName })}
-          </a>
+          </a>}
         </div>
       </Shell>
     );
@@ -136,7 +137,7 @@ export function CleanerStubPage() {
   };
 
   return (
-    <Shell slug={slug} brandName={site.brandName} appearance={site.appearance}>
+    <Shell slug={slug} websitePublished={site.websitePublished} brandName={site.brandName} appearance={site.appearance}>
       {errorKey && (
         <div role="alert" className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
           {t(errorKey)}
@@ -303,11 +304,13 @@ export function CleanerStubPage() {
 
 function Shell({
   slug,
+  websitePublished,
   brandName,
   appearance,
   children,
 }: {
   slug: string;
+  websitePublished?: boolean;
   brandName: string;
   appearance?: MiniSiteAppearance;
   children: React.ReactNode;
@@ -317,19 +320,22 @@ function Shell({
     <div {...siteAppearanceScope(appearance)} className="site-form min-h-screen bg-gray-50" lang={i18n.resolvedLanguage ?? i18n.language}>
       <header className="bg-white border-b border-gray-200">
         <div className="max-w-lg mx-auto px-4 py-4 flex items-center gap-3">
-          <a
+          {websitePublished && <a
             href={`/${slug}`}
             className="shrink-0 p-1.5 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100"
             aria-label={t("publicHiring.back", { company: brandName })}
           >
             <ArrowLeft aria-hidden="true" className="w-5 h-5" />
-          </a>
+          </a>}
           <h1 className="min-w-0 break-words text-lg font-bold text-gray-900">
             {t("publicHiring.title", { company: brandName })}
           </h1>
         </div>
       </header>
-      <main className="max-w-lg mx-auto px-4 py-8">{children}</main>
+      <main className="max-w-lg mx-auto px-4 py-8">{children}
+        <p className="mt-6 text-sm text-gray-600">{t("connectSite.privacy")} <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">{t("connectSite.policy")}</a></p>
+        <LanguageSwitcher />
+      </main>
     </div>
   );
 }

@@ -2,7 +2,8 @@ import { mutation } from "../_generated/server";
 import { v } from "convex/values";
 import { requireOwnerSession } from "../lib/sessionAuth";
 import { checkRateLimit } from "../lib/rateLimit";
-import { isMiniSitePublished } from "../lib/miniSiteSeo";
+import { resolveApplication } from "../lib/applicationAvailability";
+import { publicText, publicEmail } from "../lib/publicIntakeValidation";
 
 /**
  * Public mutation – called by external visitors via a company's mini-site
@@ -22,6 +23,7 @@ export const createCleanerLeadBySlug = mutation({
     availability: v.optional(v.string()),
     notes: v.optional(v.string()),
   },
+  returns: v.object({ ok: v.boolean() }),
   handler: async (ctx, args) => {
     // Rate limit: 3 public form submissions per 10 min per email
     await checkRateLimit(ctx, {
@@ -30,24 +32,19 @@ export const createCleanerLeadBySlug = mutation({
       windowMs: 600_000,
     });
 
-    const normalizedSlug = args.slug.trim().toLowerCase();
-
-    // Resolve company from slug via companySites
-    const site = await ctx.db
-      .query("companySites")
-      .withIndex("by_slug", (q) => q.eq("slug", normalizedSlug))
-      .first();
-
-    if (!site || !isMiniSitePublished(site)) {
-      throw new Error("Invalid application link");
-    }
+    const resolved = await resolveApplication(ctx, args.slug);
+    if (!resolved) throw new Error("Invalid application link");
+    const name = publicText(args.name, 200, true);
+    const email = publicEmail(args.email);
+    for (const value of [args.experience, args.availability, args.notes]) publicText(value, 2000);
+    publicText(args.phone, 80); publicText(args.city, 200);
 
     await ctx.db.insert("cleanerLeads", {
-      companyId: site.companyId,
+      companyId: resolved.company._id,
       createdAt: Date.now(),
       status: "new",
-      name: args.name.trim(),
-      email: args.email.trim().toLowerCase(),
+      name,
+      email,
       phone: args.phone?.trim() || undefined,
       city: args.city?.trim() || undefined,
       hasCar: args.hasCar,

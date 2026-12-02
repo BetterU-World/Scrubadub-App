@@ -1,3 +1,4 @@
+import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher";
 import { siteAppearanceScope } from "@/lib/siteAppearanceScope";
 import type { MiniSiteAppearance } from "../../../api/_miniSiteAppearance";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -500,7 +501,10 @@ function Shell({
           </h1>
         </div>
       </header>
-      <main className="max-w-lg mx-auto px-4 py-8">{children}</main>
+      <main className="max-w-lg mx-auto px-4 py-8">{children}
+        <p className="mt-6 text-sm text-gray-600">{t("connectSite.privacy")} <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">{t("connectSite.policy")}</a></p>
+        <LanguageSwitcher />
+      </main>
     </div>
   );
 }

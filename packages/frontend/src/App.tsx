@@ -312,7 +312,7 @@ export default function App() {
     "/cleaning-checklist-app", "/janitorial-software", "/maid-service-software",
     "/commercial-cleaning-software", "/house-cleaning-business-software",
   ];
-  const isKnownRoute = pathname === "/" || knownPrefixes.some((p) => pathname.startsWith(p));
+  const isKnownRoute = pathname === "/" || knownPrefixes.some((p) => pathname === p || pathname.startsWith(p + "/"));
   const slugMatch = !isKnownRoute && /^\/[a-z0-9][a-z0-9-]+/.test(pathname);
 
   if (slugMatch) {

@@ -68,3 +68,5 @@ export function safePublicImage(value: string | null) {
     return null;
   }
 }
+
+export const getApplicationBySlug = makeFunctionReference<"query", FunctionArgs<SiteQueries["getApplicationBySlug"]>, FunctionReturnType<SiteQueries["getApplicationBySlug"]>>("queries/companySites:getApplicationBySlug");

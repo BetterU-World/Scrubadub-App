@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { readFile } from "node:fs/promises";
 import { ConvexHttpClient } from "convex/browser";
-import { RESERVED_SLUGS, getBySlug, validMiniSiteSlug } from "./_miniSiteRuntime.js";
+import { RESERVED_SLUGS, getBySlug, getApplicationBySlug, validMiniSiteSlug } from "./_miniSiteRuntime.js";
 import { renderMiniSiteHtml } from "./_miniSiteHtml.js";
 
 async function appShell() {
@@ -14,7 +14,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   const isHiringPage = requestUrl.searchParams.get("subpage") === "cleaner";
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Cache-Control", "no-store");
-  if (RESERVED_SLUGS.has(slug)) {
+  if (RESERVED_SLUGS.has(slug) && !isHiringPage) {
     try { res.statusCode = 200; res.end(await appShell()); }
     catch { res.statusCode = 503; res.end("Page temporarily unavailable"); }
     return;
@@ -39,13 +39,14 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
   try {
     const client = new ConvexHttpClient(convexUrl);
-    const site = await client.query(getBySlug, { slug });
     if (isHiringPage) {
-      res.statusCode = site ? 200 : 404;
+      const application = await client.query(getApplicationBySlug, { slug });
+      res.statusCode = application ? 200 : 404;
       res.setHeader("X-Robots-Tag", "noindex");
       res.end(await appShell());
       return;
     }
+    const site = await client.query(getBySlug, { slug });
     if (!site) {
       res.statusCode = 404;
       res.setHeader("X-Robots-Tag", "noindex");

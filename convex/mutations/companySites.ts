@@ -1,3 +1,5 @@
+import { applicationsAvailable } from "../lib/applicationAvailability";
+import { generateUniqueSlug } from "../lib/provisionSiteSlug";
 import { miniSiteTemplateValidator } from "../lib/miniSiteTemplateValidator";
 import { mutation } from "../_generated/server";
 import { miniSiteAppearanceValidator, validateMiniSiteAppearance } from "../lib/miniSiteAppearance";
@@ -73,6 +75,9 @@ export const upsertSite = mutation({
       .withIndex("by_companyId", (q) => q.eq("companyId", args.companyId))
       .first();
 
+    if (existing && applicationsAvailable(existing) && slug !== existing.slug) {
+      throw new Error("Disable worker applications before changing this slug. Existing links may stop working.");
+    }
     if (slugHolder && slugHolder._id !== existing?._id) {
       throw new Error("This slug is already taken.");
     }
@@ -95,6 +100,7 @@ export const upsertSite = mutation({
 
     const data = {
       companyId: args.companyId,
+      applicationsEnabled: existing ? applicationsAvailable(existing) : false,
       slug,
       templateId: args.templateId,
       ...appearanceUpdate,
@@ -137,6 +143,7 @@ export const upsertSite = mutation({
  * Owner-only; scoped to the owner's company.
  */
 export const ensurePublicRequestToken = mutation({
+  returns: v.object({ token: v.string(), generated: v.boolean() }),
   args: {
     userId: v.id("users"),
     sessionToken: v.string(),
@@ -158,5 +165,22 @@ export const ensurePublicRequestToken = mutation({
     const token = generateRandomToken();
     await ctx.db.patch(args.companyId, { publicRequestToken: token });
     return { token, generated: true };
+  },
+});
+
+/** Repairs only the slug reservation; never publishes marketing content. */
+export const setApplicationsEnabled = mutation({
+  args: { sessionToken: v.string(), enabled: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const owner = await requireOwnerSession(ctx, args.sessionToken);
+    const company = await ctx.db.get(owner.companyId);
+    if (!company) throw new Error("Company not found");
+    const site = await ctx.db.query("companySites").withIndex("by_companyId", q => q.eq("companyId", company._id)).first();
+    if (site) await ctx.db.patch(site._id, { applicationsEnabled: args.enabled });
+    else await ctx.db.insert("companySites", { companyId: company._id,
+      slug: await generateUniqueSlug(ctx, company.name), templateId: "A", brandName: company.name,
+      bio: "", serviceArea: "", isPublished: false, sections: [], applicationsEnabled: args.enabled });
+    return null;
   },
 });

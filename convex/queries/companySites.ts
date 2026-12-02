@@ -1,3 +1,4 @@
+import { applicationsAvailable, resolveApplication } from "../lib/applicationAvailability";
 import { miniSiteTemplateValidator } from "../lib/miniSiteTemplateValidator";
 import { query, type QueryCtx } from "../_generated/server";
 import { miniSiteAppearanceValidator } from "../lib/miniSiteAppearance";
@@ -257,5 +258,33 @@ export const getPreviewContent = query({
       args.includeReviews ? listFeaturedReviews(ctx, owner.companyId, DEFAULT_PUBLIC_REVIEW_LIMIT) : [],
     ]);
     return { addOns, reviews };
+  },
+});
+
+/** Operational projection: never returns unpublished marketing content or media. */
+export const getApplicationBySlug = query({
+  args: { slug: v.string() },
+  returns: v.union(v.null(), v.object({ brandName: v.string(), websitePublished: v.boolean(), appearance: v.optional(miniSiteAppearanceValidator) })),
+  handler: async (ctx, { slug }) => {
+    const resolved = await resolveApplication(ctx, slug);
+    if (!resolved) return null;
+    const { site, company } = resolved;
+    const published = isMiniSitePublished(site);
+    return { brandName: published && site.brandName.trim() ? site.brandName : company.name,
+      websitePublished: published,
+      ...(published && site.appearance ? { appearance: site.appearance } : {}) };
+  },
+});
+export const getIntakeLinks = query({
+  args: { sessionToken: v.string() },
+  returns: v.object({ token: v.union(v.string(), v.null()), slug: v.union(v.string(), v.null()), applicationsEnabled: v.boolean(), websitePublished: v.boolean(), companyName: v.string() }),
+  handler: async (ctx, args) => {
+    const owner = await requireOwnerSession(ctx, args.sessionToken);
+    const company = await ctx.db.get(owner.companyId);
+    if (!company) throw new Error("Company not found");
+    const site = await ctx.db.query("companySites").withIndex("by_companyId", q => q.eq("companyId", company._id)).first();
+    return { token: company.publicRequestToken ?? null, slug: site?.slug ?? null,
+      applicationsEnabled: site ? applicationsAvailable(site) : false,
+      websitePublished: site ? isMiniSitePublished(site) : false, companyName: company.name };
   },
 });

@@ -5345,5 +5345,34 @@
     "announcement": "Potential recovery: {{monthly}} per month and {{days}} in equivalent eight-hour blocks per year. Subscription cost per potential hour: {{cost}}.",
     "perMonth_one": "Recovered per month",
     "perMonth_other": "Recovered per month"
-  }
+  },
+  "connectSite": {
+  "title": "Connect Your Site",
+  "build": "Build Your Website",
+  "intro": "Already have a website? Keep it. Add these SCRUB links to your existing website buttons to receive service requests and worker applications directly in SCRUB.",
+  "request": "Service Request Link",
+  "application": "Worker Application Link",
+  "enable": "Enable worker applications",
+  "disable": "Disable worker applications",
+  "enabled": "Applications enabled",
+  "disabled": "Applications disabled",
+  "setup": "Enable applications to set up your link.",
+  "instructions": "Copy each URL, edit the matching button on your website, paste the URL into its link field, save, and test the button.",
+  "restriction": "Disable worker applications before changing your website slug. Changing it breaks old application links; old slugs may later belong to another business.",
+  "loading": "Loading links…",
+  "generating": "Generate service request link",
+  "error": "Unable to update links. Please try again.",
+  "retry": "Retry",
+  "ready": "Ready",
+  "copy": "Copy Link",
+  "open": "Open/Test Link",
+  "copied": "Copied",
+  "copyError": "Could not copy. Select and copy the URL manually.",
+  "website": "Website",
+  "privacy": "The information you submit is sent to this cleaning business through SCRUB to respond to your request or application.",
+  "policy": "SCRUB Privacy Policy",
+  "qr": "QR",
+  "hideQr": "Hide QR",
+  "caption": "Caption"
+}
 }

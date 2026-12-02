@@ -1,3 +1,4 @@
+import { publicText, publicEmail } from "../lib/publicIntakeValidation";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
 import {
@@ -200,6 +201,7 @@ export const createAuthenticatedClientRequest = mutation({
  * from the client.
  */
 export const createClientRequestByToken = mutation({
+  returns: v.id("clientRequests"),
   args: {
     token: v.string(),
     requesterName: v.string(),
@@ -253,6 +255,12 @@ export const createClientRequestByToken = mutation({
     if (!company) {
       throw new Error("Invalid request link");
     }
+
+    publicText(args.requesterName, 200, true); publicEmail(args.requesterEmail);
+    publicText(args.requesterPhone, 80); publicText(args.requestedService, 200);
+    for (const value of [args.notes, args.clientNotes, args.propertySnapshot?.notes]) publicText(value, 2000);
+    publicText(args.propertySnapshot?.name, 200); publicText(args.propertySnapshot?.address, 500);
+    for (const value of [args.requestedDate, args.requestedStart, args.requestedEnd, args.timeWindow]) publicText(value, 100);
 
     const requestedAddOnSnapshots = await createRequestedAddOnSnapshots(
       ctx,
