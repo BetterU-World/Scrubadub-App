@@ -5297,9 +5297,17 @@
     }
   },
   "timeRecovery": {
-    "eyebrow": "LA EMPRESA DETRÁS DE CADA LIMPIEZA",
-    "heading": "¿Qué harías con más tiempo?",
-    "intro": "Descubre cómo reducir las tareas administrativas podría darte más tiempo para hacer crecer tu empresa — o simplemente disfrutar de la vida.",
+    "structureHeading": "Empieza con estructura. Crece con confianza.",
+    "structureBody": "No necesitas un gran equipo ni dedicar horas a tareas administrativas para beneficiarte de SCRUB. Ya sea que trabajes por tu cuenta o dirijas una empresa en crecimiento, contar hoy con los sistemas adecuados puede facilitar el crecimiento de mañana.",
+    "valueContext": "Esta calculadora explora solo una parte del valor de SCRUB: lo que podría significar para ti recuperar parte del tiempo que dedicas a la administración.",
+    "monthlySentiment": "Imagina tener ese tiempo cada mes para dedicarlo a lo que más te importa.",
+    "daysSentiment": "Imagina recuperar ese tiempo.",
+    "possibilitiesIntro": "¿Cómo elegirías aprovechar ese tiempo hipotético?",
+    "possibilities": {"moments":{"heading":"Disfruta de los pequeños momentos.","body":"Más tiempo con tu familia, tus amigos y las personas que quieres."},"growth":{"heading":"Dedica tiempo a hacer crecer tu empresa, no solo a operarla.","body":"Más tiempo para encontrar clientes, desarrollar tu equipo y perseguir metas más grandes."},"yourself":{"heading":"Reserva un poco de tiempo para ti.","body":"Porque no todas las horas de tu día tienen que pertenecerle a tu empresa."}},
+    "conversionMessage": "Tu empresa debería ayudarte a vivir la vida que quieres. No ser un obstáculo para ella.",
+    "eyebrow": "MÁS TIEMPO PARA LO QUE IMPORTA",
+    "heading": "Creaste una empresa para vivir mejor. No para pasarte la vida administrándola.",
+    "intro": "Imagina lo que podrías hacer con un poco más de tiempo cada semana.",
     "inputsHeading": "¿Cuántas horas dedicas a estas tareas cada semana?",
     "tasks": {
       "scheduling": "Programar y coordinar trabajos",

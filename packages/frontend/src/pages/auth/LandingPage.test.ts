@@ -45,7 +45,7 @@ it("follows the approved section, pillar and seven-stage order in the initial do
     "Different services. One connected operation.",
     "Build a business worth scaling.",
     "We didn’t study cleaning businesses from the outside. We built one.",
-    "What would you do with more time?",
+    "You built a business to create a better life. Not to spend your life managing a business.",
     "One platform. Every feature. Your team size.",
     "Before you grow, understand where you stand.",
     "Get to know SCRUB.",

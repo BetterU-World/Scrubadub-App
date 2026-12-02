@@ -1,0 +1,125 @@
+{
+  "widths": [
+    {
+      "clippedControls": false,
+      "disclaimer": true,
+      "examples": 3,
+      "headingHeight": 135.421875,
+      "headline": "You built a business to create a better life. Not to spend your life managing a business.",
+      "monthly": "10.8",
+      "scrollWidth": 1425,
+      "structure": "Start with structure. Grow with confidence.You don't need a large team or hours of administrative work to benefit from SCRUB. Whether you're cleaning on your own or managing a growing company, having the right systems in place today can make tomorrow's growth easier.This calculator explores just one part of SCRUB's value: what reclaiming some of your administrative time could mean for you.",
+      "width": 1440
+    },
+    {
+      "clippedControls": false,
+      "disclaimer": true,
+      "examples": 3,
+      "headingHeight": 96.75,
+      "headline": "You built a business to create a better life. Not to spend your life managing a business.",
+      "monthly": "10.8",
+      "scrollWidth": 753,
+      "structure": "Start with structure. Grow with confidence.You don't need a large team or hours of administrative work to benefit from SCRUB. Whether you're cleaning on your own or managing a growing company, having the right systems in place today can make tomorrow's growth easier.This calculator explores just one part of SCRUB's value: what reclaiming some of your administrative time could mean for you.",
+      "width": 768
+    },
+    {
+      "clippedControls": false,
+      "disclaimer": true,
+      "examples": 3,
+      "headingHeight": 129,
+      "headline": "You built a business to create a better life. Not to spend your life managing a business.",
+      "monthly": "10.8",
+      "scrollWidth": 375,
+      "structure": "Start with structure. Grow with confidence.You don't need a large team or hours of administrative work to benefit from SCRUB. Whether you're cleaning on your own or managing a growing company, having the right systems in place today can make tomorrow's growth easier.This calculator explores just one part of SCRUB's value: what reclaiming some of your administrative time could mean for you.",
+      "width": 390
+    },
+    {
+      "clippedControls": false,
+      "disclaimer": true,
+      "examples": 3,
+      "headingHeight": 161.25,
+      "headline": "You built a business to create a better life. Not to spend your life managing a business.",
+      "monthly": "10.8",
+      "scrollWidth": 305,
+      "structure": "Start with structure. Grow with confidence.You don't need a large team or hours of administrative work to benefit from SCRUB. Whether you're cleaning on your own or managing a growing company, having the right systems in place today can make tomorrow's growth easier.This calculator explores just one part of SCRUB's value: what reclaiming some of your administrative time could mean for you.",
+      "width": 320
+    },
+    {
+      "clippedControls": false,
+      "disclaimer": true,
+      "examples": 3,
+      "headingHeight": 135.421875,
+      "headline": "Creaste una empresa para vivir mejor. No para pasarte la vida administrándola.",
+      "monthly": "10.8",
+      "scrollWidth": 1425,
+      "structure": "Empieza con estructura. Crece con confianza.No necesitas un gran equipo ni dedicar horas a tareas administrativas para beneficiarte de SCRUB. Ya sea que trabajes por tu cuenta o dirijas una empresa en crecimiento, contar hoy con los sistemas adecuados puede facilitar el crecimiento de mañana.Esta calculadora explora solo una parte del valor de SCRUB: lo que podría significar para ti recuperar parte del tiempo que dedicas a la administración.",
+      "width": 1440
+    },
+    {
+      "clippedControls": false,
+      "disclaimer": true,
+      "examples": 3,
+      "headingHeight": 96.75,
+      "headline": "Creaste una empresa para vivir mejor. No para pasarte la vida administrándola.",
+      "monthly": "10.8",
+      "scrollWidth": 753,
+      "structure": "Empieza con estructura. Crece con confianza.No necesitas un gran equipo ni dedicar horas a tareas administrativas para beneficiarte de SCRUB. Ya sea que trabajes por tu cuenta o dirijas una empresa en crecimiento, contar hoy con los sistemas adecuados puede facilitar el crecimiento de mañana.Esta calculadora explora solo una parte del valor de SCRUB: lo que podría significar para ti recuperar parte del tiempo que dedicas a la administración.",
+      "width": 768
+    },
+    {
+      "clippedControls": false,
+      "disclaimer": true,
+      "examples": 3,
+      "headingHeight": 96.75,
+      "headline": "Creaste una empresa para vivir mejor. No para pasarte la vida administrándola.",
+      "monthly": "10.8",
+      "scrollWidth": 375,
+      "structure": "Empieza con estructura. Crece con confianza.No necesitas un gran equipo ni dedicar horas a tareas administrativas para beneficiarte de SCRUB. Ya sea que trabajes por tu cuenta o dirijas una empresa en crecimiento, contar hoy con los sistemas adecuados puede facilitar el crecimiento de mañana.Esta calculadora explora solo una parte del valor de SCRUB: lo que podría significar para ti recuperar parte del tiempo que dedicas a la administración.",
+      "width": 390
+    },
+    {
+      "clippedControls": false,
+      "disclaimer": true,
+      "examples": 3,
+      "headingHeight": 129,
+      "headline": "Creaste una empresa para vivir mejor. No para pasarte la vida administrándola.",
+      "monthly": "10.8",
+      "scrollWidth": 305,
+      "structure": "Empieza con estructura. Crece con confianza.No necesitas un gran equipo ni dedicar horas a tareas administrativas para beneficiarte de SCRUB. Ya sea que trabajes por tu cuenta o dirijas una empresa en crecimiento, contar hoy con los sistemas adecuados puede facilitar el crecimiento de mañana.Esta calculadora explora solo una parte del valor de SCRUB: lo que podría significar para ti recuperar parte del tiempo que dedicas a la administración.",
+      "width": 320
+    }
+  ],
+  "scenarios": [
+    "If you cut your administrative workload by 10%, you'd go from 12.5 hours to 11.25 hours per week.",
+    "If you cut your administrative workload by 25%, you'd go from 12.5 hours to 9.38 hours per week.",
+    "If you cut your administrative workload by 50%, you'd go from 12.5 hours to 6.25 hours per week."
+  ],
+  "plans": [
+    {
+      "cost": "$3.23",
+      "href": "/get-started?plan=solo",
+      "monthly": "10.8",
+      "plan": "solo"
+    },
+    {
+      "cost": "$6.00",
+      "href": "/get-started?plan=team",
+      "monthly": "10.8",
+      "plan": "team"
+    },
+    {
+      "cost": "$13.85",
+      "href": "/get-started?plan=pro",
+      "monthly": "10.8",
+      "plan": "pro"
+    }
+  ],
+  "zero": {
+    "empty": true,
+    "cost": "—",
+    "valueBeyondTimeVisible": true
+  },
+  "signup": "Pro selected at /get-started?plan=pro",
+  "unexpectedConsoleErrors": [],
+  "scope": "Messaging and calculator-scoped presentation only; mathematical model and analytics unchanged."
+}

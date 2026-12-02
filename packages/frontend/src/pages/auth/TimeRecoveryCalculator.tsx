@@ -49,6 +49,11 @@ export function TimeRecoveryCalculator() {
         <p className="home-kicker">{t("timeRecovery.eyebrow")}</p>
         <h2 id="time-recovery-heading" className="home-heading">{t("timeRecovery.heading")}</h2>
         <p className="home-lede">{t("timeRecovery.intro")}</p>
+        <div className="home-recovery-structure">
+          <p><strong>{t("timeRecovery.structureHeading")}</strong></p>
+          <p>{t("timeRecovery.structureBody")}</p>
+          <p>{t("timeRecovery.valueContext")}</p>
+        </div>
         <h3 className="home-recovery-input-heading">{t("timeRecovery.inputsHeading")}</h3>
         <p id="recovery-quality-note" className="home-recovery-note">{t("timeRecovery.qualityNote")}</p>
         <div className="home-recovery-sliders">
@@ -64,6 +69,10 @@ export function TimeRecoveryCalculator() {
         </div>
         <div className="home-recovery-workload"><p>{t("timeRecovery.workload")}</p><strong data-weekly-workload>{quantity("hoursPerWeek", value.weeklyAdministrativeHours)}</strong></div>
         <p className="home-recovery-note">{t("timeRecovery.defaultsNote")}</p>
+        <div className="home-recovery-possibilities">
+          <p className="home-recovery-note">{t("timeRecovery.possibilitiesIntro")}</p>
+          <dl>{["moments", "growth", "yourself"].map(key => <div key={key}><dt>{t(`timeRecovery.possibilities.${key}.heading`)}</dt><dd>{t(`timeRecovery.possibilities.${key}.body`)}</dd></div>)}</dl>
+        </div>
       </div>
       <div className="home-recovery-results">
         <fieldset className="home-recovery-scenarios">
@@ -83,12 +92,14 @@ export function TimeRecoveryCalculator() {
         <h3 className="home-recovery-results-heading">{t("timeRecovery.resultsHeading")}</h3>
         <p className="home-recovery-monthly"><strong data-recovered-monthly>{number.format(value.monthlyHoursRecovered)}</strong> {t("timeRecovery.hoursUnit", { count: Number(value.monthlyHoursRecovered.toFixed(1)) })}</p>
         <p>{t("timeRecovery.perMonth", { count: Number(value.monthlyHoursRecovered.toFixed(1)) })}</p>
+        <p className="home-recovery-note">{t("timeRecovery.monthlySentiment")}</p>
         <dl className="home-recovery-detail">
           <div><dt>{t("timeRecovery.perWeek", { count: Number(value.weeklyHoursRecovered.toFixed(1)) })}</dt><dd data-recovered-weekly>{quantity("hours", value.weeklyHoursRecovered)}</dd></div>
           <div><dt>{t("timeRecovery.perYear", { count: Number(value.annualHoursRecovered.toFixed(1)) })}</dt><dd data-recovered-annual>{quantity("hours", value.annualHoursRecovered)}</dd></div>
         </dl>
         <div className="home-recovery-days"><strong data-recovered-days>{quantity("days", value.eightHourDaysRecovered)}</strong><p>{t("timeRecovery.daysLabel", { count: Number(value.eightHourDaysRecovered.toFixed(1)) })}</p></div>
         <p className="home-recovery-note">{t("timeRecovery.daysNote")}</p>
+        <p className="home-recovery-emphasis">{t("timeRecovery.daysSentiment")}</p>
         <label htmlFor="time-plan" className="home-recovery-plan-label">{t("timeRecovery.planHeading")}</label>
         <p id="time-plan-capacity" data-plan-capacity className="home-recovery-selected-capacity">{cleanerLimit(plan) === null ? t("homeConversion.unlimited") : t(plan === "solo" ? "homeConversion.capacity" : "homeConversion.capacityPlural", { count: cleanerLimit(plan)! })}</p>
         <select id="time-plan" aria-describedby="time-plan-capacity" value={plan} onChange={event => choosePlan(event.target.value as ScrubPlan)}>
@@ -98,6 +109,7 @@ export function TimeRecoveryCalculator() {
         <div className="home-recovery-cost"><p>{t("timeRecovery.costLabel")}</p><strong data-recovery-cost>{value.subscriptionCostPerRecoveredHour === null ? <span aria-label={t("timeRecovery.unavailable")}>—</span> : currency.format(value.subscriptionCostPerRecoveredHour)}</strong></div>
         <p className="home-recovery-note">{t("timeRecovery.priceBasis")}</p>
         <p className="home-recovery-disclaimer">{t("timeRecovery.disclaimer")}</p>
+        <p className="home-recovery-conclusion">{t("timeRecovery.conversionMessage")}</p>
         <a className="home-button home-button-solid" data-conversion-tracked="true" href={`/get-started?plan=${plan}`} onClick={() => track("homepage_calculator_trial_clicked", { ...analyticsVersion, plan })}>{t("homeConversion.trial")}</a>
       </div>
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{announcedValue && t("timeRecovery.announcement", {
