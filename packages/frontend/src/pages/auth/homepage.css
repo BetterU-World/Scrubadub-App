@@ -221,8 +221,17 @@ html[data-defer-public-snapshot] #public-app-snapshot { display: none; }
 /* Time recovery is scoped to its existing section; surrounding typography is unchanged. */
 .home-recovery-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(1.5rem, 5vw, 4rem); align-items: start; }
 .home-recovery-controls, .home-recovery-results { min-width: 0; }
-.home-recovery-controls .home-heading { max-width: 17ch; }
+.home-recovery-controls .home-heading { max-width: 25ch; font-size: clamp(1.8rem, 2.8vw, 2.65rem); line-height: 1.12; }
 .home-recovery-controls .home-lede { font-size: 1rem; }
+.home-recovery-structure { margin-top: 1rem; font-size: .9rem; line-height: 1.6; }
+.home-recovery-structure p + p { margin-top: .5rem; }
+.home-recovery-structure strong { color: var(--home-forest); }
+.home-recovery-possibilities { margin-top: 1.1rem; }
+.home-recovery-possibilities dl > div { padding-block: .65rem; border-bottom: 1px solid var(--home-line); }
+.home-recovery-possibilities dt { font-size: .9rem; font-weight: 800; }
+.home-recovery-possibilities dd { margin-top: .2rem; font-size: .85rem; line-height: 1.5; color: var(--home-muted); }
+.home-recovery-emphasis { margin-top: .5rem; font-size: .95rem; font-weight: 800; color: var(--home-forest); }
+.home-recovery-conclusion { margin-bottom: .8rem; font-size: .95rem; line-height: 1.5; font-weight: 800; }
 .home-recovery-input-heading { margin-top: 1.75rem; font-size: 1rem; font-weight: 800; }
 .home-recovery-note { margin-top: .5rem; font-size: .85rem; line-height: 1.6; color: var(--home-muted); }
 .home-recovery-sliders { margin-top: 1.1rem; }

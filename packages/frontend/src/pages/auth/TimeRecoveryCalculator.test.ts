@@ -107,6 +107,14 @@ it.each(["en", "es"])("renders complete %s default content without obsolete mone
   const wrap = await provider(lang); const page = document.createElement("div"); page.innerHTML = renderToString(wrap(createElement(LandingPage)));
   const copy = lang === "es" ? es.timeRecovery : en.timeRecovery;
   expect(page.querySelector("#time-recovery-heading")?.textContent).toBe(copy.heading);
+  const section = page.querySelector('#time-value')!;
+  for (const message of [copy.eyebrow, copy.intro, copy.structureHeading, copy.structureBody, copy.valueContext, copy.resultsHeading, copy.monthlySentiment, copy.daysSentiment, copy.possibilitiesIntro, copy.conversionMessage]) expect(section.textContent).toContain(message);
+  for (const example of Object.values(copy.possibilities)) {
+    expect(section.textContent).toContain(example.heading);
+    expect(section.textContent).toContain(example.body);
+  }
+  expect(section.querySelector('.home-recovery-structure')!.compareDocumentPosition(section.querySelector('.home-recovery-input-heading')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(section.querySelector('.home-recovery-conclusion')?.nextElementSibling?.getAttribute('href')).toBe('/get-started?plan=team');
   expect(page.querySelectorAll('#time-value input[type="range"]')).toHaveLength(5);
   expect(page.querySelectorAll("#time-value")).toHaveLength(1);
   for (const task of workloadTasks) {
@@ -132,6 +140,9 @@ it("updates each slider independently and handles zero with a localized unavaila
   }
   for (const task of workloadTasks) await setHours(task, 0);
   expect(text('[data-recovered-monthly]')).toBe("0"); expect(text('[data-recovery-cost]')).toBe("—");
+  expect(container.textContent).toContain(es.timeRecovery.structureBody);
+  expect(container.textContent).toContain(es.timeRecovery.valueContext);
+  expect(container.querySelector('a')?.getAttribute('href')).toBe('/get-started?plan=team');
   expect(container.querySelector('[data-recovery-cost] span')?.getAttribute('aria-label')).toBe(es.timeRecovery.unavailable);
   expect(container.textContent).not.toMatch(/NaN|Infinity|\$0\.00/);
   expect(track.mock.calls.filter(([name]) => name === "homepage_calculator_engaged")).toHaveLength(1);
