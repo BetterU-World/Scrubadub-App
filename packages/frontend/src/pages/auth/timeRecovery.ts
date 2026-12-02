@@ -15,6 +15,7 @@ export function calculateTimeRecovery(workload: WeeklyWorkload, reduction: Reduc
   return {
     weeklyAdministrativeHours,
     weeklyHoursRecovered,
+    remainingWeeklyHours: weeklyAdministrativeHours - weeklyHoursRecovered,
     monthlyHoursRecovered,
     annualHoursRecovered,
     eightHourDaysRecovered: annualHoursRecovered / 8,

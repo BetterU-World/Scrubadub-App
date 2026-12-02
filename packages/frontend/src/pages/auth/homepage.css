@@ -235,9 +235,20 @@ html[data-defer-public-snapshot] #public-app-snapshot { display: none; }
 .home-recovery-workload strong { display: block; margin-top: .2rem; color: var(--home-forest); font-size: 1.3rem; }
 .home-recovery-results { border: 1px solid var(--home-line); border-radius: 1.5rem; padding: clamp(1.15rem, 3vw, 2rem); background: var(--home-light); }
 .home-recovery-scenarios legend { font-weight: 800; }
-.home-recovery-scenarios > div { display: flex; gap: .6rem; margin-top: .75rem; }
+.home-recovery-options { display: flex; gap: .6rem; margin-top: .75rem; }
 .home-recovery-scenarios button { min-height: 44px; flex: 1; border: 1px solid var(--home-line); border-radius: .6rem; background: white; font-weight: 800; }
 .home-recovery-scenarios button[aria-pressed="true"] { background: var(--home-forest); border-color: var(--home-forest); color: white; }
+.home-recovery-scenarios button { padding: .55rem .25rem; }
+.home-recovery-scenarios button span { display: block; font-size: 1.15rem; }
+.home-recovery-scenarios button small { display: block; margin-top: .15rem; font-size: .7rem; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.home-recovery-comparison { margin-top: .75rem; font-size: .85rem; line-height: 1.5; }
+.home-recovery-visual { margin-top: .65rem; }
+.home-recovery-bar { display: flex; height: .65rem; overflow: hidden; border-radius: 1rem; background: var(--home-line); }
+.home-recovery-bar [data-workload-remaining] { background: #b8c9be; }
+.home-recovery-bar [data-workload-recovered] { background: var(--home-green); }
+.home-recovery-legend { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin-top: .4rem; font-size: .7rem; line-height: 1.4; }
+.home-recovery-legend span::before { content: ""; display: inline-block; width: .55rem; height: .55rem; margin-right: .35rem; border-radius: 50%; background: #b8c9be; }
+.home-recovery-legend span:last-child::before { background: var(--home-green); }
 .home-recovery-results-heading { margin-top: 1.5rem; font-weight: 800; }
 .home-recovery-monthly { margin-top: .2rem; color: var(--home-forest); }
 .home-recovery-monthly strong { font: 800 clamp(2.7rem, 5vw, 4rem)/1.05 var(--home-display); letter-spacing: -.04em; margin-right: .25rem; }

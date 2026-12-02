@@ -16,6 +16,8 @@ export function TimeRecoveryCalculator() {
   const value = calculateTimeRecovery(workload, reduction, standardMonthlyPrice(plan));
   const locale = i18n.resolvedLanguage === "es" ? "es-US" : "en-US";
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  const comparisonNumber = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const comparisonHours = (amount: number) => t("timeRecovery.hours", { count: Number(amount.toFixed(2)), value: comparisonNumber.format(amount) });
   const currency = new Intl.NumberFormat(locale, { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const quantity = (key: string, amount: number) => t(`timeRecovery.${key}`, { count: Number(amount.toFixed(1)), value: number.format(amount) });
   function engage() {
@@ -66,7 +68,16 @@ export function TimeRecoveryCalculator() {
       <div className="home-recovery-results">
         <fieldset className="home-recovery-scenarios">
           <legend>{t("timeRecovery.reductionHeading")}</legend>
-          <div>{reductionScenarios.map(scenario => <button key={scenario} type="button" aria-pressed={reduction === scenario} onClick={() => chooseScenario(scenario)}>{scenario}%</button>)}</div>
+          <div className="home-recovery-options">{reductionScenarios.map(scenario => <button key={scenario} type="button" aria-pressed={reduction === scenario} onClick={() => chooseScenario(scenario)}><span>{scenario}%</span><small>{t("timeRecovery.lessAdmin")}</small></button>)}</div>
+          <p className="home-recovery-comparison" data-workload-explanation>{t("timeRecovery.comparison", { percentage: reduction, before: comparisonHours(value.weeklyAdministrativeHours), after: comparisonHours(value.remainingWeeklyHours) })}</p>
+          <div className="home-recovery-visual" role="img" aria-label={value.weeklyAdministrativeHours === 0 ? t("timeRecovery.emptyWorkload") : t("timeRecovery.comparisonAccessible", { remaining: comparisonHours(value.remainingWeeklyHours), recovered: comparisonHours(value.weeklyHoursRecovered) })}>
+            <div className="home-recovery-bar" aria-hidden="true" data-empty={value.weeklyAdministrativeHours === 0}>
+              <span data-workload-remaining style={{ width: `${value.weeklyAdministrativeHours === 0 ? 0 : 100 - reduction}%` }} />
+              <span data-workload-recovered style={{ width: `${value.weeklyAdministrativeHours === 0 ? 0 : reduction}%` }} />
+            </div>
+            <div className="home-recovery-legend" aria-hidden="true"><span>{t("timeRecovery.remainingWork")}</span><span>{t("timeRecovery.recoveredTime")}</span></div>
+            {value.weeklyAdministrativeHours === 0 && <p className="home-recovery-note" aria-hidden="true">{t("timeRecovery.emptyWorkload")}</p>}
+          </div>
           <p className="home-recovery-note">{t("timeRecovery.scenarioNote")}</p>
         </fieldset>
         <h3 className="home-recovery-results-heading">{t("timeRecovery.resultsHeading")}</h3>

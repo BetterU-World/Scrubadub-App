@@ -38,7 +38,7 @@ async function choosePlan(plan: string) {
   await act(async () => { const select = container.querySelector<HTMLSelectElement>("#time-plan")!; select.value = plan; select.dispatchEvent(new Event("change", { bubbles: true })); });
 }
 const text = (selector: string) => container.querySelector(selector)?.textContent;
-const scenario = (percent: number) => [...container.querySelectorAll<HTMLButtonElement>(".home-recovery-scenarios button")].find(button => button.textContent === percent + "%")!;
+const scenario = (percent: number) => [...container.querySelectorAll<HTMLButtonElement>(".home-recovery-scenarios button")].find(button => button.querySelector("span")?.textContent === percent + "%")!;
 
 it("calculates the approved default scenario with unrounded intermediate values", () => {
   const value = calculateTimeRecovery(defaultWorkload, 25, standardMonthlyPrice("team"));
@@ -47,6 +47,39 @@ it("calculates the approved default scenario with unrounded intermediate values"
   expect(value.eightHourDaysRecovered).toBe(16.25);
   expect(value.subscriptionCostPerRecoveredHour).toBeCloseTo(64.99 / (130 / 12), 10);
 });
+it.each([[10, 12.15, 1.35], [25, 10.125, 3.375], [50, 6.75, 6.75]] as const)("preserves the unrounded 13.5-hour comparison at %s%%", (reduction, remaining, recovered) => {
+  const result = calculateTimeRecovery({ ...defaultWorkload, scheduling: 6.5 }, reduction, 64.99);
+  expect(result.remainingWeeklyHours).toBeCloseTo(remaining, 12);
+  expect(result.weeklyHoursRecovered).toBeCloseTo(recovered, 12);
+  expect(result.remainingWeeklyHours + result.weeklyHoursRecovered).toBe(13.5);
+});
+it.each(["en", "es"])("explains and visualizes changing workload in %s without additional live announcements", async lang => {
+  await mount(lang);
+  const copy = lang === "es" ? es.timeRecovery : en.timeRecovery;
+  expect(text('.home-recovery-scenarios legend')).toBe(copy.reductionHeading);
+  for (const percent of [10, 25, 50]) expect(scenario(percent).querySelector('small')?.textContent).toBe(copy.lessAdmin);
+  for (const task of workloadTasks) {
+    await setHours(task, defaultWorkload[task] + .5);
+    expect(text('[data-workload-explanation]')).toContain(String(10 + (workloadTasks.indexOf(task) + 1) * .5));
+  }
+  await setHours('scheduling', 4.5); // 13.5 total after the five independent updates
+  for (const [percent, remaining] of [[10, '12.15'], [25, '10.13'], [50, '6.75']] as const) {
+    await act(async () => scenario(percent).click());
+    expect(text('[data-workload-explanation]')).toContain('13.5');
+    expect(text('[data-workload-explanation]')).toContain(remaining);
+    expect(container.querySelector<HTMLElement>('[data-workload-remaining]')?.style.width).toBe(`${100 - percent}%`);
+    expect(container.querySelector<HTMLElement>('[data-workload-recovered]')?.style.width).toBe(`${percent}%`);
+    expect(container.querySelector('.home-recovery-visual')?.getAttribute('aria-label')).toContain(remaining);
+  }
+  for (const task of workloadTasks) await setHours(task, 0);
+  expect(container.querySelector('.home-recovery-bar')?.getAttribute('data-empty')).toBe('true');
+  expect(container.querySelector<HTMLElement>('[data-workload-recovered]')?.style.width).toBe('0%');
+  expect(container.querySelector('.home-recovery-visual')?.getAttribute('aria-label')).toBe(copy.emptyWorkload);
+  expect(text('[data-recovered-monthly]')).toBe('0');
+  for (const task of workloadTasks) await setHours(task, task === 'scheduling' ? 2 : 0);
+  expect(text('[data-workload-explanation]')).toContain(lang === 'es' ? '1 hora por semana' : '1 hour per week');
+  expect(container.querySelectorAll('[aria-live]')).toHaveLength(1);
+});
 it.each([[10, 1, 52], [25, 2.5, 130], [50, 5, 260]] as const)("uses the hypothetical %s%% scenario", (reduction, weekly, annual) => {
   const result = calculateTimeRecovery(defaultWorkload, reduction, 64.99);
   expect(result.weeklyHoursRecovered).toBe(weekly); expect(result.annualHoursRecovered).toBe(annual);
@@ -54,7 +87,7 @@ it.each([[10, 1, 52], [25, 2.5, 130], [50, 5, 260]] as const)("uses the hypothet
 });
 it("handles zero, fractional and maximum workloads and sums independent task updates", () => {
   const zero = Object.fromEntries(workloadTasks.map(task => [task, 0])) as typeof defaultWorkload;
-  expect(calculateTimeRecovery(zero, 25, 64.99)).toEqual({ weeklyAdministrativeHours: 0, weeklyHoursRecovered: 0, monthlyHoursRecovered: 0, annualHoursRecovered: 0, eightHourDaysRecovered: 0, subscriptionCostPerRecoveredHour: null });
+  expect(calculateTimeRecovery(zero, 25, 64.99)).toEqual({ weeklyAdministrativeHours: 0, weeklyHoursRecovered: 0, remainingWeeklyHours: 0, monthlyHoursRecovered: 0, annualHoursRecovered: 0, eightHourDaysRecovered: 0, subscriptionCostPerRecoveredHour: null });
   const fractional = Object.fromEntries(workloadTasks.map(task => [task, .5])) as typeof defaultWorkload;
   expect(calculateTimeRecovery(fractional, 25, 64.99).weeklyHoursRecovered).toBe(.625);
   const maximum = Object.fromEntries(workloadTasks.map(task => [task, 15])) as typeof defaultWorkload;
