@@ -316,3 +316,14 @@ it("blocks an existing open Checkout when unrelated outstanding debt becomes vis
   invoices = [{ id: "in_other", customer: "cus_one", livemode: false, status: "open", amount_remaining: 3499, amount_paid: 0, status_transitions: {}, parent: { type: "subscription_details", subscription_details: { subscription: "sub_historical" } } }];
   await expect(s.checkout()).rejects.toThrow(); expect(requests).toHaveLength(1); expect(provider.client.checkout.sessions.expire).not.toHaveBeenCalled(); expect(provider.client.subscriptions.update).not.toHaveBeenCalled();
 });
+
+
+it("preserves Phase 1 active eligibility for a verified asynchronous subscription without inventing payment or grace evidence", async () => {
+  const s = await setup({ stripeSubscriptionId: "sub_old", subscriptionPriorPaidAt: T - DAY }); subscriptions = [sub("canceled")];
+  await s.checkout(); complete(0, "active"); sessions[0].payment_status = "unpaid";
+  invoices = [{ id: "in_processing", customer: "cus_one", livemode: false, status: "open", amount_remaining: 3499, amount_paid: 0, attempt_count: 1, status_transitions: {}, parent: { type: "subscription_details", subscription_details: { subscription: sessions[0].subscription } } }];
+  expect(await s.view(sessions[0].id)).toMatchObject({ kind: "manage", restored: true, canCheckout: false, graceExpiresAt: null });
+  const company = (await s.company())!; expect(company.subscriptionStatus).toBe("active"); expect(company.subscriptionDelinquencyStartedAt).toBeUndefined();
+  const evidence = await s.t.run(ctx => ctx.db.query("subscriptionPaymentEvidence").collect()); expect(evidence.every(row => row.paidAt === undefined)).toBe(true);
+  await expect(s.checkout()).rejects.toThrow(); expect(sessions).toHaveLength(1);
+});
