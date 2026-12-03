@@ -31,11 +31,13 @@ Stages: input, structure, objects, features, transfer, worker, version, lease. M
 
 Inner timeout/CPU exhaustion now returns unavailable rather than permanently rejecting a file. Known memory failures and unknown killed processes are unavailable. Output/file-size and explicit graph/parser budgets remain rejected. QPDF warnings remain rejected under the existing conservative policy. Fixed QPDF error signatures are interpreted only inside the guest and never emitted. Unknown/invalid contracts fail closed. Existing two attempts per version, ten launches/company/hour, 250/day, three concurrent checks and two-minute leases remain unchanged. Legacy rejected versions stay cached; this phase adds no reinspection affordance.
 
+Nesting/container detection uses the fixed limit markers from the [pinned QPDF parser source](https://github.com/qpdf/qpdf/blob/v12.4.2/libqpdf/QPDFParser.cc). Parser error-count limits still describe malformed parsing; they are not automatically treated as complexity limits. Native fixtures verify the actual markers rather than guessing from generic prose.
+
 EN/ES owner explanations distinguish unsupported functionality from maliciousness, preserve the private original, offer reason-specific next steps, and explain unknown legacy results honestly. The existing loading, selection, acknowledgment, approval and site-save workflow is preserved.
 
 ## Validation and fixture scope
 
-See [fixture provenance and inventory](../scripts/fixtures/pdf-inspection/README.md). The exact policy passed all 29 assertions in a nonpersistent, deny-all production-equivalent dependency guest with QPDF 12.4.2 and Linux timeout/prlimit (guest Python 3.14.10). It contained only fictional fixture bytes and was stopped after testing. The reproducible CI environment separately pins Python 3.12.8; hosted CI must validate that environment before release.
+See [fixture provenance and inventory](../scripts/fixtures/pdf-inspection/README.md). The initial 29 exact-policy assertions passed in a nonpersistent, deny-all production-equivalent dependency guest with QPDF 12.4.2 and Linux timeout/prlimit (guest Python 3.14.10); two additional native cases cover the parser nesting/container budgets. Guests contain only fictional fixture bytes and are stopped after testing. The reproducible CI environment separately pins Python 3.12.8; hosted CI must validate all 31 cases before release.
 
 The native job fails on missing dependencies and gates the existing `check` job. The portable native test may still skip on an unequipped local machine, but cannot skip in the required native job because dependencies are installed and verified first. Regression coverage includes owner/tenant boundaries, legacy contracts/records, invalid results, approval/publication/download/replacement/revocation, leases and EN/ES reason keys. Local and hosted results are recorded in the draft PR.
 

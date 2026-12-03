@@ -23,7 +23,7 @@ try {
     const result = spawnSync(process.env.SCRUB_TEST_PYTHON, [path.join(directory, "native_runner.py")], { env: process.env, encoding: "utf8", timeout: 90_000, maxBuffer: 64 * 1024 });
     if (result.status !== 0) throw new Error(result.stderr || "Native policy validation failed");
     const report = JSON.parse(result.stdout);
-    if (!report.exactLinuxLimits || report.passed !== 29 || report.results.length !== 29) throw new Error("Native validation did not execute every required case");
+    if (!report.exactLinuxLimits || report.passed !== 31 || report.results.length !== 31) throw new Error("Native validation did not execute every required case");
     console.log(JSON.stringify(report));
   } else console.log("Prepared fictional-only native validation bundle");
 } finally {

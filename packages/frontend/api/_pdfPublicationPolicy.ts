@@ -71,11 +71,12 @@ def inspect_with_qpdf(args, directory):
         reject('PASSWORD_PROTECTED')
     if any(message in error_head for message in (b'std::bad_alloc', b'Cannot allocate memory', b'out of memory')):
         unavailable()
+    if result.returncode in (2, 3) and any(message in error_head for message in
+            (b'limits error(parser-max-nesting)', b'limits error(parser-max-container-size)',
+             b'limits error(parser-max-container-size-damaged)')):
+        reject('DOCUMENT_LIMIT')
     if result.returncode == 3:
         reject('UNSUPPORTED_FEATURE')
-    if result.returncode == 2 and any(message in error_head.lower() for message in
-            (b'maximum nesting', b'maximum container', b'container size limit', b'parser limit', b'maximum object nesting')):
-        reject('DOCUMENT_LIMIT')
     if result.returncode != 0:
         reject('MALFORMED_PDF')
     if errors.stat().st_size:

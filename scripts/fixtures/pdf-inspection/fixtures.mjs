@@ -35,5 +35,7 @@ export async function fixtures() {
     ["bad-header", Buffer.from("not a pdf"), "rejected", "MALFORMED_PDF"],
     ["decoded-output-budget", pdf({ content: stream(deflateSync(Buffer.alloc(20 * 1024 * 1024, 32)), "/Filter /FlateDecode") }), "rejected", "DOCUMENT_LIMIT"],
     ["over-input-budget", Buffer.alloc(15 * 1024 * 1024 + 1, 32), "rejected", "DOCUMENT_LIMIT"],
+    ["parser-nesting-budget", pdf({ catalog: `/FictionalNested ${"[".repeat(60)} 0 ${"]".repeat(60)}` }), "rejected", "DOCUMENT_LIMIT"],
+    ["parser-container-budget", pdf({ catalog: `/FictionalContainer [${"(fictional) ".repeat(12001)}]` }), "rejected", "DOCUMENT_LIMIT"],
   ].map(([name, bytes, status, reason]) => ({ name, bytes, status, reason }));
 }
