@@ -71,7 +71,8 @@ async function facts(ctx: ActionCtx, ownerId: Id<"users">, stripe: Stripe) {
   const paid = invoices.filter(i => i.status === "paid" && i.amount_paid > 0 && i.status_transitions.paid_at).map(i => i.status_transitions.paid_at! * 1000);
   const trials = subscriptions.flatMap(s => s.trial_start ? [s.trial_start * 1000] : []);
   const trial = context.usedAt !== undefined || trials.length ? "consumed" as const : context.paidAt !== undefined || paid.length ? "prior_paid" as const :
-    context.unusedAt !== undefined && complete && subscriptions.length === 0 ? "unused" as const : "unknown" as const;
+    context.unusedAt !== undefined && complete && subscriptions.every(s => ["incomplete", "incomplete_expired"].includes(s.status) && !s.trial_start)
+      ? "unused" as const : "unknown" as const;
   return { context, subscriptions, invoices, normalized, selected, conflict, complete, outstanding, canPurchase, trial,
     trialStart: trials.length ? Math.min(...trials) : undefined, paidAt: paid.length ? Math.min(...paid) : undefined };
 }

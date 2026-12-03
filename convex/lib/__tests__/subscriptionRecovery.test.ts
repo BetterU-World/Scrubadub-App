@@ -327,3 +327,15 @@ it("preserves Phase 1 active eligibility for a verified asynchronous subscriptio
   const evidence = await s.t.run(ctx => ctx.db.query("subscriptionPaymentEvidence").collect()); expect(evidence.every(row => row.paidAt === undefined)).toBe(true);
   await expect(s.checkout()).rejects.toThrow(); expect(sessions).toHaveLength(1);
 });
+
+
+it("keeps verified-new trial eligibility through an incomplete initial payment that expires without ever starting a trial", async () => {
+  const s = await setup(); await s.checkout(); sessions[0].subscription = "sub_failed_initial";
+  subscriptions = [sub("incomplete", "sub_failed_initial", { metadata: requests[0].params.subscription_data.metadata })];
+  expect(await s.view()).toMatchObject({ kind: "incomplete", restored: false, trial: "unused", canCheckout: false });
+  expect(await s.checkout()).toBe(sessions[0].url); expect(requests).toHaveLength(1);
+  sessions[0].status = "expired"; subscriptions[0].status = "incomplete_expired";
+  expect(await s.view()).toMatchObject({ kind: "checkout", trial: "unused", trialDays: 14 });
+  await s.checkout(); expect(sessions).toHaveLength(2); expect(requests[1].params.subscription_data.trial_period_days).toBe(14);
+  expect((await s.company())!.standardTrialUsedAt).toBeUndefined();
+});
