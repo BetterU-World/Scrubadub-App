@@ -1,5 +1,8 @@
-import { internalMutation } from "../_generated/server";
+import { internalMutation, internalQuery } from "../_generated/server";
 import { v } from "convex/values";
+import { canonicalSubscription, invoiceEvidence } from "../lib/subscriptionReliabilityModel";
+import { applyInvoiceEvidence, delinquencyPatch } from "../lib/subscriptionReliabilityState";
+import { selectCanonicalSubscription } from "../lib/subscriptionIdentity";
 
 /**
  * Maps Stripe price IDs → internal tier.
@@ -60,20 +63,24 @@ export const syncSubscription = internalMutation({
     cancelAtPeriodEnd: v.boolean(),
     subscriptionCancelAt: v.optional(v.number()),
     eventCreated: v.optional(v.number()),
+    trialStart: v.optional(v.number()),
+    trialEnd: v.optional(v.number()),
+    endedAt: v.optional(v.number()),
   },
+  returns: v.union(v.null(), v.literal("identity_review")),
   handler: async (ctx, args) => {
     const company = await ctx.db
       .query("companies")
       .withIndex("by_stripeCustomerId", (q) =>
         q.eq("stripeCustomerId", args.stripeCustomerId)
       )
-      .first();
+      .unique();
 
     if (!company) {
       console.error(
         `No company found for stripeCustomerId: ${args.stripeCustomerId}`
       );
-      return;
+      return null;
     }
 
     if (
@@ -81,8 +88,26 @@ export const syncSubscription = internalMutation({
       company.stripeSubscriptionEventCreatedAt !== undefined &&
       args.eventCreated < company.stripeSubscriptionEventCreatedAt
     ) {
-      return;
+      return null;
     }
+    if (args.eventCreated === undefined && company.stripeSubscriptionEventCreatedAt !== undefined) return null;
+
+    // Historical subscriptions still reach the independent lifecycle observer.
+    // Only a full authoritative customer reconciliation may replace this identity.
+    if (company.stripeSubscriptionId && company.stripeSubscriptionId !== args.stripeSubscriptionId) return "identity_review" as const;
+
+    const sameSnapshot = company.stripeSubscriptionId === args.stripeSubscriptionId &&
+      company.stripePriceId === args.stripePriceId && company.subscriptionStatus === args.status &&
+      company.currentPeriodEnd === args.currentPeriodEnd && company.cancelAtPeriodEnd === args.cancelAtPeriodEnd &&
+      company.subscriptionCancelAt === args.subscriptionCancelAt && company.subscriptionTrialEnd === args.trialEnd &&
+      (args.status !== "canceled" || company.subscriptionRestrictionAt === args.endedAt);
+    if (args.eventCreated !== undefined && args.eventCreated === company.stripeSubscriptionEventCreatedAt) {
+      if (!sameSnapshot && company.subscriptionIdentityState !== "conflict") await ctx.db.patch(company._id, {
+        subscriptionIdentityState: "conflict", billingRevision: (company.billingRevision ?? 0) + 1,
+      });
+      return sameSnapshot ? null : "identity_review" as const;
+    }
+    if (sameSnapshot && (args.eventCreated === undefined || args.eventCreated === company.stripeSubscriptionEventCreatedAt)) return null;
 
     const tier = getPriceToTier()[args.stripePriceId];
     const isActive = ACTIVE_STATUSES.includes(args.status);
@@ -107,7 +132,85 @@ export const syncSubscription = internalMutation({
         ? { stripeSubscriptionEventCreatedAt: args.eventCreated }
         : {}),
       ...(tier ? { tier } : {}),
+      billingRevision: (company.billingRevision ?? 0) + 1,
+      subscriptionIdentityState: company.subscriptionIdentityState ?? "unresolved",
+      subscriptionEntitlementEstablishedAt: company.subscriptionEntitlementEstablishedAt ?? args.trialStart ??
+        (isActive && args.eventCreated !== undefined ? args.eventCreated * 1000 : undefined),
+      subscriptionRestrictionAt: args.status === "canceled" ? args.endedAt : undefined,
+      subscriptionTrialEnd: args.trialEnd,
     });
+    return null;
+  },
+});
+
+/** Both signed webhooks and read-only Stripe reconciliation use the same invoice ledger. */
+export const recordSubscriptionInvoice = internalMutation({
+  args: { evidence: invoiceEvidence }, returns: v.null(),
+  handler: async (ctx, { evidence }) => {
+    const company = await ctx.db.query("companies").withIndex("by_stripeCustomerId", q => q.eq("stripeCustomerId", evidence.customerId)).unique();
+    if (!company) return null; // Account setup/reconciliation recovers pre-provisioning evidence.
+    await applyInvoiceEvidence(ctx, company, evidence);
+    if (company.stripeSubscriptionId === evidence.subscriptionId) {
+      const patch = await delinquencyPatch(ctx, company, evidence.subscriptionId);
+      await ctx.db.patch(company._id, { ...patch, billingRevision: (company.billingRevision ?? 0) + 1 });
+    }
+    return null;
+  },
+});
+
+export const subscriptionReconciliationContext = internalQuery({
+  args: { customerId: v.string() },
+  returns: v.union(v.null(), v.object({ companyId: v.id("companies"), revision: v.number(), startedAt: v.number() })),
+  handler: async (ctx, { customerId }) => {
+    const company = await ctx.db.query("companies").withIndex("by_stripeCustomerId", q => q.eq("stripeCustomerId", customerId)).unique();
+    return company ? { companyId: company._id, revision: company.billingRevision ?? 0, startedAt: Date.now() } : null;
+  },
+});
+
+export const reconcileCanonicalSubscription = internalMutation({
+  args: { customerId: v.string(), expectedRevision: v.number(), startedAt: v.number(),
+    subscriptions: v.array(canonicalSubscription), invoices: v.array(invoiceEvidence), complete: v.boolean() },
+  returns: v.union(v.literal("applied"), v.literal("unchanged"), v.literal("raced"), v.literal("unresolved")),
+  handler: async (ctx, args) => {
+    const company = await ctx.db.query("companies").withIndex("by_stripeCustomerId", q => q.eq("stripeCustomerId", args.customerId)).unique();
+    if (!company || (company.billingRevision ?? 0) !== args.expectedRevision) return "raced" as const;
+    const selection = args.complete ? selectCanonicalSubscription(company.stripeSubscriptionId, args.customerId, company._id, args.subscriptions) : { state: "unresolved" as const };
+    if (!("selected" in selection) || !selection.selected) {
+      if (company.subscriptionIdentityState !== selection.state) await ctx.db.patch(company._id, {
+        subscriptionIdentityState: selection.state, billingRevision: args.expectedRevision + 1,
+      });
+      return "unresolved" as const;
+    }
+    const s = selection.selected;
+    const sameSubscription = company.stripeSubscriptionId === s.id;
+    const paidBefore = args.invoices.filter(i => i.subscriptionId === s.id && i.establishesEntitlement && i.paidAt !== undefined).map(i => i.paidAt!);
+    const entitlementDates = [...paidBefore, ...(s.trialStart === undefined ? [] : [s.trialStart]),
+      ...(sameSubscription && company.subscriptionEntitlementEstablishedAt !== undefined ? [company.subscriptionEntitlementEstablishedAt] : [])];
+    const establishedAt = entitlementDates.length ? Math.min(...entitlementDates) : undefined;
+    const selectedCompany = { ...company, stripeSubscriptionId: s.id, subscriptionEntitlementEstablishedAt: establishedAt,
+      subscriptionDelinquencyStartedAt: sameSubscription ? company.subscriptionDelinquencyStartedAt : undefined };
+    for (const evidence of args.invoices) {
+      if (evidence.customerId !== args.customerId) throw new Error("Reconciliation invoice customer mismatch");
+      if (evidence.subscriptionId === s.id) await applyInvoiceEvidence(ctx, selectedCompany, evidence);
+    }
+    const delinquency = await delinquencyPatch(ctx, selectedCompany, s.id);
+    const tier = getPriceToTier()[s.priceId];
+    const patch = {
+      stripeSubscriptionId: s.id, stripePriceId: s.priceId, subscriptionStatus: s.status,
+      currentPeriodEnd: s.currentPeriodEnd, cancelAtPeriodEnd: s.cancelAtPeriodEnd, subscriptionCancelAt: s.cancelAt,
+      subscriptionIdentityState: "verified" as const, subscriptionEntitlementEstablishedAt: establishedAt,
+      subscriptionRestrictionAt: s.status === "canceled" ? s.endedAt : undefined,
+      subscriptionTrialEnd: s.trialEnd,
+      subscriptionBecameInactiveAt: ACTIVE_STATUSES.includes(s.status) ? undefined : company.subscriptionBecameInactiveAt ?? args.startedAt,
+      ...delinquency, ...(tier ? { tier } : {}),
+    };
+    if (Object.entries(patch).every(([key, value]) => company[key as keyof typeof company] === value)) return "unchanged" as const;
+    await ctx.db.patch(company._id, { ...patch, billingRevision: args.expectedRevision + 1,
+      subscriptionVerifiedAt: args.startedAt,
+      stripeSubscriptionEventCreatedAt: Math.max(company.stripeSubscriptionEventCreatedAt ?? 0, Math.floor(args.startedAt / 1000)),
+    });
+    // Historical observations deliberately do not invoke lifecycle/founder/notice producers.
+    return "applied" as const;
   },
 });
 

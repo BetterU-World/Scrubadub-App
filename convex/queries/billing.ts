@@ -4,6 +4,7 @@ import { v } from "convex/values";
 import { hasComplimentarySubscription } from "../lib/platformEntitlements";
 import { tierToScrubPlan, planDisplayName, planPrice, cleanerLimit } from "../lib/plans";
 import { requireVerifiedStaffSession } from "../lib/sessionAuth";
+import { companySubscriptionEligibility } from "../lib/subscriptionGating";
 
 /** Safe fallback when subscription data cannot be determined yet. */
 const EMPTY_SUB = {
@@ -21,13 +22,13 @@ const EMPTY_SUB = {
 };
 
 export const getCompanySubscription = query({
-  args: { companyId: v.id("companies"), sessionToken: v.string() },
+  args: { companyId: v.id("companies"), sessionToken: v.string(), refreshKey: v.optional(v.number()) },
   handler: async (ctx, args) => {
     const caller = await requireVerifiedStaffSession(ctx, args.sessionToken);
     if (caller.companyId !== args.companyId) throw new Error("Access denied");
 
     const company = await ctx.db.get(args.companyId);
-    if (!company) return EMPTY_SUB;
+    if (!company) return { ...EMPTY_SUB, eligibility: null };
 
     const companyBypassed = await hasComplimentarySubscription(ctx, args.companyId);
 
@@ -42,6 +43,7 @@ export const getCompanySubscription = query({
       subscriptionBecameInactiveAt: company.subscriptionBecameInactiveAt,
       stripeCustomerId: company.stripeCustomerId,
       companyBypassed,
+      eligibility: await companySubscriptionEligibility(ctx, company),
       // Plan metadata for UI
       planName: planDisplayName(scrubPlan),
       planPrice: planPrice(scrubPlan),

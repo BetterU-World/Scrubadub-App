@@ -18,7 +18,19 @@ describe("Security V2 PR 6A frontend authentication shell", () => {
   it("guards the authenticated shell with the verified principal and tokenized billing query", () => {
     const app = frontendSource("App.tsx");
     expect(app).toContain("if (!isAuthenticated)");
-    expect(app).toContain("? { companyId: user.companyId, sessionToken }");
+    const billingQuery = app.match(/useQuery\(\s*api\.queries\.billing\.getCompanySubscription\s*,\s*([\s\S]*?)\s*\);/)?.[1];
+    expect(billingQuery).toBeDefined();
+    const conditional = billingQuery?.match(/^([\s\S]+?)\?\s*\{([^}]+)\}\s*:\s*"skip"\s*,?\s*$/);
+    expect(conditional).not.toBeNull();
+    // Whitespace and property order may change, but refresh must never replace
+    // the authenticated principal/token guard or the unauthenticated skip branch.
+    expect(conditional?.[1].replace(/\s+/g, ""))
+      .toBe('user?.companyId&&sessionToken&&!pathname.startsWith("/client/")');
+    const fields = conditional?.[2].split(",").map(field => field.trim()).filter(Boolean)
+      .map(field => { const [name, value = name] = field.split(":").map(part => part.trim()); return [name, value]; });
+    expect(Object.fromEntries(fields ?? [])).toEqual({
+      companyId: "user.companyId", sessionToken: "sessionToken", refreshKey: "subscriptionRefreshKey",
+    });
     expect(app).not.toContain("scrubadub_userId");
     expect(app).not.toContain("storedUserId");
   });

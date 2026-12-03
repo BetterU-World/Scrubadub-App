@@ -2,7 +2,7 @@ import { queueFounder, reconcileFounderBilling } from "./lib/founderNotification
 import { internalMutation, internalQuery } from "./_generated/server";
 import { v } from "convex/values";
 import { generateUniqueSlug } from "./lib/provisionSiteSlug";
-import { subscriptionAllowsWrites } from "./lib/stripeSubscriptionCompatibility";
+import { companySubscriptionAllowsWrites } from "./lib/subscriptionGating";
 import { signupOnboarding } from "./lib/ownerOnboarding";
 
 export const getUserByEmail = internalQuery({
@@ -188,6 +188,8 @@ export const provisionPublicCheckout = internalMutation({
 
     let companyId;
     if (company) {
+      if (company.stripeSubscriptionId && company.stripeSubscriptionId !== args.stripeSubscriptionId)
+        throw new Error("Subscription identity changed. Please sign in to manage billing.");
       companyId = company._id;
     } else {
       companyId = await ctx.db.insert("companies", {
@@ -234,7 +236,9 @@ export const provisionPublicCheckout = internalMutation({
       ownerOnboarding: signupOnboarding(companyId),
     });
 
-    await ctx.db.patch(companyId, {
+    // Provisioning is not a subscription replacement or synchronization path.
+    // Preserve canonical facts already established by a concurrent webhook.
+    if (!company?.stripeSubscriptionId) await ctx.db.patch(companyId, {
       stripeCustomerId: args.stripeCustomerId,
       stripeSubscriptionId: args.stripeSubscriptionId,
       stripePriceId: args.stripePriceId,
@@ -245,6 +249,8 @@ export const provisionPublicCheckout = internalMutation({
       ...(args.subscriptionStatus === "active" || args.subscriptionStatus === "trialing"
         ? { subscriptionBecameInactiveAt: undefined }
         : {}),
+      billingRevision: (company?.billingRevision ?? 0) + 1,
+      subscriptionIdentityState: "unresolved",
     });
 
     await ctx.db.insert("checkoutProvisioning", {
@@ -389,7 +395,7 @@ export const checkSubscription = internalQuery({
   handler: async (ctx, args) => {
     const company = await ctx.db.get(args.companyId);
     if (!company) throw new Error("Company not found");
-    if (subscriptionAllowsWrites(company.subscriptionStatus, company.currentPeriodEnd)) return;
+    if (await companySubscriptionAllowsWrites(ctx, company)) return;
     throw new Error("Subscription inactive. Please update billing to continue.");
   },
 });
