@@ -1,5 +1,7 @@
 # Subscription Reliability V1 — Phase 1
 
+Phase 2 recovery and Checkout integrity are documented in [Subscription Reliability V1 — Phase 2](subscription-reliability-v1-phase2.md). That stacked draft adds no production activation permission. Strict enforcement still requires isolated Stripe verification, existing-account classification, verified recovery and coordinated Phase 3 enforcement/release review; lifecycle communications are Phase 4.
+
 ## Scope and release status
 
 Base: `24b2580a71f9160bc7251085af025896a389941a`, verified against remote main on December 3, 2026. No changes to main since the audit at implementation start.

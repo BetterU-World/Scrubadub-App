@@ -18,7 +18,7 @@ export const getUserByEmail = internalQuery({
 export const createCompany = internalMutation({
   args: { name: v.string(), timezone: v.string() },
   handler: async (ctx, args) => {
-    const companyId = await ctx.db.insert("companies", args);
+    const companyId = await ctx.db.insert("companies", { ...args, standardTrialUnusedVerifiedAt: Date.now() });
 
     // Auto-provision a default mini-site for the new company
     const existing = await ctx.db

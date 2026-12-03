@@ -1,6 +1,7 @@
 import { miniSiteTemplateValidator } from "./lib/miniSiteTemplateValidator";
 import { lifecycleTables } from "./lib/subscriptionLifecycleModel";
 import { subscriptionReliabilityFields, subscriptionReliabilityTables } from "./lib/subscriptionReliabilityModel";
+import { recoveryCompanyFields, recoveryTables } from "./lib/subscriptionRecoveryModel";
 import { billingSnapshot, noticeKind, noticeStatus } from "./lib/subscriptionNoticeModel";
 import { miniSiteAppearanceValidator } from "./lib/miniSiteAppearance";
 import { adminPresenceTables } from "./lib/adminPresenceSchema";
@@ -33,6 +34,7 @@ import {
 export default defineSchema({
   ...lifecycleTables,
   ...subscriptionReliabilityTables,
+  ...recoveryTables,
   ...adminPresenceTables,
   ...outgoingTables,
   founderNotifications: defineTable({
@@ -375,6 +377,7 @@ export default defineSchema({
 
   companies: defineTable({
     ...subscriptionReliabilityFields,
+    ...recoveryCompanyFields,
     // Durable ownership marker for the guarded development-only QA fixture.
     qaFixtureKey: v.optional(v.string()),
     name: v.string(),
