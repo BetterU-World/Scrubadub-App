@@ -7,6 +7,7 @@ const expectedSchedules = {
   "expired-microsite-media": ["micrositeMedia:cleanup", { type: "interval", minutes: 15 }],
   "operational-email-recovery": ["operationalEmailDelivery:recover", { type: "interval", minutes: 5 }],
   "subscription-notice-reconciliation": ["actions/subscriptionNotices:scan", { type: "interval", hours: 4 }],
+  "subscription-canonical-reconciliation": ["actions/billing:reconcileSubscriptions", { type: "interval", hours: 4 }],
   "subscription-notice-delivery": ["subscriptionNotices:tick", { type: "interval", minutes: 5 }],
   "founder-email-delivery": ["founderNotifications:tick", { type: "interval", minutes: 1 }],
 };
