@@ -32,6 +32,7 @@ export async function fixturesV3(){
   ['additional-association',attached(manifest,{af:'[6 0 R 9 0 R]',extra:['<< /Type /Filespec /F (extra.txt) >>']}),'rejected','EMBEDDED_FILES'],
   ['orphan-attachment',attached(manifest,{extra:['<< /Type /Filespec /F (orphan.txt) >>']}),'rejected','EMBEDDED_FILES'],
   ['aliased-manifest',attached(manifest,{filespec:'/Other 7 0 R'}),'rejected','C2PA_UNSUPPORTED'],
+  ['unsafe-attachment-filename',attached(manifest,{filespec:'/UF (manifest.html)'}),'rejected','C2PA_UNSUPPORTED'],
   ['manifest-size-limit',attached(Buffer.alloc(1048577)),'rejected','DOCUMENT_LIMIT'],
   ['external-reference',attached(external),'rejected','C2PA_UNSUPPORTED'],
  ].map(([name,bytes,status,reason])=>({name,bytes,status,reason}));

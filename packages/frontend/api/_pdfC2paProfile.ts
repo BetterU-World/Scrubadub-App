@@ -36,6 +36,11 @@ def c2pa_view(document):
         reject('C2PA_UNSUPPORTED')
     if any(not isinstance(filespec[k], str) or not filespec[k].startswith('u:') or len(filespec[k]) > 1024 for k in ('/F','/UF','/Desc') if k in filespec):
         reject('C2PA_UNSUPPORTED')
+    # Viewers may hand an extracted attachment to an application by filename.
+    # A manifest must not masquerade as HTML, a script, or a filesystem path.
+    for key in ('/F','/UF'):
+        if key in filespec and not re.fullmatch(r'u:[A-Za-z0-9 _-]{1,128}(?:\.c2pa)?',filespec[key]):
+            reject('C2PA_UNSUPPORTED')
     ef = filespec.get('/EF')
     if not isinstance(ef, dict) or not ef or set(ef) - {'/F','/UF'}:
         reject('EMBEDDED_FILES')
@@ -72,6 +77,8 @@ def c2pa_view(document):
         reject('EMBEDDED_FILES')
     if '/Limits' in tree and tree['/Limits'] != [pairs[0],pairs[0]]:
         reject('C2PA_MALFORMED')
+    if pairs[0] not in (filespec.get('/F'),filespec.get('/UF')):
+        reject('C2PA_UNSUPPORTED')
     # Protected objects may have only the recognized incoming graph edges.
     expected = {file_ref: 2, stream_ref: len(ef), tree_ref: 1}
     if len(expected) != 3 or catalog_ref in expected or isinstance(names_ref,str) and names_ref in expected:
