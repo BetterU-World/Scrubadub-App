@@ -72,7 +72,7 @@ export function SiteSetupPage() {
     markDirty();
   };
   const documentRows = useQuery(api.micrositeResources.list,
-    sessionToken && (resourcePanel || previewOpen)
+    sessionToken && (resourcePanel || previewOpen || resourceEntries.length > 0)
       ? { sessionToken, selected: resourceEntries.map(({ resourceId }) => resourceId) }
       : "skip");
   const documentUploadLimit = useQuery(api.micrositeResources.uploadLimit,
@@ -572,6 +572,12 @@ export function SiteSetupPage() {
           <p aria-live="polite" className="mb-2 text-sm text-gray-600">
             {saving ? t("miniSiteSections.saving") : dirty ? t("miniSiteSections.unsaved") : saved ? t("siteBuilder.siteSaved") : ""}
           </p>
+          {sections.some(({ id, enabled }) => id === "resources" && enabled) && resourceEntries.some((entry) => {
+            const row = documentRows?.find(({ id }) => id === entry.resourceId);
+            return entry.enabled && documentRows && (!row?.eligible || row.state !== "passed" || !entry.approval || entry.approval !== row.approval);
+          }) && <p role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+            {t("miniSiteResources.pendingPublication")}
+          </p>}
           <button
             type="submit"
             disabled={saving || images.blocked || invalidAccent}
@@ -592,7 +598,7 @@ export function SiteSetupPage() {
         className="!max-w-6xl"
         bodyClassName="!p-0"
       >
-        {previewContent ? (
+        {previewContent && (!resourceEntries.some(({ enabled }) => enabled) || documentRows !== undefined) ? (
           <MiniSiteContent
             preview
             slug={slug}

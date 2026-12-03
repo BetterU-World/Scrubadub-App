@@ -54,9 +54,14 @@ const impactNeutral = {
   dark: { canvas: "#111614", surface: "#1B231F", muted: "#252F29", text: "#F4FAF6", secondary: "#CBD9D0", border: "#8DA497" },
 };
 
+const serenityNeutral = {
+  light: { canvas: "#F6F9F6", surface: "#FFFFFF", muted: "#EAF1EC", text: "#24372E", secondary: "#4B6054", border: "#708579" },
+  dark: { canvas: "#141F1B", surface: "#1C2C24", muted: "#273B31", text: "#F2F8F4", secondary: "#CCDDD1", border: "#91AB9C" },
+};
+
 export function siteAppearanceTokens(appearance: MiniSiteAppearance, layout?: MiniSiteLayout) {
   const dark = appearance.theme === "dark";
-  const palette = layout === "signature" || layout === "serenity" ? signatureNeutral : layout === "impact" ? impactNeutral : neutral;
+  const palette = layout === "serenity" ? serenityNeutral : layout === "signature" ? signatureNeutral : layout === "impact" ? impactNeutral : neutral;
   const colors = palette[appearance.theme];
   const raw = normalizeSiteAccent(appearance.accent ?? "") ?? DEFAULT_SITE_ACCENT;
   const accent = rgb(raw);

@@ -143,6 +143,21 @@ describe("microsite business presentation", () => {
 
 
 describe("complete template registry", () => {
+  it.each(MINI_SITE_TEMPLATE_IDS)("renders approved PDFs in %s and keeps draft preview downloads inert", templateId => {
+    const resource = { id: "guide", title: "Approved welcome guide", description: "Before your clean", bytes: 200,
+      url: "https://test.convex.site/microsite-resource/bright-homes/guide/current-approval" };
+    const props = { site: { ...site, templateId, resources: [resource] }, slug: site.slug,
+      publicRequestToken: site.publicRequestToken, sections: publicMiniSiteSections([{ id: "resources", enabled: true }]), reviews: [], addOns: [] };
+    const html = renderToStaticMarkup(createElement(MiniSiteContent, props));
+    expect(html).toContain("Approved welcome guide");
+    expect(html).toContain('href="' + resource.url + '"');
+    const initial = renderMiniSiteHtml('<html><head></head><body><div id="root"></div></body></html>', { ...props.site, sections: props.sections });
+    expect(initial).toContain(resource.url);
+    const preview = renderToStaticMarkup(createElement(MiniSiteContent, { ...props, preview: true }));
+    expect(preview).toContain("Approved welcome guide");
+    expect(preview).not.toContain(resource.url);
+    expect(preview).toContain('disabled=""');
+  });
   it("keeps stable IDs and a presentation for every supported template", () => {
     expect(MINI_SITE_TEMPLATE_IDS).toEqual(["A", "B", "C", "D", "E", "F", "G", "H"]);
     expect(new Set(Object.values(MINI_SITE_TEMPLATES).map(template => template.layout)).size).toBe(7);

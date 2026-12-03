@@ -59,8 +59,12 @@ export function MicrositeResourceFields({ sessionToken, entries, rows, published
     onChange((items) => items.map((item) => item.id === id ? { ...item, ...values } : item));
 
   const add = (id: Id<"companyResources">, name: string) => {
+    // Reuse only the server's approval for this currently checked file version.
+    // Selecting an unchecked/private PDF must never grant public approval.
+    const row = byId.get(id);
+    const approval = row?.eligible && row.state === "passed" && row.version ? row.approval : undefined;
     onChange((items) => items.length >= PDF_LIMITS.entries || items.some(({ resourceId }) => resourceId === id) ? items
-      : [...items, { id: crypto.randomUUID(), resourceId: id, enabled: true, title: Array.from(name).slice(0, PDF_LIMITS.title).join(""), description: "" }]);
+      : [...items, { id: crypto.randomUUID(), resourceId: id, enabled: true, title: Array.from(name).slice(0, PDF_LIMITS.title).join(""), description: "", ...(approval ? { approval } : {}) }]);
     setMode(null);
   };
 
@@ -118,6 +122,9 @@ export function MicrositeResourceFields({ sessionToken, entries, rows, published
 
   return <div className="min-w-0 space-y-3">
     <p className="text-sm text-gray-600">{t("miniSiteResources.help")}</p>
+    <ol className="list-inside list-decimal space-y-1 rounded-lg bg-gray-50 p-3 text-sm text-gray-800">
+      {(["stepSelect", "stepCheck", "stepApprove", "stepSave"] as const).map((step) => <li key={step}>{t(`miniSiteResources.${step}`)}</li>)}
+    </ol>
     <div className="flex flex-wrap gap-2">
       <button type="button" className="btn-secondary touch-target" disabled={full || busy}
         onClick={() => setMode(mode === "choose" ? null : "choose")}>{t("miniSiteResources.choose")}</button>
@@ -170,7 +177,7 @@ export function MicrositeResourceFields({ sessionToken, entries, rows, published
       return <fieldset key={entry.id} className="min-w-0 space-y-2 rounded-lg border border-gray-200 p-3">
         <legend className="max-w-full break-words px-1 font-semibold">{row?.title ?? entry.title}</legend>
         {row && <p className="text-xs text-gray-600 [overflow-wrap:anywhere]">{row.filename} · {sizeLabel(row.bytes)}</p>}
-        <p className="text-sm text-gray-600" aria-live="polite">{t(`miniSiteResources.${status}`)}</p>
+        <p className={`rounded-lg p-3 text-sm ${approved ? "bg-green-50 text-green-900" : "bg-amber-50 text-amber-950"}`} aria-live="polite">{t(`miniSiteResources.${status}`)}</p>
         {row && tooLargeToCheck(row) && <p className="text-sm text-gray-600">{t("miniSiteResources.privateTooLarge", { limit })}</p>}
         {row?.state === "unavailable" && !row.canRetry && <p className="text-sm text-gray-600">{t("miniSiteResources.retryLimit")}</p>}
         <div className="flex flex-wrap items-center gap-2">
