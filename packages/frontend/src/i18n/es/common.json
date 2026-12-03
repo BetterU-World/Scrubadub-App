@@ -1,4 +1,73 @@
 {
+  "billingRecovery": {
+    "ownerOnly": "La gestión de suscripciones está disponible para el propietario del negocio.",
+    "signOut": "Cerrar sesión",
+    "checking": "Verificando tu suscripción…",
+    "choosePlan": "Elige un plan para tu negocio existente",
+    "overLimit": "Tu cantidad actual de limpiadores activos supera este plan.",
+    "trialIncluded": "Tu empresa cumple los requisitos para una prueba estándar de 14 días. Revisa los términos finales en Checkout.",
+    "noTrial": "No se incluye una nueva prueba gratuita estándar. Revisa el precio recurrente y cualquier promoción aprobada en Checkout.",
+    "startTrial": "Continuar a la prueba en Checkout",
+    "reactivate": "Continuar a la suscripción en Checkout",
+    "manage": "Administrar facturación y pagos",
+    "resume": "Reanudar renovación automática",
+    "continueCheckout": "Continuar Checkout existente",
+    "closeCheckout": "Cerrar Checkout pendiente",
+    "verify": "Verificar facturación",
+    "workspace": "Continuar al espacio de trabajo",
+    "records": "Los registros existentes de tu negocio siguen asociados con esta cuenta.",
+    "support": "Contactar soporte",
+    "error": "No pudimos verificar o completar esta acción. Verifica el estado, vuelve a intentarlo o contacta soporte. No inicies otra compra mientras el pago esté pendiente.",
+    "grace": "Fin del período de gracia verificado: {{date}}. Actualizar un método de pago no confirma el pago ni restablece el acceso.",
+    "ends": "El acceso programado termina el {{date}}.",
+    "checkoutCanceled": "Regresaste sin completar Checkout. Una sesión existente puede seguir abierta; continúa o ciérrala explícitamente abajo.",
+    "accountFirst": "Crea tu cuenta de negocio o inicia sesión antes de facturar. La elegibilidad de la prueba se verifica para tu empresa.",
+    "createAccount": "Crear cuenta de negocio",
+    "existingAccount": "Iniciar sesión en tu cuenta existente",
+    "states": {
+      "complimentary": {
+        "title": "Tu empresa tiene acceso de cortesía",
+        "body": "No necesitas comprar una suscripción. La gestión de suscripciones existentes sigue disponible cuando corresponda."
+      },
+      "manage": {
+        "title": "Administra tu suscripción SCRUB",
+        "body": "Revisa facturación, métodos de pago y facturas de tu empresa existente."
+      },
+      "scheduled": {
+        "title": "La renovación automática está programada para terminar",
+        "body": "Tu suscripción sigue disponible hasta la fecha verificada. Puedes reanudar la renovación sin reemplazarla."
+      },
+      "past_due": {
+        "title": "Resuelve el pago de tu suscripción",
+        "body": "No pudimos procesar el último pago. Revisa el pago y las facturas existentes para mantener tu acceso al día."
+      },
+      "unpaid": {
+        "title": "Revisa tu suscripción pendiente",
+        "body": "El cobro automático puede haberse detenido. Revisa las facturas y opciones de pago existentes. Contacta soporte si no puedes recuperar el pago; otra suscripción no liquida esta obligación."
+      },
+      "checkout": {
+        "title": "Continúa con tu negocio existente",
+        "body": "Elige un plan compatible para activar o reactivar la empresa que ya está asociada con tu cuenta."
+      },
+      "incomplete": {
+        "title": "Completa tu pago existente",
+        "body": "El pago inicial de tu suscripción está incompleto. Continúa su Checkout verificado si está disponible o contacta soporte. No se creará otra suscripción en paralelo."
+      },
+      "pending": {
+        "title": "Tu Checkout necesita verificación",
+        "body": "Continúa o cierra el Checkout existente antes de iniciar otra compra. Un enlace de regreso no confirma el pago."
+      },
+      "verify": {
+        "title": "Verificando tu suscripción",
+        "body": "Estamos verificando la facturación antes de ofrecer otra opción de pago. Si sigue sin resolverse, reintenta o contacta soporte."
+      },
+      "support": {
+        "title": "Podemos ayudarte a verificar la facturación",
+        "body": "Tu historial u obligaciones pendientes requieren revisión antes de ofrecer otra suscripción. No necesitas crear de nuevo tu empresa."
+      }
+    },
+    "restricted": "Tu suscripción está inactiva. Resuelve la facturación y verifica la elegibilidad para restaurar el acceso operativo a tu negocio existente."
+  },
   "smartEstimates": {
     "title": "Estimación inteligente",
     "build": "Crear estimación",

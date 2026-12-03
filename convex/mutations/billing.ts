@@ -83,6 +83,10 @@ export const syncSubscription = internalMutation({
       return null;
     }
 
+    // Trial history is company-level and survives canonical subscription replacement.
+    if (args.trialStart !== undefined && args.trialEnd !== undefined && args.trialEnd - args.trialStart === 14 * 86400000 && company.standardTrialUsedAt === undefined)
+      await ctx.db.patch(company._id, { standardTrialUsedAt: args.trialStart, billingRevision: (company.billingRevision ?? 0) + 1 });
+
     if (
       args.eventCreated !== undefined &&
       company.stripeSubscriptionEventCreatedAt !== undefined &&

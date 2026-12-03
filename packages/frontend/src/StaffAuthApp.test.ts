@@ -14,6 +14,8 @@ let role: "owner" | "manager" | "cleaner" | "maintenance" = "owner";
 let language: "en" | "es" = "en";
 let preferences: Record<string, unknown> | undefined;
 let sessionState: "pending" | "invalid" | "valid";
+let billing: any = { subscriptionStatus: "active" };
+const recovery = vi.hoisted(() => ({ get: vi.fn() }));
 const calls: string[] = [];
 vi.mock("convex/react", () => ({
   useQuery: (reference: any, args: any) => {
@@ -34,11 +36,11 @@ vi.mock("convex/react", () => ({
     if (name === "ownerOnboarding:progress") return { jobId: null, propertyId: null, cleaner: null, invitation: null };
     if (name === "queries/billing:getCompanySubscription") {
       if (failure) throw failure;
-      return { subscriptionStatus: "active" };
+      return billing;
     }
     throw Error(`Unexpected query ${name}`);
   },
-  useAction: () => vi.fn(), useMutation: () => vi.fn(), usePaginatedQuery: () => ({}), useConvex: () => ({}),
+  useAction: (ref: any) => getFunctionName(ref) === "actions/subscriptionRecovery:getBillingRecovery" ? recovery.get : vi.fn(), useMutation: () => vi.fn(), usePaginatedQuery: () => ({}), useConvex: () => ({}),
 }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({
   t: (key: string) => key.split(".").reduce<any>((value, part) => value?.[part], language === "es" ? es : en) ?? key,
@@ -66,7 +68,7 @@ function suppressExpectedError(event: ErrorEvent) {
 beforeEach(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   localStorage.clear(); setStaffSessionToken(""); failure = null; calls.length = 0;
-  role = "owner"; language = "en";
+  role = "owner"; language = "en"; billing = { subscriptionStatus: "active" }; recovery.get.mockReset().mockResolvedValue({ kind: "support", companyName: "Existing company", trial: "unknown", trialDays: 0, graceExpiresAt: null, endsAt: null, restored: false, canManage: true, canResume: false, canCheckout: false, canCloseCheckout: false, pendingPlan: null, plans: [] });
   sessionState = "valid";
   onboardingFailure = undefined;
   preferences = { companyId: "company", cohort: "existing" };
@@ -76,7 +78,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await act(async () => root.unmount()); host.remove();
-  window.removeEventListener("error", suppressExpectedError); vi.restoreAllMocks();
+  window.removeEventListener("error", suppressExpectedError); vi.restoreAllMocks(); vi.unstubAllEnvs();
 });
 
 async function mount(path: string) {
@@ -239,5 +241,26 @@ describe("real App staff-auth boundary wiring", () => {
     expect(host.textContent).toContain("Billing unavailable");
     expect(host.querySelector('[data-testid="staff-sign-in"]')).toBeNull();
     expect(getStaffSessionToken()).toBe("synthetic-session");
+  });
+});
+
+ describe("owner billing recovery route isolation", () => {
+  it.each(["/billing/recovery", "/billing/success", "/billing/cancel", "/subscribe"])("opens and refreshes %s before subscription and onboarding guards", async path => {
+    setStaffSessionToken("synthetic-session"); billing = { subscriptionStatus: "canceled", eligibility: { workspaceAccessAllowed: false } };
+    const location = await mount(path);
+    expect(host.textContent).toContain("Existing company"); expect(recovery.get).toHaveBeenCalled();
+    expect(calls.some(name => name.startsWith("ownerOnboarding:") || name.startsWith("queries/dashboard:"))).toBe(false);
+    expect(location.history?.at(-1)).toBe(path);
+    await act(async () => location.navigate(path)); expect(host.textContent).toContain("Existing company");
+  });
+  it.each(["past_due", "unpaid", "canceled", undefined])("routes an owner with %s billing to recovery without a loop", async status => {
+    vi.stubEnv("DEV", false); setStaffSessionToken("synthetic-session"); billing = { subscriptionStatus: status, eligibility: { workspaceAccessAllowed: false } };
+    const location = await mount("/jobs"); expect(location.history?.at(-1)).toBe("/billing/recovery"); expect(host.textContent).toContain("Existing company"); expect(location.history!.length).toBeLessThan(5);
+  });
+  it("preserves existing sign-in recovery on a direct expired-session billing visit", async () => {
+    sessionState = "invalid"; setStaffSessionToken("expired"); await mount("/billing/recovery"); expect(host.querySelector('[data-testid="staff-sign-in"]')).not.toBeNull(); expect(recovery.get).not.toHaveBeenCalled();
+  });
+  it.each(["manager", "cleaner"] as const)("does not enter the owner recovery boundary as a %s", async currentRole => {
+    role = currentRole; setStaffSessionToken("synthetic-session"); await mount("/billing/recovery"); expect(recovery.get).not.toHaveBeenCalled();
   });
 });

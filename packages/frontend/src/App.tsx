@@ -39,6 +39,7 @@ import { FinancialOverviewPage } from "@/pages/owner/FinancialOverviewPage";
 import { SubscribePage } from "@/pages/owner/SubscribePage";
 import { BillingSuccessPage } from "@/pages/owner/BillingSuccessPage";
 import { BillingCancelPage } from "@/pages/owner/BillingCancelPage";
+import { SubscriptionRecoveryPage } from "@/pages/owner/SubscriptionRecoveryPage";
 import { PartnersPage } from "@/pages/owner/PartnersPage";
 import { RequestListPage } from "@/pages/owner/RequestListPage";
 import { RequestDetailPage } from "@/pages/owner/RequestDetailPage";
@@ -344,6 +345,8 @@ export default function App() {
           <Route path="/signup" component={SignupPage} />
           <Route path="/get-started" component={GetStartedPage} />
           <Route path="/setup" component={PostCheckoutSetupPage} />
+          <Route path="/billing/:rest"><Redirect to="/login?next=billing" /></Route>
+          <Route path="/subscribe"><Redirect to="/login?next=billing" /></Route>
           <Route path="/forgot-password" component={ForgotPasswordPage} />
           <Route path="/reset-password/:token" component={ResetPasswordPage} />
           <Route path="/invite/:token" component={AcceptInvitePage} />
@@ -366,6 +369,12 @@ export default function App() {
         </ErrorBoundary>
       </>
     );
+  }
+
+  // Owner-only billing is independent of operational eligibility and onboarding.
+  if (isOwner && ["/subscribe", "/billing/recovery", "/billing/success", "/billing/cancel"].includes(pathname)) {
+    return <ErrorBoundary recoverStaffSession><OfflineIndicator /><SubscriptionRecoveryPage
+      verifyReturn={pathname === "/billing/success"} canceled={pathname === "/billing/cancel"} /></ErrorBoundary>;
   }
 
   // --- GUARD 3: Authenticated but subscription data still loading ---
@@ -460,7 +469,7 @@ export default function App() {
                 <Route path="/billing/success" component={BillingSuccessPage} />
                 <Route path="/billing/cancel" component={BillingCancelPage} />
                 <Route>
-                  <Redirect to="/subscribe" />
+                  <Redirect to="/billing/recovery" />
                 </Route>
               </>
             )

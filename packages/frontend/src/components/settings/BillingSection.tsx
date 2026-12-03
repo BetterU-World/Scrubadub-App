@@ -420,6 +420,9 @@ export function BillingSection() {
                 ? "Administrar suscripción"
                 : "Manage Subscription"}
           </button>
+          <Link href="/billing/recovery" className="btn-secondary text-sm min-h-11 inline-flex items-center">
+            {es ? "Revisar y recuperar suscripción" : "Review subscription and recovery"}
+          </Link>
         </div>
       </div>
     </>

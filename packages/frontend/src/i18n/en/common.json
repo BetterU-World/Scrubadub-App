@@ -1,4 +1,73 @@
 {
+  "billingRecovery": {
+    "ownerOnly": "Subscription management is available to the business owner.",
+    "signOut": "Sign out",
+    "checking": "Checking your subscription…",
+    "choosePlan": "Choose a plan for your existing business",
+    "overLimit": "Your current active cleaner count exceeds this plan.",
+    "trialIncluded": "Your company is eligible for one standard 14-day trial. Review final billing terms in Checkout.",
+    "noTrial": "No new standard free trial is included. Review the recurring price and any approved promotion in Checkout.",
+    "startTrial": "Continue to trial Checkout",
+    "reactivate": "Continue to subscription Checkout",
+    "manage": "Manage billing and payments",
+    "resume": "Resume automatic renewal",
+    "continueCheckout": "Continue existing Checkout",
+    "closeCheckout": "Close pending Checkout",
+    "verify": "Check billing status",
+    "workspace": "Continue to workspace",
+    "records": "Your existing business records remain associated with this account.",
+    "support": "Contact support",
+    "error": "We could not verify or complete this billing action. Check your status, try again, or contact support. Do not start another purchase while payment is pending.",
+    "grace": "Verified grace deadline: {{date}}. Updating a payment method alone does not confirm payment or restore access.",
+    "ends": "Scheduled access ends {{date}}.",
+    "checkoutCanceled": "You returned without completing Checkout. An existing session may remain open; continue it or explicitly close it below.",
+    "accountFirst": "Create your business account or sign in before billing. Trial eligibility is verified securely for your company.",
+    "createAccount": "Create business account",
+    "existingAccount": "Sign in to your existing account",
+    "states": {
+      "complimentary": {
+        "title": "Your company has complimentary access",
+        "body": "No subscription purchase is required. Existing subscription management remains available if applicable."
+      },
+      "manage": {
+        "title": "Manage your SCRUB subscription",
+        "body": "Review billing, payment methods and invoices for your existing company."
+      },
+      "scheduled": {
+        "title": "Automatic renewal is scheduled to end",
+        "body": "Your subscription remains available through its verified end. You can resume renewal without replacing your subscription."
+      },
+      "past_due": {
+        "title": "Resolve your subscription payment",
+        "body": "We could not process your latest subscription payment. Review the existing payment and invoices to keep your access up to date."
+      },
+      "unpaid": {
+        "title": "Review your outstanding subscription",
+        "body": "Automatic collection may have stopped. Review existing invoices and payment options. Contact support if payment recovery is unavailable; another subscription will not settle this obligation."
+      },
+      "checkout": {
+        "title": "Continue with your existing business",
+        "body": "Choose an eligible plan to activate or reactivate the company already associated with your account."
+      },
+      "incomplete": {
+        "title": "Finish your existing payment",
+        "body": "Your initial subscription payment is incomplete. Continue its verified Checkout if available, or use billing support. A new subscription will not be created alongside it."
+      },
+      "pending": {
+        "title": "Your Checkout needs verification",
+        "body": "Continue or close the existing Checkout before starting another purchase. A return link alone does not confirm payment."
+      },
+      "verify": {
+        "title": "Checking your subscription",
+        "body": "We are verifying billing before offering another payment option. If verification remains unresolved, retry or contact support."
+      },
+      "support": {
+        "title": "Let us help verify your billing",
+        "body": "Your billing history or outstanding obligations need review before another subscription can be offered. Your company does not need to be recreated."
+      }
+    },
+    "restricted": "Your subscription is inactive. Resolve billing and verify eligibility to restore operational access to your existing business."
+  },
   "smartEstimates": {
     "title": "Smart Estimate",
     "build": "Build estimate",

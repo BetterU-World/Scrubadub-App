@@ -308,6 +308,11 @@ const stripeWebhook = httpAction(async (ctx, request) => {
             termsVersion: meta.subscriptionTermsVersion, disclosure: session.custom_text?.submit?.message, consentText: session.custom_text?.terms_of_service_acceptance?.message,
             stripeEventId: verifiedEvent.id, completedEventAt: verifiedEvent.created * 1000,
           });
+          if (meta.scrubCheckoutAttempt) await ctx.runMutation(internal.subscriptionRecovery.webhookCheckout, {
+            candidate: meta.scrubCheckoutAttempt, sessionId: session.id, customerId, subscriptionId,
+            fingerprint: meta.scrubCheckoutFingerprint ?? "", disclosure: session.custom_text.submit.message,
+            consentText: session.custom_text.terms_of_service_acceptance.message,
+          });
           if (process.env.SCRUB_ENABLE_SUBSCRIPTION_NOTICES === "true" && process.env.SCRUB_SUBSCRIPTION_EMAIL_OWNER === "scrub") {
             await ctx.scheduler.runAfter(0, internal.actions.subscriptionNotices.refresh, { subscriptionId, customerId, confirmation: true });
           }

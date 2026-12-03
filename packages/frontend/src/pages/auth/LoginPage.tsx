@@ -25,7 +25,9 @@ export function LoginPage() {
     setLoading(true);
     try {
       await signIn({ email, password });
-      window.location.assign("/");
+      const params = new URLSearchParams(window.location.search);
+      const plan = params.get("plan");
+      window.location.assign(params.get("next") === "billing" ? `/billing/recovery${plan === "solo" || plan === "team" || plan === "pro" ? `?plan=${plan}` : ""}` : "/");
     } catch (err: any) {
       setError(toSignInMessage(err, t));
     } finally {

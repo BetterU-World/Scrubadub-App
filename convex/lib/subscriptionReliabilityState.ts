@@ -26,6 +26,9 @@ export async function applyInvoiceEvidence(ctx: MutationCtx, company: Doc<"compa
   const nextWithProvenance = { ...next, failureEventId: provenance };
   if (!old) await ctx.db.insert("subscriptionPaymentEvidence", nextWithProvenance);
   else if (Object.entries(nextWithProvenance).some(([key, value]) => old[key as keyof typeof old] !== value)) await ctx.db.patch(old._id, nextWithProvenance);
+  if (evidence.establishesEntitlement && evidence.paidAt !== undefined &&
+      (company.subscriptionPriorPaidAt === undefined || evidence.paidAt < company.subscriptionPriorPaidAt))
+    await ctx.db.patch(company._id, { subscriptionPriorPaidAt: evidence.paidAt, billingRevision: (company.billingRevision ?? 0) + 1 });
   if (evidence.establishesEntitlement && evidence.paidAt !== undefined && company.stripeSubscriptionId === evidence.subscriptionId &&
       (established === undefined || evidence.paidAt < established)) {
     await ctx.db.patch(company._id, { subscriptionEntitlementEstablishedAt: evidence.paidAt });
