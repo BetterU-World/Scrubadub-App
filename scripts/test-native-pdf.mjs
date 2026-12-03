@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { fixtures } from "./fixtures/pdf-inspection/fixtures.mjs";
 import { fixturesV2 } from "./fixtures/pdf-inspection/fixtures-v2.mjs";
+import { fixturesV3 } from "./fixtures/pdf-inspection/fixtures-v3.mjs";
 
 const prepare = process.argv[2] === "--prepare";
 if (!prepare && (process.platform !== "linux" || !process.env.SCRUB_TEST_QPDF || !process.env.SCRUB_TEST_PYTHON)) {
@@ -25,12 +26,18 @@ try {
   await writeFile(path.join(directory, "policy-v2.py"), pdfPublicationPolicyV2);
   const v2Cases = await fixturesV2();
   await writeFile(path.join(directory, "cases-v2.json"), JSON.stringify(v2Cases.map(({ bytes, ...fixture }) => ({ ...fixture, data: bytes.toString("base64") }))));
+  const v3ModulePath = path.join(directory, "policy-v3.mjs");
+  await build({ entryPoints: ["packages/frontend/api/_pdfPublicationPolicyV3.ts"], outfile: v3ModulePath, bundle: true, platform: "node", format: "esm" });
+  const { pdfPublicationPolicyV3 } = await import(pathToFileURL(v3ModulePath).href);
+  await writeFile(path.join(directory, "policy-v3.py"), pdfPublicationPolicyV3);
+  const v3Cases = await fixturesV3();
+  await writeFile(path.join(directory, "cases-v3.json"), JSON.stringify(v3Cases.map(({ bytes, ...fixture }) => ({ ...fixture, data: bytes.toString("base64") }))));
   await copyFile("scripts/fixtures/pdf-inspection/native_runner.py", path.join(directory, "native_runner.py"));
   if (!prepare) {
     const result = spawnSync(process.env.SCRUB_TEST_PYTHON, [path.join(directory, "native_runner.py")], { env: process.env, encoding: "utf8", timeout: 90_000, maxBuffer: 64 * 1024 });
     if (result.status !== 0) throw new Error(result.stderr || "Native policy validation failed");
     const report = JSON.parse(result.stdout);
-    if (!report.exactLinuxLimits || report.v1Passed !== 31 || report.v2Documents !== v2Cases.length || report.v2Graph !== 9 || report.v2Faults !== 5 || report.results.length !== report.passed) throw new Error("Native validation did not execute every required case");
+    if (!report.exactLinuxLimits || report.v1Passed !== 31 || report.v2Documents !== v2Cases.length || report.v2Graph !== 9 || report.v2Faults !== 5 || report.v3Documents !== v3Cases.length || report.results.length !== report.passed) throw new Error("Native validation did not execute every required case");
     console.log(JSON.stringify(report));
   } else console.log("Prepared fictional-only native validation bundle");
 } finally {

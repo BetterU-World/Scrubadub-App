@@ -9,7 +9,7 @@ import { useCanonicalResourceUpload } from "@/components/documents/useCanonicalR
 import { resourceSiteUrl } from "@/components/documents/resourceModel";
 import { fetchResourceBlob } from "@/components/documents/resourceTransfer";
 import { OrderButtons } from "./MiniSiteSectionEditor";
-import { LEGACY_PUBLIC_PDF_BYTES, PDF_POLICY_V2 } from "@/lib/micrositePdfContract";
+import { LEGACY_PUBLIC_PDF_BYTES, PDF_POLICY_V2, PDF_POLICY_V3 } from "@/lib/micrositePdfContract";
 import type { PdfReason } from "@/lib/micrositePdfDiagnostics";
 
 const MiB = 1024 * 1024;
@@ -19,6 +19,7 @@ const errorKey = {
   PDF_RETRY_LIMIT: "retryLimit",
   PDF_CHECK_CAPACITY: "capacity",
   PDF_V2_UNAVAILABLE: "v2Unavailable",
+  PDF_V3_UNAVAILABLE: "v3Unavailable",
 } as const;
 
 export type PickerResource = {
@@ -26,7 +27,7 @@ export type PickerResource = {
   eligible: boolean; canRetry: boolean; designated: boolean; version?: string; approval?: string;
   state: "unchecked" | "checking" | "passed" | "rejected" | "unavailable";
   reason?: PdfReason;
-  inspectionPolicy?: string; canReinspect?: boolean;
+  inspectionPolicy?: string; canReinspect?: boolean; reinspectionPolicy?: typeof PDF_POLICY_V2 | typeof PDF_POLICY_V3;
 };
 
 export function MicrositeResourceFields({ sessionToken, entries, rows, published, uploadLimit = LEGACY_PUBLIC_PDF_BYTES, onChange }: {
@@ -186,6 +187,7 @@ export function MicrositeResourceFields({ sessionToken, entries, rows, published
           {t(row.inspectionPolicy === PDF_POLICY_V2 && row.reason === "UNSAFE_REFERENCE" ? "miniSiteResources.v2UnsafeReference"
             : `miniSiteResources.reasons.${row.reason ?? (row.state === "rejected" ? "LEGACY_REJECTION" : "CHECK_UNAVAILABLE")}`)}
         </p>}
+        {row?.inspectionPolicy === PDF_POLICY_V3 && <p className="text-xs text-gray-600">{t("miniSiteResources.policyV3")}</p>}
         {row?.inspectionPolicy === PDF_POLICY_V2 && <p className="text-xs text-gray-600">{t("miniSiteResources.policyV2")}</p>}
         {row && tooLargeToCheck(row) && <p className="text-sm text-gray-600">{t("miniSiteResources.privateTooLarge", { limit })}</p>}
         {row?.state === "unavailable" && !row.canRetry && <p className="text-sm text-gray-600">{t("miniSiteResources.retryLimit")}</p>}
@@ -210,14 +212,14 @@ export function MicrositeResourceFields({ sessionToken, entries, rows, published
         {row?.eligible && row.canReinspect && !tooLargeToCheck(row) && <div className="space-y-2">
           <p className="text-sm text-gray-600">{t("miniSiteResources.reinspectHelp")}</p>
           <button type="button" className="btn-secondary touch-target" disabled={busy}
-            onClick={() => void perform(() => request({ sessionToken, resourceId: row.id, designate: true, policy: PDF_POLICY_V2 }))}>
+            onClick={() => void perform(() => request({ sessionToken, resourceId: row.id, designate: true, policy: row.reinspectionPolicy ?? PDF_POLICY_V2 }))}>
             {t("miniSiteResources.reinspect")}
           </button>
         </div>}
         {row?.eligible && !tooLargeToCheck(row) && (row.state === "unchecked" || (row.state === "unavailable" && row.canRetry)) &&
           <button type="button" className="btn-secondary touch-target" disabled={busy}
             onClick={() => void perform(() => request({ sessionToken, resourceId: row.id, designate: true,
-              ...(row.inspectionPolicy === PDF_POLICY_V2 ? { policy: PDF_POLICY_V2 } : {}) }))}>
+              ...(row.inspectionPolicy === PDF_POLICY_V3 ? { policy: PDF_POLICY_V3 } : row.inspectionPolicy === PDF_POLICY_V2 ? { policy: PDF_POLICY_V2 } : {}) }))}>
             {t(row.state === "unavailable" ? "miniSiteResources.retryCheck" : "miniSiteResources.check")}
           </button>}
         {row?.eligible && row.version && !approved && <div className="space-y-2">
@@ -227,7 +229,7 @@ export function MicrositeResourceFields({ sessionToken, entries, rows, published
           <button type="button" className="btn-secondary touch-target" disabled={busy || acknowledged[entry.id] !== row.version}
             onClick={() => void perform(async () => {
               const approval = await approve({ sessionToken, resourceId: row.id, expectedVersion: row.version!, acknowledged: true,
-                ...(row.inspectionPolicy === PDF_POLICY_V2 ? { policy: PDF_POLICY_V2 } : {}) });
+                ...(row.inspectionPolicy === PDF_POLICY_V3 ? { policy: PDF_POLICY_V3 } : row.inspectionPolicy === PDF_POLICY_V2 ? { policy: PDF_POLICY_V2 } : {}) });
               change(entry.id, { approval });
             })}>{t("miniSiteResources.approve")}</button>
         </div>}

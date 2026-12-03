@@ -7,7 +7,7 @@ import type { Id } from "../../../../../convex/_generated/dataModel";
 import type { ResourceEntry } from "../../../../../convex/lib/micrositeResourcesModel";
 import { MicrositeResourceFields, type PickerResource } from "./MicrositeResourceFields";
 import { PDF_REASONS } from "@/lib/micrositePdfDiagnostics";
-import { PDF_POLICY_V2 } from "@/lib/micrositePdfContract";
+import { PDF_POLICY_V2, PDF_POLICY_V3 } from "@/lib/micrositePdfContract";
 import en from "@/i18n/en/common.json";
 import es from "@/i18n/es/common.json";
 
@@ -16,18 +16,18 @@ vi.mock("convex/react", () => ({ useMutation: (ref: Parameters<typeof getFunctio
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { resolvedLanguage: "en" } }) }));
 afterEach(() => vi.unstubAllGlobals());
 
-it("offers an explicit V2 reinspection of the existing resource without uploading, approving or changing entries", async () => {
+it.each([PDF_POLICY_V2,PDF_POLICY_V3] as const)("offers explicit %s reinspection without uploading, approving or changing entries", async policy => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
   const resourceId = "existing-pdf" as Id<"companyResources">, onChange = vi.fn();
-  const row: PickerResource = { id:resourceId,title:"Existing",filename:"guide.pdf",bytes:200,mime:"application/pdf",eligible:true,designated:true,canRetry:true,state:"rejected",canReinspect:true };
+  const row: PickerResource = { id:resourceId,title:"Existing",filename:"guide.pdf",bytes:200,mime:"application/pdf",eligible:true,designated:true,canRetry:true,state:"rejected",canReinspect:true,reinspectionPolicy:policy };
   const props = {sessionToken:"owner",entries:[{id:"guide",resourceId,title:"Guide",description:"",enabled:false}],published:[],rows:[row],onChange};
   request.mockClear(); approve.mockClear();
   try {
     await act(async()=>root.render(createElement(MicrositeResourceFields,props)));
     const button=[...host.querySelectorAll('button')].find(b=>b.textContent==='miniSiteResources.reinspect')!;
     await act(async()=>button.click());
-    expect(request).toHaveBeenCalledWith({sessionToken:"owner",resourceId,designate:true,policy:PDF_POLICY_V2});
+    expect(request).toHaveBeenCalledWith({sessionToken:"owner",resourceId,designate:true,policy});
     expect(approve).not.toHaveBeenCalled(); expect(onChange).not.toHaveBeenCalled();
     await act(async()=>root.render(createElement(MicrositeResourceFields,{...props,rows:[{...row,canReinspect:false}]})));
     expect(host.textContent).not.toContain('miniSiteResources.reinspectHelp');

@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { PDF_LIMITS, PDF_POLICY_V2, PDF_INSPECTOR } from "./lib/micrositePdfContract";
+import { PDF_LIMITS, PDF_POLICY_V2, PDF_POLICY_V3, PDF_INSPECTOR, PDF_INSPECTOR_V3 } from "./lib/micrositePdfContract";
 
 const sandbox = vi.hoisted(() => ({
   create: vi.fn(), stop: vi.fn(), runCommand: vi.fn(), writeFiles: vi.fn(),
@@ -30,6 +30,16 @@ async function call(authorization = `Bearer ${secret}`, extra = {}) {
   await handler(request as unknown as IncomingMessage, response as unknown as ServerResponse);
   return response;
 }
+
+it("requires a separate V3 dependency snapshot and binds the full parser identity",async()=>{
+  const fetch=vi.fn(async()=>new Response('%PDF-1.4',{headers:{'Content-Type':'application/pdf','Content-Length':'8','X-Inspection-Policy':PDF_POLICY_V3,'X-Inspection-Inspector':PDF_INSPECTOR_V3}}));vi.stubGlobal('fetch',fetch);
+  expect(JSON.parse((await call(undefined,{policy:PDF_POLICY_V3,inspector:PDF_INSPECTOR_V3})).value).status).toBe('unavailable');
+  expect(fetch).not.toHaveBeenCalled();expect(sandbox.create).not.toHaveBeenCalled();
+  vi.stubEnv('MICROSITE_PDF_V3_SNAPSHOT_ID','snap_v3');
+  expect(JSON.parse((await call(undefined,{policy:PDF_POLICY_V3,inspector:PDF_INSPECTOR_V3})).value)).toMatchObject({policy:PDF_POLICY_V3,inspector:PDF_INSPECTOR_V3,status:'passed'});
+  expect(sandbox.create.mock.calls[0][0].source.snapshotId).toBe('snap_v3');
+  expect(sandbox.runCommand.mock.calls[1][0].args.at(-1)).toContain('def c2pa_manifest');
+});
 
 it("selects V2 only with an explicit identity and a matching authorized transfer", async () => {
   const fetch = vi.fn(async (_url: unknown, _options?: RequestInit) => new Response("%PDF-1.4", { headers: { "Content-Type": "application/pdf", "Content-Length": "8", "X-Inspection-Policy": PDF_POLICY_V2, "X-Inspection-Inspector": PDF_INSPECTOR } }));

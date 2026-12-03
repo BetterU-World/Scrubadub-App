@@ -8,7 +8,7 @@ export const pdfDiagnostics = v.object({
   objectCount: v.optional(v.number()), nodeCount: v.optional(v.number()),
 });
 
-export { PDF_INSPECTOR, PDF_LIMITS, PDF_POLICY, PDF_POLICY_V2 } from "../../packages/frontend/src/lib/micrositePdfContract";
+export { PDF_INSPECTOR, PDF_LIMITS, PDF_POLICY, PDF_POLICY_V2, PDF_POLICY_V3 } from "../../packages/frontend/src/lib/micrositePdfContract";
 export const pdfJobStatus = v.union(v.literal("checking"), v.literal("passed"), v.literal("rejected"), v.literal("unavailable"));
 export const resourceEntryId = /^[a-zA-Z0-9_-]{1,64}$/;
 export const micrositeResources = v.array(v.object({

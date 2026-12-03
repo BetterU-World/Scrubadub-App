@@ -1,0 +1,11 @@
+{
+  "generator": "Official contentauth c2patool 0.29.0 / c2pa-rs 0.92.0",
+  "generatorReleaseSha256": "cc36c274a9a2cfc20f356d5d5c7f8b2c01e906e6550a45018d7fca0158cf5b8a",
+  "source": "Authored fictional Juniper PDF; upstream public test certificate; no timestamp service or remote manifest fetch",
+  "independentValidation": "claimSignature.validated, assertion.hashedURI.match, assertion.dataHash.match; signingCredential.untrusted (expected test certificate)",
+  "authenticityClaim": false,
+  "files": {
+    "fictional-signed.pdf": "b53a8322df362e3df78d5d1f890648eca98925664f604a7fe70a798c395c4dbb",
+    "fictional-manifest.c2pa": "2bccd4c64406831dce2e4676fa16092c2a4d81ea7ac9276acefaf5fb57a30ed4"
+  }
+}
