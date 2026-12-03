@@ -788,6 +788,7 @@ export default defineSchema({
     updatedByUserId: v.id("users"),
     lastUploadRequestId: v.string(),
     publicDesignation: v.optional(publicDesignation),
+    publicPdfCandidate: v.optional(publicDesignation),
   })
     .index("by_company_status_updated", ["companyId", "status", "updatedAt"])
     .index("by_company_upload_request", ["companyId", "lastUploadRequestId"])
@@ -1499,6 +1500,7 @@ export default defineSchema({
     .index("by_slug", ["slug"]),
 
   micrositePdfInspections: defineTable({
+    designationKey: v.optional(v.string()),
     companyId: v.id("companies"), resourceId: v.id("companyResources"), storageId: v.id("_storage"),
     policy: v.string(), inspector: v.string(), status: pdfJobStatus, checkedAt: v.number(),
     attempts: v.number(), nonce: v.optional(v.string()), leaseUntil: v.number(), claimed: v.optional(v.boolean()),

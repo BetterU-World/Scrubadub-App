@@ -1,9 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { parsePdfWorkerResult, pdfOwnerReason, readPdfWorkerResult, PDF_REASONS, validPdfDiagnostics } from "./micrositePdfDiagnostics";
-import { PDF_INSPECTOR, PDF_POLICY } from "./micrositePdfContract";
+import { PDF_INSPECTOR, PDF_POLICY, PDF_POLICY_V2 } from "./micrositePdfContract";
 const result = (extra = {}) => ({ policy: PDF_POLICY, inspector: PDF_INSPECTOR, status: "rejected", ...extra });
 
 describe("bounded inspection diagnostics", () => {
+  it("requires an exact supported identity and diagnostics for V2, without accepting V1 results as V2", () => {
+    const v2 = result({ policy: PDF_POLICY_V2, status: "passed", diagnostics: { version: 1, stage: "features" } });
+    expect(parsePdfWorkerResult(v2, PDF_POLICY_V2).status).toBe("passed");
+    for (const bad of [result({ status: "passed" }), { ...v2, policy: "unknown" }, { ...v2, inspector: "unknown" }, { ...v2, diagnostics: undefined }, { ...v2, diagnostics: { version: 1, stage: "features", reason: "ACTIVE_CONTENT" } }]) {
+      expect(parsePdfWorkerResult(bad, PDF_POLICY_V2).status).toBe("unavailable");
+    }
+    expect(parsePdfWorkerResult(v2).status).toBe("unavailable");
+  });
   it("accepts old workers without inventing a persisted reason", () => {
     expect(parsePdfWorkerResult(result())).toEqual({ status: "rejected" });
     expect(pdfOwnerReason("rejected")).toBe("LEGACY_REJECTION");

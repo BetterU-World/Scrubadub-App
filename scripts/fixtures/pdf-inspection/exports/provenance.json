@@ -1,0 +1,10 @@
+{
+  "generator": "ReportLab 4.4.9",
+  "fontSource": "https://github.com/google/fonts/tree/main/ofl/abel",
+  "vendorExports": false,
+  "fontSha256": "8809dcad25318225052f88333e208c5aad4adcb7b2c934c135735ec19aa410b4",
+  "files": {
+    "pricing-guide.pdf": "f0a05b6eb565063bbd57378cb18ca8be86b1466a48cd7b2bfceb3598f46f3c82",
+    "welcome-packet.pdf": "bf74ad17356bf4d3c7b1de92b7efe43e744382c7571cab97329907fe3c6045c9"
+  }
+}
