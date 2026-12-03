@@ -16,7 +16,7 @@ vi.mock("convex/react", () => ({ useMutation: (ref: Parameters<typeof getFunctio
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { resolvedLanguage: "en" } }) }));
 afterEach(() => vi.unstubAllGlobals());
 
-it.each([PDF_POLICY_V2,PDF_POLICY_V3])("offers explicit %s reinspection without uploading, approving or changing entries", async policy => {
+it.each([PDF_POLICY_V2,PDF_POLICY_V3] as const)("offers explicit %s reinspection without uploading, approving or changing entries", async policy => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
   const resourceId = "existing-pdf" as Id<"companyResources">, onChange = vi.fn();
