@@ -1,4 +1,12 @@
 import { v, type Infer } from "convex/values";
+import { PDF_REASONS, PDF_STAGES } from "../../packages/frontend/src/lib/micrositePdfDiagnostics";
+
+export const pdfReason = v.union(...PDF_REASONS.map(reason => v.literal(reason)));
+export const pdfDiagnostics = v.object({
+  version: v.literal(1), stage: v.union(...PDF_STAGES.map(stage => v.literal(stage))), reason: v.optional(pdfReason),
+  durationMs: v.optional(v.number()), inputBytes: v.optional(v.number()), outputBytes: v.optional(v.number()),
+  objectCount: v.optional(v.number()), nodeCount: v.optional(v.number()),
+});
 
 export { PDF_INSPECTOR, PDF_LIMITS, PDF_POLICY } from "../../packages/frontend/src/lib/micrositePdfContract";
 export const pdfJobStatus = v.union(v.literal("checking"), v.literal("passed"), v.literal("rejected"), v.literal("unavailable"));

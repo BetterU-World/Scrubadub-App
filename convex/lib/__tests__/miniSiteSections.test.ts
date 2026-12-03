@@ -169,6 +169,98 @@ describe("microsite section configuration", () => {
 });
 
 describe("canonical public PDFs", () => {
+  async function diagnosticFixture() {
+    const s = await fixture();
+    const text = "%PDF-1.4\nfictional\n%%EOF";
+    const storageId = await s.test.run(ctx => ctx.storage.store(new Blob([text])));
+    const resourceId = await s.test.run(ctx => ctx.db.insert("companyResources", {
+      companyId: s.companyId, storageId, title: "Fictional private PDF", originalFileName: "fictional.pdf", mimeType: "application/pdf", sizeBytes: text.length,
+      status: "active", createdAt: 1, updatedAt: 1, createdByUserId: s.owner.userId, updatedByUserId: s.owner.userId, lastUploadRequestId: "diagnostics",
+      publicDesignation: { storageId, key: "exact-version", changesAt: 1, policy: PDF_POLICY, inspector: PDF_INSPECTOR },
+    }));
+    const nonce = crypto.randomUUID();
+    const jobId = await s.test.run(ctx => ctx.db.insert("micrositePdfInspections", {
+      companyId: s.companyId, resourceId, storageId, policy: PDF_POLICY, inspector: PDF_INSPECTOR, status: "checking",
+      attempts: 1, checkedAt: Date.now(), leaseUntil: Date.now() + 120000, claimed: true, nonce,
+    }));
+    return { ...s, resourceId, jobId, nonce };
+  }
+
+  it("stores bounded rejection diagnostics, scopes owner reads and keeps rejected PDFs private", async () => {
+    const s = await diagnosticFixture();
+    await s.test.mutation(internal.micrositeResources.finish, { jobId: s.jobId, nonce: s.nonce, status: "rejected",
+      diagnostics: { version: 1, stage: "features", reason: "UNSUPPORTED_FORM", inputBytes: 25, objectCount: 6 } });
+    const [row] = await s.test.query(api.micrositeResources.list, { sessionToken: s.owner.sessionToken });
+    expect(row).toMatchObject({ state: "rejected", reason: "UNSUPPORTED_FORM" });
+    expect(await s.test.query(api.micrositeResources.list, { sessionToken: s.otherOwner.sessionToken, selected: [s.resourceId] })).toEqual([]);
+    await expect(s.test.query(api.micrositeResources.list, { sessionToken: "invalid" })).rejects.toThrow();
+    await expect(s.test.mutation(api.micrositeResources.approve, { sessionToken: s.owner.sessionToken, resourceId: s.resourceId,
+      expectedVersion: "exact-version", acknowledged: true })).rejects.toThrow();
+    expect((await s.test.query(api.queries.companySites.getBySlug, { slug: siteFields.slug }))?.resources).toBeUndefined();
+  });
+
+  it("leaves legacy reasons unstored and derives an honest display fallback", async () => {
+    const s = await diagnosticFixture();
+    await s.test.mutation(internal.micrositeResources.finish, { jobId: s.jobId, nonce: s.nonce, status: "rejected" });
+    expect(await s.test.run(ctx => ctx.db.get(s.jobId))).not.toHaveProperty("diagnostics");
+    expect(await s.test.query(api.micrositeResources.list, { sessionToken: s.owner.sessionToken })).toMatchObject([{ reason: "LEGACY_REJECTION" }]);
+  });
+
+  it("rejects oversized or contradictory internal measurements and classifies expired leases", async () => {
+    const s = await diagnosticFixture();
+    await s.test.mutation(internal.micrositeResources.finish, { jobId: s.jobId, nonce: s.nonce, status: "passed",
+      diagnostics: { version: 1, stage: "features", nodeCount: 999999 } });
+    expect(await s.test.run(ctx => ctx.db.get(s.jobId))).toMatchObject({ status: "unavailable", diagnostics: { reason: "CHECK_UNAVAILABLE" } });
+    await s.test.run(ctx => ctx.db.patch(s.jobId, { status: "checking", nonce: s.nonce, leaseUntil: Date.now() - 1 }));
+    await s.test.mutation(internal.micrositeResources.expireInspection, { jobId: s.jobId, nonce: "stale" });
+    expect(await s.test.run(ctx => ctx.db.get(s.jobId))).toMatchObject({ status: "checking" });
+    await s.test.mutation(internal.micrositeResources.expireInspection, { jobId: s.jobId, nonce: s.nonce });
+    expect(await s.test.run(ctx => ctx.db.get(s.jobId))).toMatchObject({ status: "unavailable", diagnostics: { stage: "lease", reason: "CHECK_TIMEOUT" } });
+  });
+
+  it("classifies replacement during inspection without authorizing the changed file", async () => {
+    const s = await diagnosticFixture();
+    await s.test.run(ctx => ctx.db.patch(s.resourceId, { publicDesignation: undefined }));
+    await s.test.mutation(internal.micrositeResources.finish, { jobId: s.jobId, nonce: s.nonce, status: "passed" });
+    expect(await s.test.run(ctx => ctx.db.get(s.jobId))).toMatchObject({ status: "unavailable", diagnostics: { reason: "VERSION_CHANGED" } });
+  });
+
+  it("clears transient diagnostics for a bounded retry and retains retry/capacity guards", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const s = await diagnosticFixture();
+      const finish = { jobId: s.jobId, nonce: s.nonce, status: "unavailable" as const,
+        diagnostics: { version: 1 as const, stage: "worker" as const, reason: "CHECK_TIMEOUT" as const } };
+      await s.test.mutation(internal.micrositeResources.finish, finish);
+      const request = { resourceId: s.resourceId, sessionToken: s.owner.sessionToken, designate: true as const };
+      await s.test.mutation(internal.micrositeResources.setInspectionSuspension, { suspended: true });
+      await expect(s.test.mutation(api.micrositeResources.requestInspection, request)).rejects.toThrow("PDF_CHECK_CAPACITY");
+      await s.test.mutation(internal.micrositeResources.setInspectionSuspension, { suspended: false });
+      await s.test.mutation(api.micrositeResources.requestInspection, request);
+      const job = (await s.test.run(ctx => ctx.db.get(s.jobId)))!;
+      expect(job).toMatchObject({ status: "checking", attempts: 2, claimed: false });
+      expect(job).not.toHaveProperty("diagnostics");
+      await s.test.run(ctx => ctx.db.patch(s.jobId, { claimed: true }));
+      await s.test.mutation(internal.micrositeResources.finish, { ...finish, nonce: job.nonce! });
+      await expect(s.test.mutation(api.micrositeResources.requestInspection, request)).rejects.toThrow("PDF_RETRY_LIMIT");
+    } finally { vi.useRealTimers(); }
+  });
+
+  it.each([
+    [{ status: "rejected" }, "rejected", "LEGACY_REJECTION"],
+    [{ status: "passed" }, "passed", undefined],
+    [{ status: "rejected", diagnostics: { version: 1, stage: "features", reason: "UNSUPPORTED_FEATURE" } }, "rejected", "UNSUPPORTED_FEATURE"],
+    [{ status: "passed", diagnostics: { version: 1, stage: "features", reason: "ACTIVE_CONTENT" } }, "unavailable", "CHECK_UNAVAILABLE"],
+    [{ status: "passed", raw: "untrusted parser text" }, "unavailable", "CHECK_UNAVAILABLE"],
+  ] as const)("accepts compatible worker contracts and fails closed on malformed responses %#", async (payload, status, reason) => {
+    const s = await diagnosticFixture();
+    vi.stubEnv("MICROSITE_PDF_WORKER_URL", "https://worker.example.test/api/microsite-pdf-inspect");
+    vi.stubEnv("MICROSITE_PDF_WORKER_KEY", "fictional-worker-credential-at-least-32-characters");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ policy: PDF_POLICY, inspector: PDF_INSPECTOR, ...payload }))));
+    await s.test.action(internal.micrositeResources.inspect, { jobId: s.jobId, nonce: s.nonce });
+    const [row] = await s.test.query(api.micrositeResources.list, { sessionToken: s.owner.sessionToken });
+    expect(row.state).toBe(status); expect(row.reason).toBe(reason);
+  });
   it("reselects a currently approved version and revokes both its public projection and old download URL", async () => {
     vi.stubEnv("CONVEX_SITE_URL", "https://test.convex.site");
     const { test, owner, otherOwner, companyId } = await fixture();

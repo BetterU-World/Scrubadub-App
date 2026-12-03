@@ -59,7 +59,7 @@ it.skipIf(!qpdf || !python)("checks real QPDF 12.4.2 and the guest policy agains
     const check = (name: string, data: Buffer, outcome: string) => {
       writeFileSync(input, data);
       const started = performance.now();
-      expect(execFileSync(python!, [policy], { encoding: "utf8", timeout: 12_000 }).trim(), name).toBe(outcome);
+      expect(JSON.parse(execFileSync(python!, [policy], { encoding: "utf8", timeout: 12_000 })).status, name).toBe(outcome);
       if (process.env.SCRUB_TEST_PDF_TIMINGS === "true") {
         console.info(`${name}: ${data.length} bytes, ${Math.round(performance.now() - started)} ms`);
       }

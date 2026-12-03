@@ -2038,6 +2038,20 @@
     }
   },
   "miniSiteResources": {
+    "reasons": {
+      "PASSWORD_PROTECTED": "Este PDF está cifrado o protegido con contraseña. La copia privada no cambió. Usa una copia sin protección que tengas autorización para compartir.",
+      "ACTIVE_CONTENT": "Este PDF contiene scripts, acciones automáticas u otras acciones no permitidas por la revisión de publicación. Contacta a soporte para obtener ayuda con una copia pública segura.",
+      "EMBEDDED_FILES": "Este PDF contiene archivos adjuntos o asociados. La revisión actual no los admite. Contacta a soporte antes de cambiar el original.",
+      "UNSAFE_REFERENCE": "Este PDF contiene enlaces o referencias de archivo no compatibles con la revisión actual, incluidos enlaces comunes. Esto no significa que el documento sea malicioso. Contacta a soporte.",
+      "UNSUPPORTED_FORM": "Este PDF contiene funciones de formulario aún no compatibles con las descargas públicas. El documento privado no cambió. Contacta a soporte para conocer las opciones.",
+      "UNSUPPORTED_FEATURE": "Este PDF usa una función o genera una advertencia no compatible con la revisión actual. Esto no significa que sea malicioso. Contacta a soporte; no necesitas recrearlo para pedir ayuda.",
+      "MALFORMED_PDF": "La revisión no pudo verificar la estructura del PDF. Conserva el original y contacta a soporte para identificar el problema.",
+      "DOCUMENT_LIMIT": "Este PDF supera un límite de complejidad o de salida de la revisión, aunque su tamaño esté permitido. Conserva el original y contacta a soporte.",
+      "CHECK_TIMEOUT": "Se agotó el tiempo de revisión. El PDF sigue siendo privado. Reinténtalo cuando esté disponible; si vuelve a ocurrir, contacta a soporte.",
+      "CHECK_UNAVAILABLE": "La revisión no terminó porque el servicio no estaba disponible o falló. El PDF sigue siendo privado. Reinténtalo cuando esté disponible.",
+      "VERSION_CHANGED": "La versión del documento cambió o dejó de estar disponible durante la revisión. Actualiza la página y revisa la versión actual antes de aprobarla.",
+      "LEGACY_REJECTION": "Una revisión anterior rechazó esta versión sin registrar un motivo específico. La causa es desconocida. Contacta a soporte; no es necesario volver a subir el mismo archivo para investigarlo."
+    },
     "stepSelect": "Sube o selecciona un PDF.",
     "stepCheck": "Haz clic en Revisar documento y espera el resultado. El PDF sigue siendo privado.",
     "stepApprove": "Cuando pase la revisión, marca la confirmación de descarga pública y haz clic en Aprobar esta versión.",
@@ -2081,7 +2095,7 @@
     "unchecked": "Privado: haz clic en Revisar documento a continuación.",
     "checking": "Revisando el documento. Puedes salir de esta página.",
     "passed": "Pasó la revisión, pero el PDF sigue siendo privado. Marca la confirmación a continuación y haz clic en Aprobar esta versión. Luego guarda tu sitio.",
-    "rejected": "Este PDF no se puede publicar. Comprueba que se abre sin contraseña y exporta un PDF estático más sencillo, sin enlaces, formularios ni archivos adjuntos.",
+    "rejected": "Esta versión del PDF no pasó la revisión de publicación y sigue siendo privada.",
     "unavailable": "La revisión agotó el tiempo de espera o no pudo completarse. Inténtalo de nuevo cuando esté disponible. El documento sigue siendo privado.",
     "actionFailed": "No se pudo completar esta acción. Revisa el documento o vuelve a intentarlo más tarde.",
     "download": "Descargar {{title}} en PDF",

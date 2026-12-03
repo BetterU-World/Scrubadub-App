@@ -2037,6 +2037,20 @@
     }
   },
   "miniSiteResources": {
+    "reasons": {
+      "PASSWORD_PROTECTED": "This PDF is encrypted or password-protected. Its private copy is unchanged. Use an unprotected copy you are authorized to share.",
+      "ACTIVE_CONTENT": "This PDF contains scripts, automatic actions, or other actions the publication check does not allow. Contact support for help with a safe public copy.",
+      "EMBEDDED_FILES": "This PDF contains attached or associated files. The current publication check does not support these. Contact support before changing your original.",
+      "UNSAFE_REFERENCE": "This PDF contains links or file references that the current publication check does not support, including ordinary hyperlinks. This does not mean the document is malicious. Contact support.",
+      "UNSUPPORTED_FORM": "This PDF contains form functionality that public downloads do not support yet. Your private document is unchanged. Contact support for options.",
+      "UNSUPPORTED_FEATURE": "This PDF uses a feature or produces a warning that the current publication check does not support. This does not mean it is malicious. Contact support; you do not need to recreate it to ask for help.",
+      "MALFORMED_PDF": "The check could not verify this PDF’s structure. Keep the original and contact support for help identifying the problem.",
+      "DOCUMENT_LIMIT": "This PDF exceeds a document complexity or inspection-output limit, even if its file size is allowed. Keep the original and contact support.",
+      "CHECK_TIMEOUT": "The check ran out of time. The PDF remains private. Retry when available; if it happens again, contact support.",
+      "CHECK_UNAVAILABLE": "Document checking could not finish because the inspection service was unavailable or failed. The PDF remains private. Retry when available.",
+      "VERSION_CHANGED": "The document version changed or became unavailable during inspection. Refresh and check the current version before approving it.",
+      "LEGACY_REJECTION": "An earlier check rejected this version without recording a specific reason. The cause is unknown. Contact support; uploading the same file again is not required for investigation."
+    },
     "stepSelect": "Upload or select a PDF.",
     "stepCheck": "Click Check document and wait for the result. The PDF stays private.",
     "stepApprove": "After the check passes, tick the public-download acknowledgment and click Approve this version.",
@@ -2080,7 +2094,7 @@
     "unchecked": "Private — next, click Check document below.",
     "checking": "Checking document. You can leave this page.",
     "passed": "Check passed, but this PDF is still private. Next, tick the acknowledgment below and click Approve this version. Then save your site.",
-    "rejected": "This PDF cannot be published. Check that it opens without a password, then export a simpler, static PDF without links, forms, or attachments.",
+    "rejected": "This PDF version did not pass the publication check and remains private.",
     "unavailable": "The check timed out or could not finish. Try again when available. The document stays private.",
     "actionFailed": "This action could not be completed. Check the document or try again later.",
     "download": "Download {{title}} as PDF",

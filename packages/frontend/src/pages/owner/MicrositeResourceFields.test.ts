@@ -6,11 +6,30 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { Id } from "../../../../../convex/_generated/dataModel";
 import type { ResourceEntry } from "../../../../../convex/lib/micrositeResourcesModel";
 import { MicrositeResourceFields, type PickerResource } from "./MicrositeResourceFields";
+import { PDF_REASONS } from "@/lib/micrositePdfDiagnostics";
+import en from "@/i18n/en/common.json";
+import es from "@/i18n/es/common.json";
 
 const { approve, request } = vi.hoisted(() => ({ approve: vi.fn(), request: vi.fn() }));
 vi.mock("convex/react", () => ({ useMutation: (ref: Parameters<typeof getFunctionName>[0]) => getFunctionName(ref) === "micrositeResources:approve" ? approve : request, useAction: () => vi.fn() }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { resolvedLanguage: "en" } }) }));
 afterEach(() => vi.unstubAllGlobals());
+
+it.each([...PDF_REASONS, undefined])("shows actionable owner guidance for %s without changing approval controls", async reason => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+  const resourceId = "pdf" as Id<"companyResources">;
+  try {
+    await act(async () => root.render(createElement(MicrositeResourceFields, {
+      sessionToken: "owner", entries: [{ id: "guide", resourceId, title: "Guide", description: "", enabled: true }], published: [], onChange: vi.fn(),
+      rows: [{ id: resourceId, title: "Guide", filename: "guide.pdf", bytes: 200, mime: "application/pdf", eligible: true, designated: true,
+        canRetry: true, state: "rejected", reason }],
+    })));
+    expect(host.textContent).toContain("miniSiteResources.reasons." + (reason ?? "LEGACY_REJECTION"));
+    expect(host.textContent).not.toContain("miniSiteResources.approve");
+    if (reason) for (const locale of [en, es]) expect(locale.miniSiteResources.reasons[reason].length).toBeGreaterThan(30);
+  } finally { await act(async () => root.unmount()); host.remove(); }
+});
 
 it.each(["passed", "unchecked", "checking", "rejected", "unavailable"] as const)("selects a %s PDF without losing a current public approval or granting a new one", async state => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

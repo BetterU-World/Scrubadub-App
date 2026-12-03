@@ -6,7 +6,8 @@ import { checkRateLimit } from "./lib/rateLimit";
 import { approvedResource, currentDesignation, eligibleResource, fileInspection, publicPdfInspectionMaxBytes } from "./lib/micrositeResources";
 import { miniSiteSectionEnabled } from "./lib/miniSiteSections";
 import { isMiniSitePublished, validMiniSiteSlug } from "./lib/miniSiteSeo";
-import { PDF_INSPECTOR, PDF_LIMITS, PDF_POLICY, resourceEntryId } from "./lib/micrositeResourcesModel";
+import { PDF_INSPECTOR, PDF_LIMITS, PDF_POLICY, resourceEntryId, pdfDiagnostics, pdfReason } from "./lib/micrositeResourcesModel";
+import { pdfOwnerReason, pdfUnavailable, readPdfWorkerResult, validPdfDiagnostics } from "../packages/frontend/src/lib/micrositePdfDiagnostics";
 
 const resourceId = v.id("companyResources");
 const jobId = v.id("micrositePdfInspections");
@@ -28,6 +29,7 @@ export const list = query({
     eligible: v.boolean(), designated: v.boolean(), canRetry: v.boolean(),
     version: v.optional(v.string()), approval: v.optional(v.string()),
     state: v.union(v.literal("unchecked"), v.literal("checking"), outcome),
+    reason: v.optional(pdfReason),
   })),
   handler: async (ctx, { sessionToken, selected }) => {
     const owner = await requireOwnerSession(ctx, sessionToken);
@@ -47,9 +49,12 @@ export const list = query({
       const eligible = withinPolicy && (resource.sizeBytes <= maxBytes || inspection !== null);
       const state = inspection?.status === "checking" && inspection.leaseUntil <= Date.now()
         ? "unavailable" as const : inspection?.status ?? "unchecked" as const;
+      const reason = inspection?.status === "checking" && state === "unavailable" ? "CHECK_TIMEOUT" as const
+        : pdfOwnerReason(state, inspection?.diagnostics);
       return {
         id: resource._id, title: resource.title, filename: resource.originalFileName, mime: resource.mimeType,
         bytes: resource.sizeBytes, eligible, designated, state, canRetry: !inspection || inspection.attempts < PDF_LIMITS.attempts,
+        ...(reason ? { reason } : {}),
         ...(designated && state === "passed" ? { version: resource.publicDesignation?.key, approval: resource.publicDesignation?.approval } : {}),
       };
     }));
@@ -89,7 +94,7 @@ export const requestInspection = mutation({
     else await ctx.db.insert("micrositePdfUsage", { key: "global", day, launches, suspended: false });
     const nonce = crypto.randomUUID();
     const run = { status: "checking" as const, nonce, leaseUntil: now + PDF_LIMITS.leaseMs, claimed: false,
-      checkedAt: now, attempts: (current?.attempts ?? 0) + 1 };
+      checkedAt: now, attempts: (current?.attempts ?? 0) + 1, diagnostics: undefined };
     const id = current?._id ?? await ctx.db.insert("micrositePdfInspections", {
       ...run, companyId: owner.companyId, resourceId: resource._id, storageId: resource.storageId,
       policy: PDF_POLICY, inspector: PDF_INSPECTOR,
@@ -146,15 +151,17 @@ export const claimTransfer = internalMutation({
 });
 
 export const finish = internalMutation({
-  args: { jobId, nonce: v.string(), status: outcome }, returns: v.null(),
+  args: { jobId, nonce: v.string(), status: outcome, diagnostics: v.optional(pdfDiagnostics) }, returns: v.null(),
   handler: async (ctx, args) => {
     const job = await ctx.db.get(args.jobId);
     if (!job || job.status !== "checking" || job.nonce !== args.nonce || job.leaseUntil <= Date.now()) return null;
     const resource = await ctx.db.get(job.resourceId);
     const current = eligibleResource(resource, job.companyId) && resource.storageId === job.storageId &&
       !!currentDesignation(resource);
-    await ctx.db.patch(job._id, { status: current && job.claimed ? args.status : "unavailable",
-      checkedAt: Date.now(), leaseUntil: 0, nonce: undefined });
+    const result = !current ? pdfUnavailable("version", "VERSION_CHANGED") : !job.claimed ? pdfUnavailable("transfer")
+      : args.diagnostics !== undefined && !validPdfDiagnostics(args.status, args.diagnostics) ? pdfUnavailable()
+      : { status: args.status, diagnostics: args.diagnostics };
+    await ctx.db.patch(job._id, { ...result, checkedAt: Date.now(), leaseUntil: 0, nonce: undefined });
     return null;
   },
 });
@@ -164,7 +171,7 @@ export const expireInspection = internalMutation({
   handler: async (ctx, args) => {
     const job = await ctx.db.get(args.jobId);
     if (job?.status === "checking" && job.nonce === args.nonce && job.leaseUntil <= Date.now()) {
-      await ctx.db.patch(job._id, { status: "unavailable", nonce: undefined, checkedAt: Date.now(), leaseUntil: 0 });
+      await ctx.db.patch(job._id, { ...pdfUnavailable("lease", "CHECK_TIMEOUT"), nonce: undefined, checkedAt: Date.now(), leaseUntil: 0 });
     }
     return null;
   },
@@ -173,26 +180,23 @@ export const expireInspection = internalMutation({
 export const inspect = internalAction({
   args: { jobId, nonce: v.string() }, returns: v.null(),
   handler: async (ctx, args): Promise<null> => {
-    let status: Infer<typeof outcome> = "unavailable";
+    let result: { status: Infer<typeof outcome>; diagnostics?: Infer<typeof pdfDiagnostics> } = pdfUnavailable();
+    const controller = new AbortController();
     try {
       const target = new URL(process.env.MICROSITE_PDF_WORKER_URL ?? "");
       const key = process.env.MICROSITE_PDF_WORKER_KEY;
       if (target.protocol !== "https:" || target.pathname !== "/api/microsite-pdf-inspect" || !key || key.length < 32) throw new Error("Worker unavailable");
-      const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 55_000);
       try {
         const response = await fetch(target, {
           method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
           body: JSON.stringify(args), redirect: "error", signal: controller.signal,
         });
-        if (response.ok) {
-          const value = await response.json();
-          if (value?.policy === PDF_POLICY && value?.inspector === PDF_INSPECTOR &&
-            (value.status === "passed" || value.status === "rejected")) status = value.status;
-        }
+        result = await readPdfWorkerResult(response);
+        if (controller.signal.aborted) result = pdfUnavailable("worker", "CHECK_TIMEOUT");
       } finally { clearTimeout(timer); }
-    } catch { /* A transport or configuration error leaves the PDF private. */ }
-    await ctx.runMutation(internal.micrositeResources.finish, { ...args, status });
+    } catch { result = pdfUnavailable("worker", controller.signal.aborted ? "CHECK_TIMEOUT" : "CHECK_UNAVAILABLE"); }
+    await ctx.runMutation(internal.micrositeResources.finish, { ...args, ...result });
     return null;
   },
 });

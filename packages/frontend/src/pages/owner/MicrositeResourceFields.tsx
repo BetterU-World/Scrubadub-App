@@ -10,6 +10,7 @@ import { resourceSiteUrl } from "@/components/documents/resourceModel";
 import { fetchResourceBlob } from "@/components/documents/resourceTransfer";
 import { OrderButtons } from "./MiniSiteSectionEditor";
 import { LEGACY_PUBLIC_PDF_BYTES } from "@/lib/micrositePdfContract";
+import type { PdfReason } from "@/lib/micrositePdfDiagnostics";
 
 const MiB = 1024 * 1024;
 const errorKey = {
@@ -23,6 +24,7 @@ export type PickerResource = {
   id: Id<"companyResources">; title: string; filename: string; bytes: number; mime: string;
   eligible: boolean; canRetry: boolean; designated: boolean; version?: string; approval?: string;
   state: "unchecked" | "checking" | "passed" | "rejected" | "unavailable";
+  reason?: PdfReason;
 };
 
 export function MicrositeResourceFields({ sessionToken, entries, rows, published, uploadLimit = LEGACY_PUBLIC_PDF_BYTES, onChange }: {
@@ -178,6 +180,9 @@ export function MicrositeResourceFields({ sessionToken, entries, rows, published
         <legend className="max-w-full break-words px-1 font-semibold">{row?.title ?? entry.title}</legend>
         {row && <p className="text-xs text-gray-600 [overflow-wrap:anywhere]">{row.filename} · {sizeLabel(row.bytes)}</p>}
         <p className={`rounded-lg p-3 text-sm ${approved ? "bg-green-50 text-green-900" : "bg-amber-50 text-amber-950"}`} aria-live="polite">{t(`miniSiteResources.${status}`)}</p>
+        {row && (row.state === "rejected" || row.state === "unavailable") && <p className="text-sm text-gray-700" role="status">
+          {t(`miniSiteResources.reasons.${row.reason ?? (row.state === "rejected" ? "LEGACY_REJECTION" : "CHECK_UNAVAILABLE")}`)}
+        </p>}
         {row && tooLargeToCheck(row) && <p className="text-sm text-gray-600">{t("miniSiteResources.privateTooLarge", { limit })}</p>}
         {row?.state === "unavailable" && !row.canRetry && <p className="text-sm text-gray-600">{t("miniSiteResources.retryLimit")}</p>}
         <div className="flex flex-wrap items-center gap-2">
