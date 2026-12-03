@@ -1,0 +1,31 @@
+import { build } from "esbuild";
+import { mkdtemp, writeFile, copyFile, rm, mkdir } from "node:fs/promises";
+import path from "node:path";
+import os from "node:os";
+import { pathToFileURL } from "node:url";
+import { spawnSync } from "node:child_process";
+import { fixtures } from "./fixtures/pdf-inspection/fixtures.mjs";
+
+const prepare = process.argv[2] === "--prepare";
+if (!prepare && (process.platform !== "linux" || !process.env.SCRUB_TEST_QPDF || !process.env.SCRUB_TEST_PYTHON)) {
+  throw new Error("Required native validation needs Linux, SCRUB_TEST_QPDF and SCRUB_TEST_PYTHON; skipping is forbidden");
+}
+const directory = prepare ? path.resolve(process.argv[3]) : await mkdtemp(path.join(os.tmpdir(), "scrub-native-pdf-"));
+await mkdir(directory, { recursive: true });
+try {
+  const modulePath = path.join(directory, "policy.mjs");
+  await build({ entryPoints: ["packages/frontend/api/_pdfPublicationPolicy.ts"], outfile: modulePath, bundle: true, platform: "node", format: "esm" });
+  const { pdfPublicationPolicy } = await import(pathToFileURL(modulePath).href);
+  await writeFile(path.join(directory, "policy.py"), pdfPublicationPolicy);
+  await writeFile(path.join(directory, "cases.json"), JSON.stringify((await fixtures()).map(({ bytes, ...fixture }) => ({ ...fixture, data: bytes.toString("base64") }))));
+  await copyFile("scripts/fixtures/pdf-inspection/native_runner.py", path.join(directory, "native_runner.py"));
+  if (!prepare) {
+    const result = spawnSync(process.env.SCRUB_TEST_PYTHON, [path.join(directory, "native_runner.py")], { env: process.env, encoding: "utf8", timeout: 90_000, maxBuffer: 64 * 1024 });
+    if (result.status !== 0) throw new Error(result.stderr || "Native policy validation failed");
+    const report = JSON.parse(result.stdout);
+    if (!report.exactLinuxLimits || report.passed !== 29 || report.results.length !== 29) throw new Error("Native validation did not execute every required case");
+    console.log(JSON.stringify(report));
+  } else console.log("Prepared fictional-only native validation bundle");
+} finally {
+  if (!prepare && directory.startsWith(path.resolve(os.tmpdir()) + path.sep)) await rm(directory, { recursive: true, force: true });
+}

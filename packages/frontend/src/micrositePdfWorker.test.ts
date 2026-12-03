@@ -20,7 +20,7 @@ beforeEach(() => {
   sandbox.create.mockResolvedValue({ ...sandbox, networkPolicy: "deny-all", persistent: false });
   sandbox.stop.mockResolvedValue(undefined);
   sandbox.runCommand.mockResolvedValueOnce({ exitCode: 0, stdout: async () => "qpdf version 12.4.2\n" });
-  sandbox.runCommand.mockResolvedValue({ exitCode: 0, stdout: async () => "passed\n" });
+  sandbox.runCommand.mockResolvedValue({ exitCode: 0, stdout: async () => JSON.stringify({ status: "passed", diagnostics: { version: 1, stage: "features" } }) });
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
@@ -46,7 +46,7 @@ it("transfers one exact file only after the disposable deny-all sandbox is confi
     headers: { "Content-Type": "application/pdf", "Content-Length": String(data.length) },
   })));
   const result = await call();
-  expect(JSON.parse(result.value)).toEqual({ policy: "static-pdf-v1", inspector: "qpdf-12.4.2", status: "passed" });
+  expect(JSON.parse(result.value)).toMatchObject({ policy: "static-pdf-v1", inspector: "qpdf-12.4.2", status: "passed", diagnostics: { version: 1, stage: "features" } });
   expect(sandbox.create).toHaveBeenCalledWith({
     source: { type: "snapshot", snapshotId: "snap_fixture" }, resources: { vcpus: 1 },
     timeout: 35000, networkPolicy: "deny-all", persistent: false, ports: [], mounts: {}, env: {},
@@ -95,11 +95,28 @@ it("cancels an overlong response even when its first chunk fills the declared le
   expect(sandbox.create).not.toHaveBeenCalled();
 });
 
-it("fails closed on inspector timeout and stops the disposable sandbox", async () => {
-  sandbox.runCommand.mockResolvedValue({ exitCode: 124 });
+it.each([[124, "CHECK_TIMEOUT"], [137, "CHECK_UNAVAILABLE"]])("classifies outer process exit %i and stops the disposable sandbox", async (exitCode, reason) => {
+  sandbox.runCommand.mockResolvedValue({ exitCode });
   vi.stubGlobal("fetch", vi.fn(async () => new Response("test", {
     headers: { "Content-Type": "application/pdf", "Content-Length": "4" },
   })));
-  expect(JSON.parse((await call()).value).status).toBe("unavailable");
+  const result = JSON.parse((await call()).value);
+  expect(result.status).toBe("unavailable");
+  expect(result.diagnostics.reason).toBe(reason);
+  expect(sandbox.stop).toHaveBeenCalledOnce();
+});
+
+it.each([
+  "passed", "not-json", JSON.stringify({ status: "passed" }),
+  JSON.stringify({ status: "passed", diagnostics: { version: 1, stage: "features", reason: "ACTIVE_CONTENT" } }),
+  JSON.stringify({ status: "rejected", diagnostics: { version: 1, stage: "features", reason: "unknown" } }),
+  JSON.stringify({ status: "passed", diagnostics: { version: 1, stage: "features" }, stderr: "private parser data" }),
+  "x".repeat(2049),
+])("fails closed and emits no raw guest output for malformed guest response %#", async output => {
+  sandbox.runCommand.mockResolvedValue({ exitCode: 0, stdout: async () => output });
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("%PDF-1.4", { headers: { "Content-Type": "application/pdf", "Content-Length": "8" } })));
+  const result = JSON.parse((await call()).value);
+  expect(result).toMatchObject({ status: "unavailable", diagnostics: { reason: "CHECK_UNAVAILABLE" } });
+  expect(JSON.stringify(result)).not.toContain("private parser data");
   expect(sandbox.stop).toHaveBeenCalledOnce();
 });

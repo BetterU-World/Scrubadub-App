@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { Sandbox } from "@vercel/sandbox";
 import { pdfPublicationPolicy } from "./_pdfPublicationPolicy.js";
 import { PDF_INSPECTOR, PDF_LIMITS, PDF_POLICY } from "../src/lib/micrositePdfContract.js";
+import { parsePdfWorkerResult, pdfUnavailable, type PdfStage } from "../src/lib/micrositePdfDiagnostics.js";
 
 const requestId = /^[a-z0-9]{20,64}$/;
 const nonceId = /^[0-9a-f-]{36}$/;
@@ -47,7 +48,8 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
     return;
   }
   let sandbox: Awaited<ReturnType<typeof Sandbox.create>> | undefined;
-  let status = "unavailable";
+  let result: ReturnType<typeof parsePdfWorkerResult> = pdfUnavailable();
+  let stage: PdfStage = "worker";
   try {
     if (Number(req.headers["content-length"]) > 1024) throw new Error("Invalid job");
     const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
@@ -60,11 +62,13 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
     // Load the SDK only for a validated worker request. Previews can reject requests without its Node runtime flag.
     const { Sandbox } = await import("@vercel/sandbox");
     // Claim the authorized generation before launching any metered sandbox.
+    stage = "transfer";
     const file = await fetch(new URL("/internal/microsite-pdf", site), {
       headers: { Authorization: `Bearer ${key}`, "X-Inspection-Job": body.jobId, "X-Inspection-Nonce": body.nonce },
       redirect: "error", signal: AbortSignal.timeout(8_000),
     });
     const input = await boundedBytes(file);
+    stage = "worker";
     sandbox = await Sandbox.create({
       source: { type: "snapshot", snapshotId }, resources: { vcpus: 1 }, timeout: 35_000,
       networkPolicy: "deny-all", persistent: false, ports: [], mounts: {}, env: {},
@@ -78,13 +82,21 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
       args: ["--kill-after=1s", "12s", "prlimit", "--as=402653184", "--core=0", "--", "python3", "-c", pdfPublicationPolicy],
     });
     if (command.exitCode === 0) {
-      const result = (await command.stdout()).trim();
-      if (result === "passed" || result === "rejected") status = result;
-    }
-  } catch { /* Fail closed and avoid emitting guest or document diagnostics. */ }
+      const output = await command.stdout();
+      if (Buffer.byteLength(output) <= 2048) {
+        const guest = JSON.parse(output);
+        if (guest && typeof guest === "object" && !Array.isArray(guest) && guest.diagnostics !== undefined &&
+          Object.keys(guest).every(key => ["status", "diagnostics"].includes(key))) {
+          result = parsePdfWorkerResult({ policy: PDF_POLICY, inspector: PDF_INSPECTOR, ...guest });
+        }
+      }
+    } else if (command.exitCode === 124) result = pdfUnavailable("worker", "CHECK_TIMEOUT");
+  } catch (error) {
+    result = pdfUnavailable(stage, error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name) ? "CHECK_TIMEOUT" : "CHECK_UNAVAILABLE");
+  }
   finally {
     if (sandbox) await sandbox.stop().catch(() => {});
   }
   res.setHeader("Content-Type", "application/json");
-  res.end(JSON.stringify({ policy: PDF_POLICY, inspector: PDF_INSPECTOR, status }));
+  res.end(JSON.stringify({ policy: PDF_POLICY, inspector: PDF_INSPECTOR, ...result }));
 }

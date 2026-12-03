@@ -7,9 +7,49 @@ on:
     branches: [main]
 
 jobs:
+  native-pdf:
+    name: Native PDF inspection (Linux, QPDF 12.4.2)
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: 3.12.8
+      - run: npm ci
+      - name: Install checksum-pinned native inspector
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --max-time 60 \
+            https://github.com/qpdf/qpdf/releases/download/v12.4.2/qpdf-12.4.2-bin-linux-x86_64.zip \
+            -o "$RUNNER_TEMP/qpdf.zip"
+          echo "db367d897829f22c4198ce1094143c9d467bd6ee7dfabc44ba6f02056b24f8b1  $RUNNER_TEMP/qpdf.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/qpdf.zip" -d "$RUNNER_TEMP/pdf-deps"
+          chmod +x "$RUNNER_TEMP/pdf-deps/bin/qpdf"
+          "$RUNNER_TEMP/pdf-deps/bin/qpdf" --version
+          command -v timeout
+          command -v prlimit
+          echo "SCRUB_TEST_QPDF=$RUNNER_TEMP/pdf-deps/bin/qpdf" >> "$GITHUB_ENV"
+          echo "SCRUB_TEST_PYTHON=$(command -v python)" >> "$GITHUB_ENV"
+      - name: Exact Linux policy and failure-classification validation
+        run: node scripts/test-native-pdf.mjs
+      - name: Portable native integration matrix (dependencies mandatory above)
+        run: npx vitest run packages/frontend/src/micrositePdfPolicy.test.ts
   check:
+    needs: native-pdf
+    if: always()
     runs-on: ubuntu-latest
     steps:
+      - name: Require native PDF validation success
+        env:
+          NATIVE_PDF_RESULT: ${{ needs.native-pdf.result }}
+        run: test "$NATIVE_PDF_RESULT" = success
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4

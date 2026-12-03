@@ -12,7 +12,7 @@ import { operationalEmailEvent, deliveryState, errorCategory, attemptSummary } f
 import { outgoingTables } from "./lib/outgoingSchema";
 import { ownerOnboardingPreferences } from "./lib/ownerOnboarding";
 import { miniSiteSectionsValidator } from "./lib/miniSiteSections";
-import { micrositeResources, pdfJobStatus, publicDesignation } from "./lib/micrositeResourcesModel";
+import { micrositeResources, pdfJobStatus, pdfDiagnostics, publicDesignation } from "./lib/micrositeResourcesModel";
 import { miniSitePresentationValidator } from "./lib/miniSitePresentation";
 import { mediaMime, mediaPurpose, mediaState, micrositeMediaConfig } from "./lib/micrositeMediaModel";
 import { v } from "convex/values";
@@ -1502,6 +1502,7 @@ export default defineSchema({
     companyId: v.id("companies"), resourceId: v.id("companyResources"), storageId: v.id("_storage"),
     policy: v.string(), inspector: v.string(), status: pdfJobStatus, checkedAt: v.number(),
     attempts: v.number(), nonce: v.optional(v.string()), leaseUntil: v.number(), claimed: v.optional(v.boolean()),
+    diagnostics: v.optional(pdfDiagnostics),
   }).index("by_version", ["resourceId", "storageId", "policy", "inspector"])
     .index("by_status_lease", ["status", "leaseUntil"]),
 
