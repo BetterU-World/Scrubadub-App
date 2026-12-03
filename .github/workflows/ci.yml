@@ -38,7 +38,8 @@ jobs:
           echo "SCRUB_TEST_QPDF=$RUNNER_TEMP/pdf-deps/bin/qpdf" >> "$GITHUB_ENV"
           echo "SCRUB_TEST_PYTHON=$(command -v python)" >> "$GITHUB_ENV"
       - name: Install checksum-pinned offline C2PA parsers
-        run: python -m pip install --only-binary=:all: --require-hashes -r scripts/fixtures/pdf-inspection/c2pa-requirements.txt
+        run: |
+          python -m pip install --only-binary=:all: --require-hashes -r scripts/fixtures/pdf-inspection/c2pa-requirements.txt
       - name: Exact Linux policy and failure-classification validation
         run: node scripts/test-native-pdf.mjs
       - name: Portable native integration matrix (dependencies mandatory above)
