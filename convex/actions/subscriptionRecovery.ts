@@ -178,7 +178,8 @@ export const getBillingRecovery = action({
         graceExpiresAt: context.graceExpiresAt, endsAt: current?.cancel_at ? current.cancel_at * 1000 : current?.cancel_at_period_end ? subscriptionPeriodEndMs(current) ?? null : null,
         restored: context.restored && !data.conflict, restricted: context.state === "restricted", canManage: !!context.customerId && !data.conflict,
         canResume: !data.conflict && scheduled && ["active", "trialing"].includes(current?.status ?? ""), canCheckout: data.canPurchase && !pending,
-        canCloseCheckout: !!pending && pending.ownerId === owner.userId, pendingPlan: pending?.ownerId === owner.userId && !data.conflict && ["pending", "incomplete"].includes(kind) ? pending.plan : null,
+        canCloseCheckout: !!pending && pending.ownerId === owner.userId, pendingPlan: pending?.ownerId === owner.userId && !data.conflict && !data.outstanding &&
+          (pending.trialDays !== 14 || data.trial === "unused") && ["pending", "incomplete"].includes(kind) ? pending.plan : null,
         plans: data.canPurchase ? await plans(stripe, context.cleaners) : [] };
     } catch (error) { return providerFailure(error); }
   },
@@ -230,7 +231,11 @@ export async function createSubscriptionCheckout(ctx: ActionCtx, ownerId: Id<"us
       if (existing.status === "open" && existing.url) {
         const data = await facts(ctx, ownerId, stripe);
         const current = data.subscriptions.filter(s => !["canceled", "incomplete_expired"].includes(s.status));
-        if (data.conflict || current.some(s => s.status !== "incomplete" || s.id !== customerId(existing.subscription)))
+        const ownSubscriptionId = customerId(existing.subscription);
+        const unrelatedDebt = data.invoices.some(i => i.amount_remaining > 0 && ["open", "draft", "uncollectible"].includes(i.status ?? "") &&
+          (!ownSubscriptionId || subscriptionInvoiceEvidence(i)?.subscriptionId !== ownSubscriptionId));
+        if (data.conflict || unrelatedDebt || attempt.trialDays === 14 && data.trial !== "unused" ||
+          current.some(s => s.status !== "incomplete" || s.id !== ownSubscriptionId))
           stop("Resolve your existing subscription before continuing Checkout");
         return existing.url;
       }
@@ -240,6 +245,7 @@ export async function createSubscriptionCheckout(ctx: ActionCtx, ownerId: Id<"us
       stop("Previous Checkout outcome is uncertain. Contact support before another purchase");
     const data = await facts(ctx, ownerId, stripe);
     if (!data.canPurchase) stop("Resolve or verify your existing subscription before starting another Checkout");
+    if (attempt.trialDays === 14 && data.trial !== "unused") stop("Trial eligibility changed. Close and verify the previous Checkout before another purchase");
     if (!allowedPlan(plan, data.context.cleaners)) stop("Choose a plan that supports your existing active cleaners");
     const trialDays = attempt.trialDays ?? (data.trial === "unused" ? 14 : 0);
     const disclosure = subscriptionDisclosure(price, plan, requireAppUrl(), trialDays);

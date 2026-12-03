@@ -297,3 +297,22 @@ it("retains completed-attempt evidence when provider inventory lags and rejects 
   await expect(s.checkout()).rejects.toThrow(); expect((await s.company())!.subscriptionCheckoutAttemptId).toBe(row._id); expect(sessions).toHaveLength(1);
   await expect(s.t.mutation(internal.subscriptionRecovery.reserve, { ownerId: s.userId, plan: "solo", priceId: row.priceId, fingerprint: row.fingerprint, termsVersion: row.termsVersion, token: "stale-worker" })).rejects.toThrow("Verify completed");
 });
+
+
+it("blocks reuse or retry when newly verified history invalidates a reserved standard trial", async () => {
+  const s = await setup(); await s.checkout();
+  await s.t.run(ctx => ctx.db.patch(s.companyId, { subscriptionPriorPaidAt: T - DAY }));
+  await expect(s.checkout()).rejects.toThrow(); expect(requests).toHaveLength(1);
+  expect(await s.view()).toMatchObject({ canCheckout: false, pendingPlan: null, canCloseCheckout: true });
+  await s.t.action(A.closePendingCheckout, s.auth); await s.checkout(); expect(requests[1].params.subscription_data).not.toHaveProperty("trial_period_days");
+  const next = await setup(); sessions = []; requests = []; keys = new Map();
+  provider.client.checkout.sessions.create.mockRejectedValueOnce(new Error("uncertain before commit"));
+  await expect(next.checkout()).rejects.toThrow();
+  await next.t.run(ctx => ctx.db.patch(next.companyId, { standardTrialUsedAt: T - DAY }));
+  await expect(next.checkout()).rejects.toThrow("Trial eligibility changed"); expect(provider.client.checkout.sessions.create).toHaveBeenCalledTimes(3);
+});
+it("blocks an existing open Checkout when unrelated outstanding debt becomes visible", async () => {
+  const s = await setup(); await s.checkout();
+  invoices = [{ id: "in_other", customer: "cus_one", livemode: false, status: "open", amount_remaining: 3499, amount_paid: 0, status_transitions: {}, parent: { type: "subscription_details", subscription_details: { subscription: "sub_historical" } } }];
+  await expect(s.checkout()).rejects.toThrow(); expect(requests).toHaveLength(1); expect(provider.client.checkout.sessions.expire).not.toHaveBeenCalled(); expect(provider.client.subscriptions.update).not.toHaveBeenCalled();
+});
