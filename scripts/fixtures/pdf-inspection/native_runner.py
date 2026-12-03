@@ -117,4 +117,8 @@ with tempfile.TemporaryDirectory() as directory:
         o['obj:1 0 R']['value']['/Dests'] = {'/loop': '6 0 R'}
         o['obj:6 0 R'] = {'value': {'/D': '6 0 R'}}
     graph2('destination-dictionary-cycle', cyclic_destination, 'MALFORMED_PDF')
-print(json.dumps(dict(python=sys.version.split()[0],qpdf='12.4.2',exactLinuxLimits=True,passed=len(results),v1Passed=v1_passed,v2Documents=len(cases2),v2Graph=9,v2Faults=5,results=results)))
+    source3 = root.joinpath('policy-v3.py').read_text().replace("QPDF = '/vercel/pdf-deps/bin/qpdf'", 'QPDF = ' + repr(qpdf)).replace("INPUT = Path('/vercel/input.pdf')", 'INPUT = Path(' + repr(str(input_file)) + ')')
+    cases3 = json.loads(root.joinpath('cases-v3.json').read_text())
+    for case in cases3:
+        check('v3-' + case['name'], base64.b64decode(case['data']), case['status'], case['reason'], source3)
+print(json.dumps(dict(python=sys.version.split()[0],qpdf='12.4.2',exactLinuxLimits=True,passed=len(results),v1Passed=v1_passed,v2Documents=len(cases2),v2Graph=9,v2Faults=5,v3Documents=len(cases3),results=results)))

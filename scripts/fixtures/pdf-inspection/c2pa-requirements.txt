@@ -1,0 +1,7 @@
+# Linux x86_64: required CI Python 3.12 and production snapshot Python 3.14.
+# Do not install from the network during an inspection.
+cbor2==6.3.0 \
+    --hash=sha256:4f160b662059cc30ced4436fca332f4c27d0259698a5bde8373c9c6f829aabdf \
+    --hash=sha256:f82e4f891ffd297dd9a54ba34f556917f156b1dab1527640dfc74ae4c6562cf8
+asn1crypto==1.5.1 \
+    --hash=sha256:db4e40728b728508912cbb3d44f19ce188f218e9eba635821bb4b68564f8fd67

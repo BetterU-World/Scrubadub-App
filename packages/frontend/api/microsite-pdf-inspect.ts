@@ -2,8 +2,9 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import type { Sandbox } from "@vercel/sandbox";
 import { pdfPublicationPolicy } from "./_pdfPublicationPolicy.js";
+import { pdfPublicationPolicyV3 } from "./_pdfPublicationPolicyV3.js";
 import { pdfPublicationPolicyV2 } from "./_pdfPublicationPolicyV2.js";
-import { PDF_INSPECTOR, PDF_LIMITS, PDF_POLICY, PDF_POLICY_V2, supportedPdfIdentity, type PdfPolicy } from "../src/lib/micrositePdfContract.js";
+import { PDF_LIMITS, PDF_POLICY, PDF_POLICY_V2, PDF_POLICY_V3, pdfInspector, supportedPdfIdentity, type PdfPolicy } from "../src/lib/micrositePdfContract.js";
 import { parsePdfWorkerResult, pdfUnavailable, type PdfStage } from "../src/lib/micrositePdfDiagnostics.js";
 
 const requestId = /^[a-z0-9]{20,64}$/;
@@ -61,7 +62,7 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
       if (!supportedPdfIdentity(body.policy, body.inspector)) throw new Error("Unsupported inspection identity");
       policy = body.policy;
     }
-    const snapshotId = process.env.MICROSITE_PDF_SNAPSHOT_ID ?? "";
+    const snapshotId = (policy === PDF_POLICY_V3 ? process.env.MICROSITE_PDF_V3_SNAPSHOT_ID : process.env.MICROSITE_PDF_SNAPSHOT_ID) ?? "";
     const site = new URL(process.env.MICROSITE_PDF_CONVEX_ORIGIN ?? "");
     if (!/^snap_[A-Za-z0-9]+$/.test(snapshotId) || site.protocol !== "https:" || site.pathname !== "/" ||
       site.username || site.password || site.search || site.hash) throw new Error("Worker unavailable");
@@ -71,10 +72,10 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
     stage = "transfer";
     const file = await fetch(new URL("/internal/microsite-pdf", site), {
       headers: { Authorization: `Bearer ${key}`, "X-Inspection-Job": body.jobId, "X-Inspection-Nonce": body.nonce,
-        ...(policy === PDF_POLICY_V2 ? { "X-Inspection-Policy": policy, "X-Inspection-Inspector": PDF_INSPECTOR } : {}) },
+        ...(policy !== PDF_POLICY ? { "X-Inspection-Policy": policy, "X-Inspection-Inspector": pdfInspector(policy) } : {}) },
       redirect: "error", signal: AbortSignal.timeout(8_000),
     });
-    if (policy === PDF_POLICY_V2 && (file.headers.get("X-Inspection-Policy") !== policy || file.headers.get("X-Inspection-Inspector") !== PDF_INSPECTOR)) throw new Error("Inspection identity mismatch");
+    if (policy !== PDF_POLICY && (file.headers.get("X-Inspection-Policy") !== policy || file.headers.get("X-Inspection-Inspector") !== pdfInspector(policy))) throw new Error("Inspection identity mismatch");
     const input = await boundedBytes(file);
     stage = "worker";
     sandbox = await Sandbox.create({
@@ -87,7 +88,7 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
     await sandbox.writeFiles([{ path: "/vercel/input.pdf", content: input }]);
     const command = await sandbox.runCommand({
       cmd: "timeout",
-      args: ["--kill-after=1s", "12s", "prlimit", "--as=402653184", "--core=0", "--", "python3", "-c", policy === PDF_POLICY_V2 ? pdfPublicationPolicyV2 : pdfPublicationPolicy],
+      args: ["--kill-after=1s", "12s", "prlimit", "--as=402653184", "--core=0", "--", "python3", "-c", policy === PDF_POLICY_V3 ? pdfPublicationPolicyV3 : policy === PDF_POLICY_V2 ? pdfPublicationPolicyV2 : pdfPublicationPolicy],
     });
     if (command.exitCode === 0) {
       const output = await command.stdout();
@@ -95,7 +96,7 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
         const guest = JSON.parse(output);
         if (guest && typeof guest === "object" && !Array.isArray(guest) && guest.diagnostics !== undefined &&
           Object.keys(guest).every(key => ["status", "diagnostics"].includes(key))) {
-          result = parsePdfWorkerResult({ policy, inspector: PDF_INSPECTOR, ...guest }, policy);
+          result = parsePdfWorkerResult({ policy, inspector: pdfInspector(policy), ...guest }, policy);
         }
       }
     } else if (command.exitCode === 124) result = pdfUnavailable("worker", "CHECK_TIMEOUT");
@@ -106,5 +107,5 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
     if (sandbox) await sandbox.stop().catch(() => {});
   }
   res.setHeader("Content-Type", "application/json");
-  res.end(JSON.stringify({ policy, inspector: PDF_INSPECTOR, ...result }));
+  res.end(JSON.stringify({ policy, inspector: pdfInspector(policy), ...result }));
 }

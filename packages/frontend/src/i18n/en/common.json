@@ -2037,12 +2037,16 @@
     }
   },
   "miniSiteResources": {
+    "policyV3": "Restricted Content Credentials policy (V3). This check does not verify provenance authenticity.",
+    "v3Unavailable": "The Content Credentials check is not available right now. Your file and existing approvals are unchanged.",
     "reinspect": "Check existing PDF with the updated policy",
     "policyV2": "Updated business-document policy (V2)",
     "v2UnsafeReference": "A link or external file reference does not meet the updated policy. It supports absolute HTTPS website links, simple email links and telephone links. Relative links, other protocols, credentials in links and external PDF/file references are unsupported. This does not mean the document is malicious. Contact support for help.",
     "reinspectHelp": "The updated check supports more ordinary business-document features. It checks this same private file without uploading a copy. A passed check still requires your public-download acknowledgment, approval and site save.",
     "v2Unavailable": "The updated check is not available right now. Your document and existing approvals are unchanged. Refresh or contact support.",
     "reasons": {
+      "C2PA_UNSUPPORTED": "Content Credentials are present, but use provenance features SCRUB does not yet support. Your private file is unchanged.",
+      "C2PA_MALFORMED": "The Content Credentials structure is malformed or inconsistent. Your private file is unchanged.",
       "PASSWORD_PROTECTED": "This PDF is encrypted or password-protected. Its private copy is unchanged. Use an unprotected copy you are authorized to share.",
       "ACTIVE_CONTENT": "This PDF contains scripts, automatic actions, or other actions the publication check does not allow. Contact support for help with a safe public copy.",
       "EMBEDDED_FILES": "This PDF contains attached or associated files. The current publication check does not support these. Contact support before changing your original.",

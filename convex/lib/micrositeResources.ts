@@ -1,10 +1,14 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { miniSiteSectionEnabled } from "./miniSiteSections";
-import { PDF_INSPECTOR, PDF_LIMITS, PDF_POLICY, resourceEntryId, type PublicResource, type ResourceEntry } from "./micrositeResourcesModel";
-import { LEGACY_PUBLIC_PDF_BYTES, PDF_POLICY_V2, supportedPdfIdentity, type PdfPolicy } from "../../packages/frontend/src/lib/micrositePdfContract";
+import { PDF_LIMITS, PDF_POLICY, resourceEntryId, type PublicResource, type ResourceEntry } from "./micrositeResourcesModel";
+import { LEGACY_PUBLIC_PDF_BYTES, PDF_POLICY_V2, PDF_POLICY_V3, pdfInspector, supportedPdfIdentity, type PdfPolicy } from "../../packages/frontend/src/lib/micrositePdfContract";
 
 export function pdfV2Enabled() { return process.env.MICROSITE_PDF_ENABLE_V2 === "true"; }
+export function pdfV3Enabled() { return process.env.MICROSITE_PDF_ENABLE_V3 === "true"; }
+export function pdfPolicyEnabled(policy: PdfPolicy) {
+  return policy === PDF_POLICY_V3 ? pdfV3Enabled() : policy === PDF_POLICY_V2 ? pdfV2Enabled() : true;
+}
 
 export function publicPdfInspectionMaxBytes() {
   // Enable new large inspections only after the matching Vercel worker is live.
@@ -18,7 +22,7 @@ export function eligibleResource(resource: Doc<"companyResources"> | null, compa
 
 export function fileInspection(ctx: Pick<QueryCtx, "db">, resource: Doc<"companyResources">, policy: PdfPolicy = (currentDesignation(resource)?.policy as PdfPolicy | undefined) ?? PDF_POLICY) {
   return ctx.db.query("micrositePdfInspections").withIndex("by_version", (q) => q.eq("resourceId", resource._id)
-    .eq("storageId", resource.storageId).eq("policy", policy).eq("inspector", PDF_INSPECTOR)).unique();
+    .eq("storageId", resource.storageId).eq("policy", policy).eq("inspector", pdfInspector(policy))).unique();
 }
 
 export function currentDesignation(resource: Doc<"companyResources">) {
@@ -27,7 +31,7 @@ export function currentDesignation(resource: Doc<"companyResources">) {
 }
 
 export function inspectionDesignation(resource: Doc<"companyResources">, policy: string) {
-  const designation = policy === PDF_POLICY_V2 && resource.publicPdfCandidate ? resource.publicPdfCandidate : currentDesignation(resource);
+  const designation = policy !== PDF_POLICY && resource.publicPdfCandidate?.policy === policy ? resource.publicPdfCandidate : currentDesignation(resource);
   return designation?.storageId === resource.storageId && designation.policy === policy &&
     supportedPdfIdentity(designation.policy, designation.inspector) ? designation : undefined;
 }

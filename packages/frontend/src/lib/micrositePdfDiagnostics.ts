@@ -4,6 +4,7 @@ export const PDF_REASONS = [
   "PASSWORD_PROTECTED", "ACTIVE_CONTENT", "EMBEDDED_FILES", "UNSAFE_REFERENCE",
   "UNSUPPORTED_FORM", "UNSUPPORTED_FEATURE", "MALFORMED_PDF", "DOCUMENT_LIMIT",
   "CHECK_TIMEOUT", "CHECK_UNAVAILABLE", "VERSION_CHANGED", "LEGACY_REJECTION",
+  "C2PA_UNSUPPORTED", "C2PA_MALFORMED",
 ] as const;
 export type PdfReason = typeof PDF_REASONS[number];
 export const PDF_STAGES = ["input", "structure", "objects", "features", "transfer", "worker", "version", "lease"] as const;
@@ -16,7 +17,7 @@ export type PdfDiagnostics = {
 };
 const numericLimits = { durationMs: 60_000, inputBytes: 15 * 1024 * 1024, outputBytes: 24 * 1024 * 1024,
   objectCount: 12_001, nodeCount: 120_001 } as const;
-const documentReasons: readonly PdfReason[] = PDF_REASONS.slice(0, 8);
+const documentReasons: readonly PdfReason[] = [...PDF_REASONS.slice(0, 8), "C2PA_UNSUPPORTED", "C2PA_MALFORMED"];
 const unavailableReasons: readonly PdfReason[] = ["CHECK_TIMEOUT", "CHECK_UNAVAILABLE", "VERSION_CHANGED"];
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 
