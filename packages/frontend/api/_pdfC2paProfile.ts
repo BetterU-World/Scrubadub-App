@@ -85,6 +85,8 @@ def c2pa_view(document):
         if isinstance(value, str) and value in counts:
             counts[value] += 1
         elif isinstance(value, dict):
+            if value.get('/Type') in ('/Filespec','/FileSpec','/EmbeddedFile') and value is not filespec and value is not desc:
+                reject('EMBEDDED_FILES')
             pending.extend(value.values())
         elif isinstance(value, list):
             pending.extend(value)
@@ -257,7 +259,8 @@ def c2pa_manifest(payload):
             info=claim['claim_generator_info']
             if not isinstance(info,list) or len(info)>8: reject('C2PA_UNSUPPORTED')
             for generator in info:
-                fields(generator,('name','version','org.contentauth.c2pa_rs'),('name',)); plain(generator)
+                fields(generator,('name','version','org.contentauth.c2pa_rs'),('name',))
+                for text_value in generator.values(): bounded_text(text_value)
         labels=set()
         for assertion in assertions:
             name,value=leaf(assertion,'63626f7200110010800000aa00389b71')
@@ -271,7 +274,7 @@ def c2pa_manifest(payload):
                     # Parameters are exporter-specific and cannot safely be treated
                     # as arbitrary opaque data in the initial admission profile.
                     if 'parameters' in action: reject('C2PA_UNSUPPORTED')
-                    plain(action)
+                    for text_value in action.values(): bounded_text(text_value)
                 if 'metadata' in value:
                     fields(value['metadata'],('dateTime','reviewRatings'))
                     if value['metadata'].get('reviewRatings',[])!=[]: reject('C2PA_UNSUPPORTED')
@@ -308,6 +311,8 @@ def c2pa_manifest(payload):
         algorithms=decode(protected)
         fields(algorithms,(1,33),(1,))
         if algorithms[1] not in (-7,-35,-36,-37,-38,-39,-8): reject('C2PA_UNSUPPORTED')
+        sizes={-7:(64,),-35:(96,),-36:(132,),-8:(64,),-37:(256,384,512),-38:(256,384,512),-39:(256,384,512)}
+        if len(signature) not in sizes[algorithms[1]]: reject('C2PA_MALFORMED')
         fields(headers,('x5chain','pad','sigTst'))
         if 33 in algorithms and 'x5chain' in headers: reject('C2PA_MALFORMED')
         chain=algorithms.get(33,headers.get('x5chain')); chain=[chain] if isinstance(chain,bytes) else chain
@@ -318,8 +323,10 @@ def c2pa_manifest(payload):
                 parsed=x509.Certificate.load(certificate,strict=True)
                 if parsed.dump()!=certificate: reject('C2PA_MALFORMED')
                 parsed.native
+                if parsed['tbs_certificate']['subject_public_key_info']['algorithm']['algorithm'].native not in ('ec','rsa','ed25519') or parsed['signature_algorithm']['algorithm'].native not in ('sha256_ecdsa','sha384_ecdsa','sha512_ecdsa','sha256_rsa','sha384_rsa','sha512_rsa','rsassa_pss','ed25519'):
+                    reject('C2PA_UNSUPPORTED')
                 for extension in parsed['tbs_certificate']['extensions']:
-                    if extension['extn_id'].native not in ('key_identifier','authority_key_identifier','key_usage','extended_key_usage','basic_constraints','certificate_policies','crl_distribution_points','authority_information_access','subject_alt_name'):
+                    if extension['extn_id'].native not in ('key_identifier','authority_key_identifier','key_usage','extended_key_usage','basic_constraints'):
                         reject('C2PA_UNSUPPORTED')
                     extension['extn_value'].parsed.native
             except (ValueError,TypeError): reject('C2PA_MALFORMED')
