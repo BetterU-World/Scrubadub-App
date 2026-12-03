@@ -1,8 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Route, Switch, Redirect, useLocation } from "wouter";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { useAuth } from "@/hooks/useAuth";
+import { useSubscriptionDeadline } from "@/hooks/useSubscriptionDeadline";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageLoader } from "@/components/ui/LoadingSpinner";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
@@ -138,8 +139,6 @@ import { HouseCleaningBusinessSoftwarePage } from "@/pages/seo/HouseCleaningBusi
 import { Footer } from "@/components/layout/Footer";
 import { isOperationsAssessmentEnabled } from "@/lib/assessmentFeature";
 
-const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
-
 function SubscriptionInactive() {
   return (
     <div className="flex flex-col items-center justify-center py-16 text-center">
@@ -157,6 +156,7 @@ function SubscriptionInactive() {
 export default function App() {
   const { user, sessionToken, isLoading, isAuthenticated } = useAuth();
   const [pathname] = useLocation();
+  const [subscriptionRefreshKey, setSubscriptionRefreshKey] = useState(() => crypto.getRandomValues(new Uint32Array(1))[0]);
 
   // Capture ?ref= param on first load
   useEffect(() => {
@@ -174,9 +174,12 @@ export default function App() {
   const subscription = useQuery(
     api.queries.billing.getCompanySubscription,
     user?.companyId && sessionToken && !pathname.startsWith("/client/")
-      ? { companyId: user.companyId, sessionToken }
+      ? { companyId: user.companyId, sessionToken, refreshKey: subscriptionRefreshKey }
       : "skip"
   );
+
+  const evaluation = subscription?.eligibility;
+  useSubscriptionDeadline(evaluation, setSubscriptionRefreshKey);
 
   // --- Derived state ---
   // DEV bypass to prevent local onboarding/subscription deadlock
@@ -189,15 +192,8 @@ export default function App() {
   const isWorker = user?.role === "cleaner" || user?.role === "maintenance";
   const isAffiliate = user?.role === "affiliate";
   const companyBypassed = subscription?.companyBypassed === true;
-  const isSubActive =
-    companyBypassed ||
-    subscription?.subscriptionStatus === "trialing" ||
-    subscription?.subscriptionStatus === "active";
-  const isInGracePeriod =
-    !isSubActive &&
-    subscription?.subscriptionBecameInactiveAt != null &&
-    Date.now() - subscription.subscriptionBecameInactiveAt < THREE_DAYS_MS;
-  const accessOk = devBypass || isSubActive || isInGracePeriod;
+  const isSubActive = evaluation?.state === "full";
+  const accessOk = devBypass || evaluation?.workspaceAccessAllowed === true;
 
   // --- Determine which guard branch we hit ---
   let redirectBranch = "app";

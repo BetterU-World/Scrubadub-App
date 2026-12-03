@@ -46,7 +46,7 @@ export function invoiceSubscriptionId(invoice: {
   return stripeObjectId(invoice.subscription);
 }
 
-/** Existing product policy, with explicit timestamp validation and legacy read support. */
+/** Legacy release/rollback policy only. V1 uses subscriptionEligibility and invoice failure evidence. */
 export function subscriptionAllowsWrites(status: string | undefined, periodEnd: unknown, now = Date.now()): boolean {
   if (!status || status === "active" || status === "trialing") return true;
   const periodEndMs = storedSubscriptionPeriodEndMs(periodEnd);
