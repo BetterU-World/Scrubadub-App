@@ -14,7 +14,7 @@ const sparse = params.get("sparse") === "true";
 await i18n.changeLanguage(params.get("lang") || "en");
 const image = (url: string, alt: string) => ({ url, alt, width: 1200, height: 900 });
 const site = {
-  templateId: params.get("id") || "E", appearance: { theme: params.get("theme") === "dark" ? "dark" as const : "light" as const, accent: "#0D7568" },
+  templateId: params.get("id") || "E", appearance: { theme: params.get("theme") === "dark" ? "dark" as const : "light" as const, accent: "#" + (params.get("accent") || "0D7568") },
   brandName: sparse ? "A very long cleaning business name with carefully considered personal service" : "Juniper Cleaning Co.",
   bio: sparse ? "" : "A fresh space. A little more time for you.\nThoughtful cleaning for homes and workplaces throughout our community.",
   serviceArea: sparse ? "" : "Tampa Bay", additionalServiceAreas: [], publicEmail: "hello@example.test", publicPhone: "555-555-0100",

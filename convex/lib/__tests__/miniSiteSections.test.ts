@@ -8,7 +8,7 @@ import { MINI_SITE_SECTIONS, publicMiniSiteSections, resolveMiniSiteSections, SE
 import { hashToken } from "../tokens";
 import { safeMiniSiteProfile, SITE_CONTENT_LIMITS, type MiniSitePresentation, type MiniSiteProfile } from "../miniSitePresentation";
 import { EMPTY_MEDIA, MEDIA_LIMITS, type MediaConfig, type MediaPurpose } from "../micrositeMediaModel";
-import { PDF_LIMITS, type ResourceEntry } from "../micrositeResourcesModel";
+import { PDF_INSPECTOR, PDF_POLICY, PDF_LIMITS, type ResourceEntry } from "../micrositeResourcesModel";
 
 const modules = import.meta.glob("../../**/*.ts");
 afterEach(() => {
@@ -169,6 +169,41 @@ describe("microsite section configuration", () => {
 });
 
 describe("canonical public PDFs", () => {
+  it("reselects a currently approved version and revokes both its public projection and old download URL", async () => {
+    vi.stubEnv("CONVEX_SITE_URL", "https://test.convex.site");
+    const { test, owner, otherOwner, companyId } = await fixture();
+    const bytes = "%PDF-1.4\ncontrolled resource lifecycle fixture\n%%EOF";
+    const storageId = await test.run(ctx => ctx.storage.store(new Blob([bytes], { type: "application/pdf" })));
+    const resourceId = await test.run(ctx => ctx.db.insert("companyResources", {
+      companyId, title: "Private original", storageId, originalFileName: "private.pdf", mimeType: "application/pdf", sizeBytes: bytes.length,
+      status: "active", createdAt: 1, updatedAt: 1, createdByUserId: owner.userId, updatedByUserId: owner.userId, lastUploadRequestId: "controlled",
+      publicDesignation: { storageId, key: "checked-version", changesAt: 1, policy: PDF_POLICY, inspector: PDF_INSPECTOR },
+    }));
+    // A controlled passed inspection; the real worker is covered by its policy/worker tests.
+    await test.run(ctx => ctx.db.insert("micrositePdfInspections", { companyId, resourceId, storageId,
+      policy: PDF_POLICY, inspector: PDF_INSPECTOR, status: "passed", attempts: 1, checkedAt: 1, leaseUntil: 0, claimed: true }));
+    const staff = { resourceId, sessionToken: owner.sessionToken };
+    const approval = await test.mutation(api.micrositeResources.approve, { ...staff, expectedVersion: "checked-version", acknowledged: true });
+    const [selected] = await test.query(api.micrositeResources.list, { sessionToken: owner.sessionToken, selected: [resourceId] });
+    expect(selected).toMatchObject({ state: "passed", version: "checked-version", approval });
+    expect(await test.query(api.micrositeResources.list, { sessionToken: otherOwner.sessionToken, selected: [resourceId] })).toEqual([]);
+    const entry = { id: "reselected", resourceId, title: "Public guide", description: "", enabled: true, approval: selected.approval };
+    await test.mutation(api.mutations.companySites.upsertSite, { ...siteFields, ...owner, companyId,
+      resources: [entry], sections: [{ id: "resources", enabled: true }] });
+    const site = await test.query(api.queries.companySites.getBySlug, { slug: siteFields.slug });
+    const url = new URL(site!.resources![0].url!).pathname;
+    expect(await (await test.fetch(url)).text()).toBe(bytes);
+    await expect(test.mutation(api.micrositeResources.revokeDesignation, { resourceId, sessionToken: otherOwner.sessionToken })).rejects.toThrow();
+    await test.mutation(api.micrositeResources.revokeDesignation, staff);
+    const revoked = await test.query(api.queries.companySites.getBySlug, { slug: siteFields.slug });
+    expect(revoked?.resources).toBeUndefined();
+    expect(revoked?.sections.some(({ id }) => id === "resources")).toBe(false);
+    expect((await test.fetch(url)).status).toBe(404);
+    const [row] = await test.query(api.micrositeResources.list, { sessionToken: owner.sessionToken });
+    expect(row.approval).toBeUndefined();
+    expect(row.version).toBeUndefined();
+    expect(await test.run(async ctx => (await ctx.storage.get(storageId)) !== null)).toBe(true);
+  });
   it("gates larger inspections during rollout and preserves their exact approved bytes after closing admission", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     vi.stubEnv("CONVEX_SITE_URL", "https://test.convex.site");

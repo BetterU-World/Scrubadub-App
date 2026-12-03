@@ -11,19 +11,22 @@ import { publicMiniSiteSections } from "../../../../../convex/lib/miniSiteSectio
 import { MiniSiteContent } from "../public/PublicSitePage";
 import { PublicRequestPage } from "../public/PublicRequestPage";
 import { SiteSetupPage } from "./SiteSetupPage";
+import type { PickerResource } from "./MicrositeResourceFields";
 
 const { upsert, ensureToken } = vi.hoisted(() => ({ upsert: vi.fn(), ensureToken: vi.fn() }));
 let savedSite: FunctionArgs<typeof api.mutations.companySites.upsertSite>;
 let persistedSite: typeof savedSite & { publicRequestToken: string };
+let resourceRows: PickerResource[] | undefined;
 const requestToken = "service-association-test";
 const requestCompany = { companyName: "Association Test" };
 
 vi.mock("convex/react", () => ({
   useAction: () => vi.fn(),
-  useQuery: (ref: Parameters<typeof getFunctionName>[0]) => {
+  useQuery: (ref: Parameters<typeof getFunctionName>[0], args: unknown) => {
     const name = getFunctionName(ref);
     if (name === "queries/companySites:getMySite") return persistedSite;
     if (name === "queries/companySites:getPreviewContent") return { reviews: [], addOns: [] };
+    if (name === "micrositeResources:list" && args !== "skip") return resourceRows;
     if (name === "queries/clientRequests:getCompanyByRequestToken") return requestCompany;
   },
   useMutation: (ref: Parameters<typeof getFunctionName>[0]) => getFunctionName(ref) === "mutations/companySites:upsertSite" ? upsert : ensureToken,
@@ -53,6 +56,7 @@ describe("My Site service detail associations", () => {
 
   beforeEach(() => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    resourceRows = undefined;
     savedSite = {
       companyId: "company" as typeof savedSite.companyId, sessionToken: "test-session",
       slug: "association-test", templateId: "A", brandName: "Association Test", bio: "Cleaning services.",
@@ -81,6 +85,26 @@ describe("My Site service detail associations", () => {
     await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
     expect(savedSite.templateId).toBe("B");
     expect(savedSite).not.toHaveProperty("appearance");
+  });
+
+  it("waits for selected PDF metadata before preview and warns that saving a private PDF does not publish it", async () => {
+    const resourceId = "pdf" as PickerResource["id"];
+    persistedSite = { ...persistedSite, sections: [{ id: "resources", enabled: true }], resources: [
+      { id: "guide", resourceId, title: "Welcome guide", description: "Prepare for your clean", enabled: true },
+    ] };
+    await act(async () => root.render(createElement(SiteSetupPage)));
+    await act(async () => [...host.querySelectorAll("button")].find(node => node.textContent === "miniSiteSections.preview")!.click());
+    expect(document.querySelector("[data-site-template]")).toBeNull();
+    resourceRows = [{ id: resourceId, title: "Private original", filename: "private.pdf", mime: "application/pdf", bytes: 200,
+      eligible: true, canRetry: true, designated: false, state: "unchecked" }];
+    await act(async () => root.render(createElement(SiteSetupPage)));
+    expect(document.querySelector(".site-resources")?.textContent).toContain("Welcome guide");
+    expect(document.querySelector(".site-resources a")).toBeNull();
+    expect(document.querySelector<HTMLButtonElement>(".site-resources button")?.disabled).toBe(true);
+    expect(host.textContent).toContain("miniSiteResources.pendingPublication");
+    await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    expect(savedSite.resources?.[0]).not.toHaveProperty("approval");
+    expect(host.textContent).toContain("miniSiteResources.pendingPublication");
   });
 
   it("previews all eight layouts without saving and preserves content when saving Essential", async () => {
