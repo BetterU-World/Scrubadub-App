@@ -7,6 +7,7 @@ import type { Id } from "../../../../../convex/_generated/dataModel";
 import type { ResourceEntry } from "../../../../../convex/lib/micrositeResourcesModel";
 import { MicrositeResourceFields, type PickerResource } from "./MicrositeResourceFields";
 import { PDF_REASONS } from "@/lib/micrositePdfDiagnostics";
+import { PDF_POLICY_V2 } from "@/lib/micrositePdfContract";
 import en from "@/i18n/en/common.json";
 import es from "@/i18n/es/common.json";
 
@@ -14,6 +15,43 @@ const { approve, request } = vi.hoisted(() => ({ approve: vi.fn(), request: vi.f
 vi.mock("convex/react", () => ({ useMutation: (ref: Parameters<typeof getFunctionName>[0]) => getFunctionName(ref) === "micrositeResources:approve" ? approve : request, useAction: () => vi.fn() }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { resolvedLanguage: "en" } }) }));
 afterEach(() => vi.unstubAllGlobals());
+
+it("offers an explicit V2 reinspection of the existing resource without uploading, approving or changing entries", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+  const resourceId = "existing-pdf" as Id<"companyResources">, onChange = vi.fn();
+  const row: PickerResource = { id:resourceId,title:"Existing",filename:"guide.pdf",bytes:200,mime:"application/pdf",eligible:true,designated:true,canRetry:true,state:"rejected",canReinspect:true };
+  const props = {sessionToken:"owner",entries:[{id:"guide",resourceId,title:"Guide",description:"",enabled:false}],published:[],rows:[row],onChange};
+  request.mockClear(); approve.mockClear();
+  try {
+    await act(async()=>root.render(createElement(MicrositeResourceFields,props)));
+    const button=[...host.querySelectorAll('button')].find(b=>b.textContent==='miniSiteResources.reinspect')!;
+    await act(async()=>button.click());
+    expect(request).toHaveBeenCalledWith({sessionToken:"owner",resourceId,designate:true,policy:PDF_POLICY_V2});
+    expect(approve).not.toHaveBeenCalled(); expect(onChange).not.toHaveBeenCalled();
+    await act(async()=>root.render(createElement(MicrositeResourceFields,{...props,rows:[{...row,canReinspect:false}]})));
+    expect(host.textContent).not.toContain('miniSiteResources.reinspectHelp');
+  } finally { await act(async()=>root.unmount());host.remove(); }
+});
+
+it("sends the V2 identity only after acknowledgment and uses policy-specific safe link guidance", async()=>{
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  const host=document.createElement('div');document.body.append(host);const root=createRoot(host);const resourceId='v2-pdf' as Id<'companyResources'>;
+  const row:PickerResource={id:resourceId,title:'Guide',filename:'guide.pdf',bytes:200,mime:'application/pdf',eligible:true,designated:true,canRetry:true,state:'passed',inspectionPolicy:PDF_POLICY_V2,version:'v2-version'};
+  const props={sessionToken:'owner',entries:[{id:'guide',resourceId,title:'Guide',description:'',enabled:true}],published:[],rows:[row],onChange:vi.fn()};
+  approve.mockClear();approve.mockResolvedValue('v2-approved');
+  try{
+    await act(async()=>root.render(createElement(MicrositeResourceFields,props)));
+    const button=[...host.querySelectorAll('button')].find(b=>b.textContent==='miniSiteResources.approve')!;
+    expect(button.disabled).toBe(true);
+    await act(async()=>[...host.querySelectorAll<HTMLInputElement>('input[type=checkbox]')].at(-1)!.click());
+    await act(async()=>button.click());
+    expect(approve).toHaveBeenCalledWith({sessionToken:'owner',resourceId,expectedVersion:'v2-version',acknowledged:true,policy:PDF_POLICY_V2});
+    await act(async()=>root.render(createElement(MicrositeResourceFields,{...props,rows:[{...row,state:'rejected',reason:'UNSAFE_REFERENCE'}]})));
+    expect(host.textContent).toContain('miniSiteResources.v2UnsafeReference');
+    for(const locale of [en,es]){expect(locale.miniSiteResources.reinspect.length).toBeGreaterThan(20);expect(locale.miniSiteResources.v2UnsafeReference.length).toBeGreaterThan(100);}
+  }finally{await act(async()=>root.unmount());host.remove();}
+});
 
 it.each([...PDF_REASONS, undefined])("shows actionable owner guidance for %s without changing approval controls", async reason => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

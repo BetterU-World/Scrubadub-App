@@ -2038,6 +2038,11 @@
     }
   },
   "miniSiteResources": {
+    "reinspect": "Revisar el PDF existente con la política actualizada",
+    "policyV2": "Política actualizada para documentos comerciales (V2)",
+    "v2UnsafeReference": "Un enlace o una referencia a un archivo externo no cumple la política actualizada. Admite enlaces HTTPS absolutos, enlaces simples de correo y enlaces de teléfono. No admite enlaces relativos, otros protocolos, credenciales en enlaces ni referencias a PDF o archivos externos. Esto no significa que el documento sea malicioso. Contacta a soporte para obtener ayuda.",
+    "reinspectHelp": "La revisión actualizada admite más funciones habituales de documentos comerciales. Revisa el mismo archivo privado sin subir una copia. Aunque pase, todavía debes confirmar el acceso público, aprobar esta versión y guardar el sitio.",
+    "v2Unavailable": "La revisión actualizada no está disponible ahora. Tu documento y las aprobaciones existentes no han cambiado. Actualiza la página o contacta a soporte.",
     "reasons": {
       "PASSWORD_PROTECTED": "Este PDF está cifrado o protegido con contraseña. La copia privada no cambió. Usa una copia sin protección que tengas autorización para compartir.",
       "ACTIVE_CONTENT": "Este PDF contiene scripts, acciones automáticas u otras acciones no permitidas por la revisión de publicación. Contacta a soporte para obtener ayuda con una copia pública segura.",

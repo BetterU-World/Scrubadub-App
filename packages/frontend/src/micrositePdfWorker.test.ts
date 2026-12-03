@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { PDF_LIMITS } from "./lib/micrositePdfContract";
+import { PDF_LIMITS, PDF_POLICY_V2, PDF_INSPECTOR } from "./lib/micrositePdfContract";
 
 const sandbox = vi.hoisted(() => ({
   create: vi.fn(), stop: vi.fn(), runCommand: vi.fn(), writeFiles: vi.fn(),
@@ -24,12 +24,33 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
-async function call(authorization = `Bearer ${secret}`) {
-  const request = { method: "POST", headers: { authorization, "content-length": "128" }, body: { jobId, nonce } };
+async function call(authorization = `Bearer ${secret}`, extra = {}) {
+  const request = { method: "POST", headers: { authorization, "content-length": "128" }, body: { jobId, nonce, ...extra } };
   const response = { statusCode: 200, value: "", setHeader: vi.fn(), end(value = "") { this.value = value; } };
   await handler(request as unknown as IncomingMessage, response as unknown as ServerResponse);
   return response;
 }
+
+it("selects V2 only with an explicit identity and a matching authorized transfer", async () => {
+  const fetch = vi.fn(async (_url: unknown, _options?: RequestInit) => new Response("%PDF-1.4", { headers: { "Content-Type": "application/pdf", "Content-Length": "8", "X-Inspection-Policy": PDF_POLICY_V2, "X-Inspection-Inspector": PDF_INSPECTOR } }));
+  vi.stubGlobal("fetch", fetch);
+  const result = JSON.parse((await call(undefined, { policy: PDF_POLICY_V2, inspector: PDF_INSPECTOR })).value);
+  expect(result).toMatchObject({ policy: PDF_POLICY_V2, status: "passed" });
+  expect(fetch.mock.calls[0][1]?.headers).toMatchObject({ "X-Inspection-Policy": PDF_POLICY_V2, "X-Inspection-Inspector": PDF_INSPECTOR });
+  expect(sandbox.runCommand.mock.calls[1][0].args.at(-1)).toContain("validate_objects = validate_business_objects");
+});
+
+it.each<Record<string, string>>([{}, { "X-Inspection-Policy": "unknown", "X-Inspection-Inspector": PDF_INSPECTOR }])("rejects mismatched V2 transfer identities before paid execution %#", async headers => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("%PDF-1.4", { headers: { "Content-Type": "application/pdf", "Content-Length": "8", ...headers } })));
+  expect(JSON.parse((await call(undefined, { policy: PDF_POLICY_V2, inspector: PDF_INSPECTOR })).value).status).toBe("unavailable");
+  expect(sandbox.create).not.toHaveBeenCalled();
+});
+
+it("rejects unknown policy identities before transfer", async () => {
+  const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
+  expect(JSON.parse((await call(undefined, { policy: "unknown", inspector: PDF_INSPECTOR })).value).status).toBe("unavailable");
+  expect(fetch).not.toHaveBeenCalled();
+});
 
 it("fails closed before paid execution when the worker credential or one-time claim is invalid", async () => {
   const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 404 }));

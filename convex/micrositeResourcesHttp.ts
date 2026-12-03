@@ -21,11 +21,13 @@ export const readInspectionFile = httpAction(async (ctx, request) => {
   if (!id || !/^[a-z0-9]{20,64}$/.test(id) || !nonce || !/^[0-9a-f-]{36}$/.test(nonce)) return missing();
   const file = await ctx.runMutation(internal.micrositeResources.claimTransfer, {
     jobId: id as Id<"micrositePdfInspections">, nonce,
+    ...(request.headers.has("X-Inspection-Policy") ? { policy: request.headers.get("X-Inspection-Policy")!, inspector: request.headers.get("X-Inspection-Inspector") ?? "" } : {}),
   }).catch(() => null);
   if (!file) return missing();
   const blob = await ctx.storage.get(file.storageId);
   return blob?.size === file.bytes ? new Response(blob, { headers: {
     ...headers, "Content-Type": "application/pdf", "Content-Length": String(file.bytes),
+    ...(request.headers.has("X-Inspection-Policy") ? { "X-Inspection-Policy": request.headers.get("X-Inspection-Policy")!, "X-Inspection-Inspector": request.headers.get("X-Inspection-Inspector") ?? "" } : {}),
   } }) : missing();
 });
 

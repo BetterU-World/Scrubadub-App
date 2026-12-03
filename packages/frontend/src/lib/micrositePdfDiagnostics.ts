@@ -1,4 +1,4 @@
-import { PDF_INSPECTOR, PDF_POLICY } from "./micrositePdfContract.js";
+import { PDF_POLICY, supportedPdfIdentity, type PdfPolicy } from "./micrositePdfContract.js";
 
 export const PDF_REASONS = [
   "PASSWORD_PROTECTED", "ACTIVE_CONTENT", "EMBEDDED_FILES", "UNSAFE_REFERENCE",
@@ -36,13 +36,13 @@ export function pdfUnavailable(stage: PdfStage = "worker", reason: "CHECK_TIMEOU
   return { status: "unavailable" as const, diagnostics: { version: 1 as const, stage, reason } };
 }
 
-export function parsePdfWorkerResult(value: unknown): { status: PdfOutcome; diagnostics?: PdfDiagnostics } {
-  if (!record(value) || value.policy !== PDF_POLICY || value.inspector !== PDF_INSPECTOR ||
+export function parsePdfWorkerResult(value: unknown, expectedPolicy: PdfPolicy = PDF_POLICY): { status: PdfOutcome; diagnostics?: PdfDiagnostics } {
+  if (!record(value) || !supportedPdfIdentity(value.policy, value.inspector) || value.policy !== expectedPolicy ||
     !["passed", "rejected", "unavailable"].includes(value.status as string) ||
     Object.keys(value).some(key => !["policy", "inspector", "status", "diagnostics"].includes(key))) return pdfUnavailable();
   const status = value.status as PdfOutcome;
   // Old workers have no diagnostics. Do not fabricate a historical document reason.
-  if (value.diagnostics === undefined) return { status };
+  if (value.diagnostics === undefined) return expectedPolicy === PDF_POLICY ? { status } : pdfUnavailable();
   return validPdfDiagnostics(status, value.diagnostics) ? { status, diagnostics: value.diagnostics } : pdfUnavailable();
 }
 
@@ -51,7 +51,7 @@ export function pdfOwnerReason(status: string, diagnostics?: PdfDiagnostics): Pd
   return diagnostics?.reason ?? (status === "rejected" ? "LEGACY_REJECTION" : "CHECK_UNAVAILABLE");
 }
 
-export async function readPdfWorkerResult(response: Response) {
+export async function readPdfWorkerResult(response: Response, expectedPolicy: PdfPolicy = PDF_POLICY) {
   if (!response.ok || !response.body) return pdfUnavailable();
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -67,7 +67,7 @@ export async function readPdfWorkerResult(response: Response) {
     const body = new Uint8Array(bytes);
     let offset = 0;
     for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.length; }
-    return parsePdfWorkerResult(JSON.parse(new TextDecoder().decode(body)));
+    return parsePdfWorkerResult(JSON.parse(new TextDecoder().decode(body)), expectedPolicy);
   } catch { return pdfUnavailable(); }
   finally { reader.releaseLock(); }
 }

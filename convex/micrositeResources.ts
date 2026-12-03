@@ -1,12 +1,13 @@
 import { ConvexError, v, type Infer } from "convex/values";
-import { internalAction, internalMutation, mutation, query } from "./_generated/server";
+import { internalAction, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { requireOwnerSession } from "./lib/sessionAuth";
 import { checkRateLimit } from "./lib/rateLimit";
-import { approvedResource, currentDesignation, eligibleResource, fileInspection, publicPdfInspectionMaxBytes } from "./lib/micrositeResources";
+import { approvedResource, currentDesignation, eligibleResource, fileInspection, inspectionDesignation, pdfV2Enabled, publicPdfInspectionMaxBytes } from "./lib/micrositeResources";
 import { miniSiteSectionEnabled } from "./lib/miniSiteSections";
 import { isMiniSitePublished, validMiniSiteSlug } from "./lib/miniSiteSeo";
-import { PDF_INSPECTOR, PDF_LIMITS, PDF_POLICY, resourceEntryId, pdfDiagnostics, pdfReason } from "./lib/micrositeResourcesModel";
+import { PDF_INSPECTOR, PDF_LIMITS, PDF_POLICY, PDF_POLICY_V2, resourceEntryId, pdfDiagnostics, pdfReason } from "./lib/micrositeResourcesModel";
+import { supportedPdfIdentity, type PdfPolicy } from "../packages/frontend/src/lib/micrositePdfContract";
 import { pdfOwnerReason, pdfUnavailable, readPdfWorkerResult, validPdfDiagnostics } from "../packages/frontend/src/lib/micrositePdfDiagnostics";
 
 const resourceId = v.id("companyResources");
@@ -30,6 +31,7 @@ export const list = query({
     version: v.optional(v.string()), approval: v.optional(v.string()),
     state: v.union(v.literal("unchecked"), v.literal("checking"), outcome),
     reason: v.optional(pdfReason),
+    inspectionPolicy: v.optional(v.string()), canReinspect: v.optional(v.boolean()),
   })),
   handler: async (ctx, { sessionToken, selected }) => {
     const owner = await requireOwnerSession(ctx, sessionToken);
@@ -44,8 +46,12 @@ export const list = query({
     const maxBytes = publicPdfInspectionMaxBytes();
     return Promise.all(rows.map(async (resource) => {
       const withinPolicy = eligibleResource(resource, owner.companyId);
-      const designated = withinPolicy && !!currentDesignation(resource);
-      const inspection = designated ? await fileInspection(ctx, resource) : null;
+      const approved = currentDesignation(resource);
+      const candidate = inspectionDesignation(resource, PDF_POLICY_V2);
+      const designation = approved?.approval ? approved : candidate ?? approved;
+      const policy = (designation?.policy ?? (pdfV2Enabled() ? PDF_POLICY_V2 : PDF_POLICY)) as PdfPolicy;
+      const designated = withinPolicy && !!designation;
+      const inspection = designated ? await fileInspection(ctx, resource, policy) : null;
       const eligible = withinPolicy && (resource.sizeBytes <= maxBytes || inspection !== null);
       const state = inspection?.status === "checking" && inspection.leaseUntil <= Date.now()
         ? "unavailable" as const : inspection?.status ?? "unchecked" as const;
@@ -53,29 +59,35 @@ export const list = query({
         : pdfOwnerReason(state, inspection?.diagnostics);
       return {
         id: resource._id, title: resource.title, filename: resource.originalFileName, mime: resource.mimeType,
-        bytes: resource.sizeBytes, eligible, designated, state, canRetry: !inspection || inspection.attempts < PDF_LIMITS.attempts,
+        bytes: resource.sizeBytes, eligible, designated, state, canRetry: (policy !== PDF_POLICY_V2 || pdfV2Enabled()) && (!inspection || inspection.attempts < PDF_LIMITS.attempts),
         ...(reason ? { reason } : {}),
-        ...(designated && state === "passed" ? { version: resource.publicDesignation?.key, approval: resource.publicDesignation?.approval } : {}),
+        inspectionPolicy: policy,
+        canReinspect: pdfV2Enabled() && policy === PDF_POLICY && state === "rejected" && !approved?.approval && resource.sizeBytes <= maxBytes,
+        ...(designated && state === "passed" ? { version: designation?.key, approval: designation?.approval } : {}),
       };
     }));
   },
 });
 
 export const requestInspection = mutation({
-  args: { ...staffArgs, designate: v.literal(true) }, returns: v.null(),
+  args: { ...staffArgs, designate: v.literal(true), policy: v.optional(v.literal(PDF_POLICY_V2)) }, returns: v.null(),
   handler: async (ctx, args) => {
     const owner = await requireOwnerSession(ctx, args.sessionToken);
     const resource = await ctx.db.get(args.resourceId);
     if (!eligibleResource(resource, owner.companyId) ||
       (await ctx.db.system.get("_storage", resource.storageId))?.size !== resource.sizeBytes) throw new ConvexError("PDF_VERSION_UNAVAILABLE");
     const now = Date.now();
-    if (!currentDesignation(resource)) {
-      await ctx.db.patch(resource._id, { publicDesignation: { storageId: resource.storageId, key: crypto.randomUUID(),
-        changesAt: now, policy: PDF_POLICY, inspector: PDF_INSPECTOR } });
+    const policy = args.policy ?? PDF_POLICY;
+    if (currentDesignation(resource)?.approval && currentDesignation(resource)?.policy !== policy) throw new ConvexError("PDF_V2_UNAVAILABLE");
+    if (policy === PDF_POLICY_V2 && (!pdfV2Enabled() || currentDesignation(resource)?.approval)) throw new ConvexError("PDF_V2_UNAVAILABLE");
+    const existing = inspectionDesignation(resource, policy);
+    const designation = existing ?? { storageId: resource.storageId, key: crypto.randomUUID(), changesAt: now, policy, inspector: PDF_INSPECTOR };
+    if (!existing) {
+      await ctx.db.patch(resource._id, policy === PDF_POLICY_V2 ? { publicPdfCandidate: designation } : { publicDesignation: designation });
     }
-    const current = await fileInspection(ctx, resource);
+    const current = await fileInspection(ctx, resource, policy);
     if (current?.status === "passed" || current?.status === "rejected" ||
-      (current?.status === "checking" && current.leaseUntil > now)) return null;
+      (current?.status === "checking" && current.leaseUntil > now && (policy === PDF_POLICY || current.designationKey === designation.key))) return null;
     if (resource.sizeBytes > publicPdfInspectionMaxBytes()) throw new ConvexError("PDF_SIZE_UNAVAILABLE");
     if ((current?.attempts ?? 0) >= PDF_LIMITS.attempts) throw new ConvexError("PDF_RETRY_LIMIT");
     const usage = await ctx.db.query("micrositePdfUsage").withIndex("by_key", (q) => q.eq("key", "global")).unique();
@@ -94,10 +106,11 @@ export const requestInspection = mutation({
     else await ctx.db.insert("micrositePdfUsage", { key: "global", day, launches, suspended: false });
     const nonce = crypto.randomUUID();
     const run = { status: "checking" as const, nonce, leaseUntil: now + PDF_LIMITS.leaseMs, claimed: false,
-      checkedAt: now, attempts: (current?.attempts ?? 0) + 1, diagnostics: undefined };
+      checkedAt: now, attempts: (current?.attempts ?? 0) + 1, diagnostics: undefined,
+      ...(policy === PDF_POLICY_V2 ? { designationKey: designation.key } : {}) };
     const id = current?._id ?? await ctx.db.insert("micrositePdfInspections", {
       ...run, companyId: owner.companyId, resourceId: resource._id, storageId: resource.storageId,
-      policy: PDF_POLICY, inspector: PDF_INSPECTOR,
+      policy, inspector: PDF_INSPECTOR,
     });
     if (current) await ctx.db.patch(id, run);
     await ctx.scheduler.runAfter(0, internal.micrositeResources.inspect, { jobId: id, nonce });
@@ -107,17 +120,20 @@ export const requestInspection = mutation({
 });
 
 export const approve = mutation({
-  args: { ...staffArgs, acknowledged: v.literal(true), expectedVersion: v.string() }, returns: v.string(),
+  args: { ...staffArgs, acknowledged: v.literal(true), expectedVersion: v.string(), policy: v.optional(v.literal(PDF_POLICY_V2)) }, returns: v.string(),
   handler: async (ctx, args) => {
     const owner = await requireOwnerSession(ctx, args.sessionToken);
     const resource = await ctx.db.get(args.resourceId);
-    const designation = resource && currentDesignation(resource);
+    const policy = args.policy ?? PDF_POLICY;
+    const designation = resource && inspectionDesignation(resource, policy);
+    if (policy === PDF_POLICY_V2 && !pdfV2Enabled() && !designation?.approval) throw new ConvexError("PDF_V2_UNAVAILABLE");
     if (!eligibleResource(resource, owner.companyId) || designation?.key !== args.expectedVersion ||
-      (await fileInspection(ctx, resource))?.status !== "passed" ||
+      (await fileInspection(ctx, resource, policy))?.status !== "passed" ||
       (await ctx.db.system.get("_storage", resource.storageId))?.size !== resource.sizeBytes) throw new ConvexError("PDF_VERSION_UNAVAILABLE");
     if (designation.approval) return designation.approval;
     const approval = crypto.randomUUID();
-    await ctx.db.patch(resource._id, { publicDesignation: { ...designation, approval } });
+    if (policy === PDF_POLICY_V2 && currentDesignation(resource)?.approval) throw new ConvexError("PDF_V2_UNAVAILABLE");
+    await ctx.db.patch(resource._id, { publicDesignation: { ...designation, approval }, ...(policy === PDF_POLICY_V2 ? { publicPdfCandidate: undefined } : {}) });
     return approval;
   },
 });
@@ -128,22 +144,25 @@ export const revokeDesignation = mutation({
     const owner = await requireOwnerSession(ctx, args.sessionToken);
     const resource = await ctx.db.get(args.resourceId);
     if (!resource || resource.companyId !== owner.companyId) throw new Error("Resource unavailable.");
-    await ctx.db.patch(resource._id, { publicDesignation: undefined });
+    await ctx.db.patch(resource._id, { publicDesignation: undefined, publicPdfCandidate: undefined });
     return null;
   },
 });
 
 export const claimTransfer = internalMutation({
-  args: { jobId, nonce: v.string() },
+  args: { jobId, nonce: v.string(), policy: v.optional(v.string()), inspector: v.optional(v.string()) },
   returns: v.union(v.null(), v.object({ storageId: v.id("_storage"), bytes: v.number() })),
   handler: async (ctx, args) => {
     const job = await ctx.db.get(args.jobId);
     if (!job || job.nonce !== args.nonce || job.status !== "checking" || job.claimed || job.leaseUntil <= Date.now() ||
-      job.policy !== PDF_POLICY || job.inspector !== PDF_INSPECTOR) return null;
+      !supportedPdfIdentity(job.policy, job.inspector) ||
+      (args.policy !== undefined && (args.policy !== job.policy || args.inspector !== job.inspector)) ||
+      (job.policy === PDF_POLICY_V2 && (args.policy !== job.policy || args.inspector !== job.inspector))) return null;
     const usage = await ctx.db.query("micrositePdfUsage").withIndex("by_key", (q) => q.eq("key", "global")).unique();
     const resource = await ctx.db.get(job.resourceId);
     if (usage?.suspended || !eligibleResource(resource, job.companyId) || resource.storageId !== job.storageId ||
-      !currentDesignation(resource) ||
+      !inspectionDesignation(resource, job.policy) ||
+      (job.policy === PDF_POLICY_V2 && inspectionDesignation(resource, job.policy)?.key !== job.designationKey) ||
       (await ctx.db.system.get("_storage", job.storageId))?.size !== resource.sizeBytes) return null;
     await ctx.db.patch(job._id, { claimed: true });
     return { storageId: job.storageId, bytes: resource.sizeBytes };
@@ -151,14 +170,17 @@ export const claimTransfer = internalMutation({
 });
 
 export const finish = internalMutation({
-  args: { jobId, nonce: v.string(), status: outcome, diagnostics: v.optional(pdfDiagnostics) }, returns: v.null(),
+  args: { jobId, nonce: v.string(), status: outcome, diagnostics: v.optional(pdfDiagnostics), policy: v.optional(v.string()), inspector: v.optional(v.string()) }, returns: v.null(),
   handler: async (ctx, args) => {
     const job = await ctx.db.get(args.jobId);
     if (!job || job.status !== "checking" || job.nonce !== args.nonce || job.leaseUntil <= Date.now()) return null;
     const resource = await ctx.db.get(job.resourceId);
     const current = eligibleResource(resource, job.companyId) && resource.storageId === job.storageId &&
-      !!currentDesignation(resource);
+      supportedPdfIdentity(job.policy, job.inspector) && !!inspectionDesignation(resource, job.policy) &&
+      (job.policy !== PDF_POLICY_V2 || inspectionDesignation(resource, job.policy)?.key === job.designationKey);
     const result = !current ? pdfUnavailable("version", "VERSION_CHANGED") : !job.claimed ? pdfUnavailable("transfer")
+      : args.policy !== undefined && (args.policy !== job.policy || args.inspector !== job.inspector) ? pdfUnavailable()
+      : job.policy === PDF_POLICY_V2 && (args.policy !== job.policy || args.inspector !== job.inspector || args.diagnostics === undefined) ? pdfUnavailable()
       : args.diagnostics !== undefined && !validPdfDiagnostics(args.status, args.diagnostics) ? pdfUnavailable()
       : { status: args.status, diagnostics: args.diagnostics };
     await ctx.db.patch(job._id, { ...result, checkedAt: Date.now(), leaseUntil: 0, nonce: undefined });
@@ -182,6 +204,8 @@ export const inspect = internalAction({
   handler: async (ctx, args): Promise<null> => {
     let result: { status: Infer<typeof outcome>; diagnostics?: Infer<typeof pdfDiagnostics> } = pdfUnavailable();
     const controller = new AbortController();
+    const identity = await ctx.runQuery(internal.micrositeResources.inspectionIdentity, args);
+    if (!identity) return null;
     try {
       const target = new URL(process.env.MICROSITE_PDF_WORKER_URL ?? "");
       const key = process.env.MICROSITE_PDF_WORKER_KEY;
@@ -190,14 +214,23 @@ export const inspect = internalAction({
       try {
         const response = await fetch(target, {
           method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-          body: JSON.stringify(args), redirect: "error", signal: controller.signal,
+          body: JSON.stringify({ ...args, ...(identity.policy === PDF_POLICY_V2 ? identity : {}) }), redirect: "error", signal: controller.signal,
         });
-        result = await readPdfWorkerResult(response);
+        result = await readPdfWorkerResult(response, identity.policy as PdfPolicy);
         if (controller.signal.aborted) result = pdfUnavailable("worker", "CHECK_TIMEOUT");
       } finally { clearTimeout(timer); }
     } catch { result = pdfUnavailable("worker", controller.signal.aborted ? "CHECK_TIMEOUT" : "CHECK_UNAVAILABLE"); }
-    await ctx.runMutation(internal.micrositeResources.finish, { ...args, ...result });
+    await ctx.runMutation(internal.micrositeResources.finish, { ...args, ...result, ...(identity.policy === PDF_POLICY_V2 ? identity : {}) });
     return null;
+  },
+});
+
+export const inspectionIdentity = internalQuery({
+  args: { jobId, nonce: v.string() }, returns: v.union(v.null(), v.object({ policy: v.string(), inspector: v.string() })),
+  handler: async (ctx, args) => {
+    const job = await ctx.db.get(args.jobId);
+    return job?.status === "checking" && job.nonce === args.nonce && job.leaseUntil > Date.now() &&
+      supportedPdfIdentity(job.policy, job.inspector) ? { policy: job.policy, inspector: job.inspector } : null;
   },
 });
 
