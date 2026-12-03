@@ -26,7 +26,7 @@ Future corpus work should add consented, fictional documents actually exported b
 
 ## V2 corpus and provenance
 
-The required native command retains all 31 V1 assertions and adds 83 V2 assertions: 69 document cases, nine direct graph cases, and five encryption/process fault cases. Total: 114. The native harness checks both policies with the same production Linux commands and budgets. It fails on missing dependencies or an incomplete matrix.
+The required native command retains all 31 V1 assertions and adds 86 V2 assertions: 72 document cases, nine direct graph cases, and five encryption/process fault cases. Total: 117. The native harness checks both policies with the same production Linux commands and budgets. It fails on missing dependencies or an incomplete matrix.
 
 V2 positive cases cover user-activated HTTPS/mailto/tel links, indirect and hex-string links, internal array/named destinations, sibling bookmarks, notes/highlights, empty annotations/transitions, harmless metadata names, incremental xref updates, graphics/JPEG image guides, and Flate/ASCIIHex/ASCII85/LZW/RunLength/two-filter streams. Negative cases cover unsafe schemes/hosts/credentials/encoding, automatic actions, escaped PDF names, indirect scripts, action chains, remote GoTo/Launch, reference XObjects/OPI, ambiguous annotations/destinations, unsupported forms/widgets/rich media, malformed syntax, and every retained resource budget. Direct graph cases include dangling/cyclic references, page-tree and destination-dictionary cycles, orphan actions, external streams and node exhaustion. Process substitutes test real timeout/file-size wrappers, not QPDF semantics.
 

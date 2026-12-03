@@ -60,6 +60,9 @@ def validate_business_objects(document):
         if any(key in obj for key in keys):
             reject(reason)
     def host(value):
+        if not isinstance(value, str):
+            reject('UNSAFE_REFERENCE')
+        value = value.removesuffix('.')
         if not value or len(value) > 253 or value.lower() == 'localhost' or value.lower().endswith(('.localhost', '.local', '.internal')):
             reject('UNSAFE_REFERENCE')
         try:
@@ -67,7 +70,7 @@ def validate_business_objects(document):
             reject('UNSAFE_REFERENCE')
         except ValueError:
             pass
-        labels = value.rstrip('.').split('.')
+        labels = value.split('.')
         if len(labels) < 2 or any(not re.fullmatch(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?', label) for label in labels) or labels[-1].isdigit():
             reject('UNSAFE_REFERENCE')
     def uri(value):
@@ -156,6 +159,15 @@ def validate_business_objects(document):
     catalog = dictionary(trailer.get('/Root'))
     if resolve(catalog.get('/Type')) != '/Catalog':
         reject('MALFORMED_PDF')
+    for value in array(catalog.get('/OutputIntents', [])):
+        intent = dictionary(value)
+        if '/Type' in intent and resolve(intent['/Type']) != '/OutputIntent':
+            reject('MALFORMED_PDF')
+        absent(intent, ('/DestOutputProfileRef',), 'UNSAFE_REFERENCE')
+        if '/DestOutputProfile' in intent:
+            profile = resolve(intent['/DestOutputProfile'])
+            if not isinstance(profile, dict) or 'stream' not in profile:
+                reject('MALFORMED_PDF')
     pages, page_list, page_seen = set(), [], set()
     def page_tree(value, parent=None, depth=0):
         if depth > 48:

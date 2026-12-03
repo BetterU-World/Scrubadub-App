@@ -19,7 +19,7 @@ This focused change preserves the released `static-pdf-v1` policy and adds `busi
 | Standard export structures | Incremental xref/trailer Prev, QPDF-normalized object structures, static form XObjects/appearance streams and harmless empty page transitions. Nonempty transitions/presentation steps/extensions/prepress features are deferred. |
 | Harmless dictionary names | Plain metadata `/A`, `/Next`, `/Prev` and `/JS` are not treated as actions merely because of their names. No Producer-name allowlist exists. Typed/structurally action-bearing dictionaries are checked in context. |
 | Active content | JavaScript, Launch, automatic OpenAction/AA, SubmitForm/ImportData, action `/Next` chains, unsupported action types/contexts and executable/interactive media rejected. |
-| External/embedded content | Remote GoToR/GoToE, Filespec/EmbeddedFile/associated files, embedded-file name trees, external stream F/FFilter/FDecodeParms, reference XObjects, OPI and alternate image references rejected. |
+| External/embedded content | Remote GoToR/GoToE, Filespec/EmbeddedFile/associated files, embedded-file name trees, external stream F/FFilter/FDecodeParms, reference XObjects, OPI, alternate image references and external output-intent color profiles rejected. Embedded output profiles must be streams. |
 | Forms | AcroForm, Widget and XFA remain unsupported. A printable static form with blank lines is supported. No flattening or conversion is performed. |
 | Malformed/ambiguous input | Rejected, including structural parser failures/warnings, duplicate keys, unsupported reference shapes, ambiguous A+Dest and cyclic graphs in semantic roles. Invalid worker envelopes and infrastructure failures remain unavailable. |
 
@@ -51,7 +51,7 @@ Old frontend calls remain V1 by omission. A new frontend against an old backend 
 
 ## Validation and evidence
 
-The exact Linux suite passes 114 assertions: original V1 31, V2 document cases 69, graph adversaries nine and encryption/process faults five. It ran in a stopped disposable deny-all dependency guest with QPDF 12.4.2 and Python 3.14.10. Required hosted CI separately verifies Python 3.12.8/Ubuntu 22.04, QPDF checksum/version, real timeout/prlimit and the complete matrix; the existing check job depends on native success. Portable tests are retained. Final full-suite/typecheck/build/browser results and CI links are recorded in the draft PR.
+The exact Linux suite contains 117 assertions: original V1 31, V2 document cases 72, graph adversaries nine and encryption/process faults five. It runs in a stopped disposable deny-all dependency guest with QPDF 12.4.2 and Python 3.14.10. Required hosted CI separately verifies Python 3.12.8/Ubuntu 22.04, QPDF checksum/version, real timeout/prlimit and the complete matrix; the existing check job depends on native success. Portable tests are retained. Final full-suite/typecheck/build/browser results and CI links are recorded in the draft PR.
 
 Dedicated lifecycle tests exercise default-off rejection, V1 approved URL preservation with flag off/on, separate V2 audit rows, unchanged storage/site state, explicit approval/save, policy mixing, unknown identities, authenticated transfer identity/replay, tenant/role boundaries, retry/suspension, stale generation, hidden/unpublished/archive/replacement/revocation and rollback flag behavior. Controlled HTTP tests map one native-shaped ID alias to convex-test's table-suffixed ID while retaining the real claim mutation; no production records or documents participate.
 
