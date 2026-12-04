@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "./lib/subscriptionOperations";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { v } from "convex/values";
 import { resolveOperationalEmailIdentity } from "./lib/operationalEmailIdentity";
@@ -90,6 +91,7 @@ export const prepareAgreementEmail = internalMutation({
     const agreement = await ctx.db.get(args.agreementId);
     if (!agreement || agreement.companyId !== args.companyId) throw new Error("Access denied");
     if (agreement.status === "signed" || agreement.status === "cancelled") throw new Error("Signed or cancelled agreements cannot be sent");
+    await requireSubscriptionOperation(ctx, agreement.companyId, "new_operational_work");
     const now = Date.now();
     const previous = agreement.pendingDeliveryAttemptId ? await ctx.db.get(agreement.pendingDeliveryAttemptId) : null;
     const stale = previous?.result === "pending" && now - previous.attemptedAt >= PENDING_RECOVERY_MS;

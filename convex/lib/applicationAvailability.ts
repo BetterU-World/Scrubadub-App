@@ -1,3 +1,4 @@
+import { restrictedOperations } from "./subscriptionOperations";
 import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { isMiniSitePublished, validMiniSiteSlug } from "./miniSiteSeo";
@@ -11,5 +12,5 @@ export async function resolveApplication(ctx: { db: QueryCtx["db"] }, slug: stri
   const site = await ctx.db.query("companySites").withIndex("by_slug", q => q.eq("slug", slug)).first();
   if (!site || !applicationsAvailable(site)) return null;
   const company = await ctx.db.get(site.companyId);
-  return company ? { site, company } : null;
+  return company && !await restrictedOperations(ctx, company._id) ? { site, company } : null;
 }

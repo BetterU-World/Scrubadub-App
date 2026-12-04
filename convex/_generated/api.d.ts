@@ -1,3 +1,4 @@
+import type * as subscriptionOperationChecks from "../subscriptionOperationChecks.js";
 /* eslint-disable */
 /**
  * Generated `api` utility.
@@ -339,6 +340,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  subscriptionOperationChecks: typeof subscriptionOperationChecks;
   "actions/affiliateStripeConnect": typeof actions_affiliateStripeConnect;
   "actions/billing": typeof actions_billing;
   "actions/subscriptionRecovery": typeof actions_subscriptionRecovery;

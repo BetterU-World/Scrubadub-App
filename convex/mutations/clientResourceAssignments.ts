@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
 import { requireOwnerOrManagerCapability } from "../lib/sessionAuth";
@@ -10,6 +11,7 @@ export const addResourcesToClient = mutation({
   },
   handler: async (ctx, args) => {
     const user = await requireOwnerOrManagerCapability(ctx, args.sessionToken, undefined, "canManageClients");
+    await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
     const relationship = await ctx.db.get(args.clientRelationshipId);
     if (!relationship || relationship.companyId !== user.companyId) throw new Error("Client relationship unavailable");
     if (relationship.status !== "active") throw new Error("Client relationship must be active");

@@ -1,3 +1,4 @@
+import { restrictedOperations } from "../lib/subscriptionOperations";
 import { query } from "../_generated/server";
 import { v } from "convex/values";
 import {
@@ -23,7 +24,7 @@ const PIPELINE_LINKED_RECORD_CAP = 5_000;
  * so the UI can show an error state without leaking data.
  */
 export const getCompanyByRequestToken = query({
-  args: { token: v.string() },
+  args: { token: v.string(), refreshKey: v.optional(v.number()) },
   returns: v.union(v.null(), v.object({ companyName: v.string(), appearance: v.optional(miniSiteAppearanceValidator) })),
   handler: async (ctx, args) => {
     const company = await ctx.db
@@ -33,7 +34,7 @@ export const getCompanyByRequestToken = query({
       )
       .first();
 
-    if (!company) return null;
+    if (!company || await restrictedOperations(ctx, company._id)) return null;
 
     const site = await ctx.db.query("companySites")
       .withIndex("by_companyId", q => q.eq("companyId", company._id)).first();

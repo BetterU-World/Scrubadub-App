@@ -1,3 +1,4 @@
+import { restrictedOperations, requireSubscriptionOperation } from "./lib/subscriptionOperations";
 import { ConvexError, v, type Infer } from "convex/values";
 import { internalAction, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { internal } from "./_generated/api";
@@ -78,6 +79,7 @@ export const requestInspection = mutation({
   args: { ...staffArgs, designate: v.literal(true), policy: v.optional(v.union(v.literal(PDF_POLICY_V2), v.literal(PDF_POLICY_V3))) }, returns: v.null(),
   handler: async (ctx, args) => {
     const owner = await requireOwnerSession(ctx, args.sessionToken);
+    await requireSubscriptionOperation(ctx, owner.companyId, "operational_configuration");
     const resource = await ctx.db.get(args.resourceId);
     if (!eligibleResource(resource, owner.companyId) ||
       (await ctx.db.system.get("_storage", resource.storageId))?.size !== resource.sizeBytes) throw new ConvexError("PDF_VERSION_UNAVAILABLE");
@@ -128,6 +130,7 @@ export const approve = mutation({
   args: { ...staffArgs, acknowledged: v.literal(true), expectedVersion: v.string(), policy: v.optional(v.union(v.literal(PDF_POLICY_V2), v.literal(PDF_POLICY_V3))) }, returns: v.string(),
   handler: async (ctx, args) => {
     const owner = await requireOwnerSession(ctx, args.sessionToken);
+    await requireSubscriptionOperation(ctx, owner.companyId, "operational_configuration");
     const resource = await ctx.db.get(args.resourceId);
     const policy = args.policy ?? PDF_POLICY;
     const designation = resource && inspectionDesignation(resource, policy);
@@ -255,7 +258,7 @@ export const forDelivery = internalMutation({
   handler: async (ctx, args) => {
     if (!validMiniSiteSlug(args.slug) || !resourceEntryId.test(args.entryId) || !resourceEntryId.test(args.key)) return null;
     const site = await ctx.db.query("companySites").withIndex("by_slug", (q) => q.eq("slug", args.slug)).first();
-    if (!site || !isMiniSitePublished(site) || site.mediaDeliverySuspended ||
+    if (!site || !isMiniSitePublished(site) || await restrictedOperations(ctx, site.companyId) || site.mediaDeliverySuspended ||
       !miniSiteSectionEnabled(site.sections, "resources") || !await ctx.db.get(site.companyId)) return null;
     const entry = site.resources?.find(({ id, enabled, approval }) => enabled && id === args.entryId && approval === args.key);
     const resource = entry && await approvedResource(ctx, site.companyId, entry);

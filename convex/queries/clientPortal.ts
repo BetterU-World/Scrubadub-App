@@ -1,3 +1,4 @@
+import { restrictedOperations } from "../lib/subscriptionOperations";
 import { clientSchedulingEvents, currentClientLocation, clientVisibleService } from "../lib/clientSchedulingEvents";
 import { query } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
@@ -554,6 +555,7 @@ export const getClientRequestOptions = query({
       ]);
       providers.push({
         ...relationship,
+        canRequestService: !await restrictedOperations(ctx, relationship.companyId),
         locations: [
           ...properties
             .filter((item: any) => item.active)

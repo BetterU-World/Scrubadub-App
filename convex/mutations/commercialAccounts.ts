@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
 import { requireOwnerManagerSession, requireOwnerOrManagerCapability } from "../lib/sessionAuth";
@@ -147,6 +148,7 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerCompany(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     const companyId = owner.companyId!;
     if ((args.assignedManagerId || args.assignedCleanerId || args.assignedTeamId) &&
         !hasOwnerOrManagerPermission(owner, "canAssignCleaners")) {
@@ -267,6 +269,7 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerCompany(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     const account = await ctx.db.get(args.accountId);
     if (!account) throw new Error("Commercial account not found");
     if (account.companyId !== owner.companyId) throw new Error("Access denied");
@@ -351,6 +354,7 @@ async function notifyLifecycle(ctx: any, actor: any, account: any, type: "paused
 
 async function transition(ctx: any, args: any, target: "paused" | "active" | "ended", eventType: "paused" | "resumed" | "ended") {
   const { actor, account } = await lifecycleContext(ctx, args);
+  if (target === "active") await requireSubscriptionOperation(ctx, account.companyId, "operational_configuration");
   const allowed = eventType === "paused" ? account.status === "active" : eventType === "resumed" ? account.status === "paused" : account.status !== "ended";
   if (!allowed) throw new Error(`Commercial account cannot be ${eventType} from ${account.status}`);
   const notes = cleanLifecycleNotes(args.notes);

@@ -1,3 +1,6 @@
+import { restrictedOperations } from "../lib/subscriptionOperations";
+import { companySubscriptionEligibility } from "../lib/subscriptionGating";
+import { reliabilityEnforced } from "../lib/subscriptionEligibility";
 import { applicationsAvailable, resolveApplication } from "../lib/applicationAvailability";
 import { miniSiteTemplateValidator } from "../lib/miniSiteTemplateValidator";
 import { query, type QueryCtx } from "../_generated/server";
@@ -36,7 +39,7 @@ function newestFeedbackFirst(a: Doc<"clientFeedback">, b: Doc<"clientFeedback">)
  * link to /r/:token.  companyId is NOT exposed.
  */
 export const getBySlug = query({
-  args: { slug: v.string() },
+  args: { slug: v.string(), refreshKey: v.optional(v.number()) },
   returns: v.union(v.null(), v.object({
     slug: v.string(),
     templateId: miniSiteTemplateValidator,
@@ -54,6 +57,7 @@ export const getBySlug = query({
     publicPhone: v.union(v.string(), v.null()),
     metaDescription: v.union(v.string(), v.null()),
     searchIndexEligible: v.boolean(),
+    refreshAt: v.number(),
     sections: publicMiniSiteSectionsValidator,
     presentation: v.optional(publicMiniSitePresentationValidator),
     media: v.optional(publicMicrositeMedia),
@@ -68,7 +72,7 @@ export const getBySlug = query({
     if (!site || !validMiniSiteSlug(args.slug) || !isMiniSitePublished(site)) return null;
 
     const company = await ctx.db.get(site.companyId);
-    if (!company) return null;
+    if (!company || await restrictedOperations(ctx, company._id)) return null;
     const presentation = publicMiniSitePresentation(site.presentation, site.services ?? [], site.sections);
     const branding = site.media?.branding;
     const [media, logoUrl, heroImageUrl] = await Promise.all([
@@ -81,6 +85,7 @@ export const getBySlug = query({
     // Explicit public mini-site fields only. Company profile contact details
     // may be operational or personal and must never leak through this query.
     return {
+      refreshAt: Math.min(Date.now() + 30_000, reliabilityEnforced() ? (await companySubscriptionEligibility(ctx, company)).nextEvaluationAt ?? Infinity : Infinity),
       slug: site.slug,
       templateId: site.templateId,
       ...(site.appearance ? { appearance: site.appearance } : {}),
@@ -113,14 +118,14 @@ export const getBySlug = query({
 
 /** Public sitemap feed with a deliberately small projection. */
 export const listPublishedSlugs = query({
-  args: { cursor: v.optional(v.string()) },
+  args: { cursor: v.optional(v.string()), refreshKey: v.optional(v.number()) },
   handler: async (ctx, args) => {
     const page = await ctx.db.query("companySites").paginate({ cursor: args.cursor ?? null, numItems: 200 });
     const slugs: string[] = [];
     for (const site of page.page) {
       if (!validMiniSiteSlug(site.slug) || !isMiniSitePublished(site)) continue;
       const company = await ctx.db.get(site.companyId);
-      if (!company || company.qaFixtureKey) continue;
+      if (!company || company.qaFixtureKey || await restrictedOperations(ctx, company._id)) continue;
       slugs.push(site.slug);
     }
     return { slugs: slugs.sort(), continueCursor: page.continueCursor, isDone: page.isDone };
@@ -163,7 +168,7 @@ export const getMySite = query({
  * Used for real-time validation in the setup form.
  */
 export const isSlugAvailable = query({
-  args: { slug: v.string() },
+  args: { slug: v.string(), refreshKey: v.optional(v.number()) },
   handler: async (ctx, args) => {
     const existing = await ctx.db
       .query("companySites")
@@ -179,7 +184,7 @@ export const isSlugAvailable = query({
  * Returns first name or initial only.
  */
 export const getReviewedFeedbackBySlug = query({
-  args: { slug: v.string(), limit: v.optional(v.number()) },
+  args: { slug: v.string(), limit: v.optional(v.number()), refreshKey: v.optional(v.number()) },
   returns: v.array(publicReviewValidator),
   handler: async (ctx, args) => {
     const requestedLimit = args.limit ?? DEFAULT_PUBLIC_REVIEW_LIMIT;
@@ -191,7 +196,7 @@ export const getReviewedFeedbackBySlug = query({
       .query("companySites")
       .withIndex("by_slug", (q) => q.eq("slug", args.slug))
       .first();
-    if (!site || !isMiniSitePublished(site) || !miniSiteSectionEnabled(site.sections, "reviews")) return [];
+    if (!site || !isMiniSitePublished(site) || await restrictedOperations(ctx, site.companyId) || !miniSiteSectionEnabled(site.sections, "reviews")) return [];
     if (!await ctx.db.get(site.companyId)) return [];
 
     return await listFeaturedReviews(ctx, site.companyId, cap);
@@ -263,7 +268,7 @@ export const getPreviewContent = query({
 
 /** Operational projection: never returns unpublished marketing content or media. */
 export const getApplicationBySlug = query({
-  args: { slug: v.string() },
+  args: { slug: v.string(), refreshKey: v.optional(v.number()) },
   returns: v.union(v.null(), v.object({ brandName: v.string(), websitePublished: v.boolean(), appearance: v.optional(miniSiteAppearanceValidator) })),
   handler: async (ctx, { slug }) => {
     const resolved = await resolveApplication(ctx, slug);

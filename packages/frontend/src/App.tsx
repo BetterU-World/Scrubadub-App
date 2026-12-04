@@ -1,3 +1,4 @@
+import { WorkspaceRestrictionProvider, RestrictedOperationPage, blocksRestrictedRoute } from "@/components/shared/RestrictedWorkspace";
 import { useEffect, useState } from "react";
 import { Route, Switch, Redirect, useLocation } from "wouter";
 import { useQuery } from "convex/react";
@@ -195,6 +196,8 @@ export default function App() {
   const companyBypassed = subscription?.companyBypassed === true;
   const isSubActive = evaluation?.state === "full";
   const accessOk = devBypass || evaluation?.workspaceAccessAllowed === true;
+  const restrictedWorkspace = evaluation?.enforced === true && evaluation.allowsOperations !== true;
+  const canBrowseRetained = accessOk || evaluation?.enforced === true;
 
   // --- Determine which guard branch we hit ---
   let redirectBranch = "app";
@@ -385,11 +388,12 @@ export default function App() {
   // --- GUARD 4: Fully resolved - render app with access control ---
   return (
     <ErrorBoundary recoverStaffSession>
+      <WorkspaceRestrictionProvider value={{ restricted: restrictedWorkspace, refreshKey: subscriptionRefreshKey }}>
       <OfflineIndicator />
       {devBanner}
       <AppLayout>
         {isOwner && accessOk && <OwnerOnboardingEntry key={user?._id} />}
-        <Switch>
+        {restrictedWorkspace && blocksRestrictedRoute(pathname) ? <RestrictedOperationPage /> : <Switch>
           {user?.isSuperadmin === true && (
             <>
               <Route path="/admin/assessment-cleanup" component={AssessmentCleanupPage} />
@@ -405,7 +409,7 @@ export default function App() {
             </>
           )}
           {isOwner ? (
-            accessOk ? (
+            canBrowseRetained ? (
               <>
                 <Route path="/" component={DashboardPage} />
                 <Route path="/inventory-templates" component={InventoryTemplatesPage} />
@@ -474,7 +478,7 @@ export default function App() {
               </>
             )
           ) : isManager ? (
-            accessOk ? (
+            canBrowseRetained ? (
               <>
                 <Route path="/" component={ManagerHomePage} />
                 {user?.canManageSchedule && <Route path="/jobs/requests/:requestId" component={JobRequestDetailPage} />}
@@ -521,7 +525,7 @@ export default function App() {
               </Route>
             )
           ) : isWorker ? (
-            accessOk ? (
+            canBrowseRetained ? (
               <>
                 <Route path="/" component={WorkerHomePage} />
                 <Route path="/jobs/:id" component={WorkerJobDetailPage} />
@@ -570,9 +574,10 @@ export default function App() {
           <Route>
             <Redirect to="/" />
           </Route>
-        </Switch>
+        </Switch>}
       </AppLayout>
       <Analytics />
+      </WorkspaceRestrictionProvider>
     </ErrorBoundary>
   );
 }

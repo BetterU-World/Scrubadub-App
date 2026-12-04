@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { internalMutation, internalQuery, mutation } from "../_generated/server";
 import { v } from "convex/values";
 import { requireOwnerOrManagerCapability } from "../lib/sessionAuth";
@@ -13,6 +14,7 @@ export const begin = mutation({
   },
   handler: async (ctx, args) => {
     const user = await requireOwnerOrManagerCapability(ctx, args.sessionToken, undefined, "canManageDocuments");
+    await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
     const requestId = cleanUploadRequestId(args.requestId);
     const title = cleanResourceTitle(args.title);
     const description = cleanResourceDescription(args.description);
@@ -60,6 +62,7 @@ export const registerCandidate = mutation({
   args: { sessionToken: v.string(), intentId: v.id("resourceUploadIntents"), storageId: v.id("_storage") },
   handler: async (ctx, args) => {
     const user = await requireOwnerOrManagerCapability(ctx, args.sessionToken, undefined, "canManageDocuments");
+    await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
     const intent = await ctx.db.get(args.intentId);
     if (!intent || intent.companyId !== user.companyId || intent.userId !== user._id || intent.status !== "pending" || intent.expiresAt < Date.now()) throw new Error("Upload intent unavailable");
     const stored = await ctx.db.system.get("_storage", args.storageId);

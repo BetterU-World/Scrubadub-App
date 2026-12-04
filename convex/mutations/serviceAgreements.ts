@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
 import { requireActiveClientRelationship, requireOwnerOrManagerCapability, requireVerifiedClientSession } from "../lib/sessionAuth";
@@ -220,6 +221,7 @@ export const createDraftFromAcceptedProposal = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerCompany(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, owner.companyId, "new_operational_work");
     const companyId = owner.companyId!;
     const { proposal, snapshots } = await copyAcceptedProposalAddOnSnapshots(ctx, args.proposalId, companyId);
 
@@ -360,6 +362,7 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     const { agreement } = await getOwnedAgreement(ctx, args.sessionToken, args.userId, args.agreementId);
+    await requireSubscriptionOperation(ctx, agreement.companyId, "new_operational_work");
     if (!["draft", "ready"].includes(agreement.status)) {
       throw new Error("Make changes before editing a sent agreement; signed or cancelled agreements cannot be edited");
     }
@@ -382,6 +385,7 @@ export const applyApprovedTemplate = mutation({
   args: { userId: v.id("users"), sessionToken: v.string(), agreementId: v.id("serviceAgreements"), templateId: v.id("documentTemplates") },
   handler: async (ctx, args) => {
     const { agreement } = await getOwnedAgreement(ctx, args.sessionToken, args.userId, args.agreementId);
+    await requireSubscriptionOperation(ctx, agreement.companyId, "new_operational_work");
     if (agreement.contentMode !== "structured" || !["draft", "ready"].includes(agreement.status) ||
       agreement.currentIssueId || agreement.pendingDeliveryAttemptId) {
       throw new Error("Only an editable structured agreement can apply a template");
@@ -402,6 +406,7 @@ export const regenerateFromTemplateSnapshot = mutation({
   args: { userId: v.id("users"), sessionToken: v.string(), agreementId: v.id("serviceAgreements") },
   handler: async (ctx, args) => {
     const { agreement } = await getOwnedAgreement(ctx, args.sessionToken, args.userId, args.agreementId);
+    await requireSubscriptionOperation(ctx, agreement.companyId, "new_operational_work");
     if (agreement.contentMode !== "structured" || !agreement.templateBody ||
       !["draft", "ready"].includes(agreement.status) || agreement.currentIssueId || agreement.pendingDeliveryAttemptId) {
       throw new Error("Only an editable structured agreement can regenerate content");
@@ -417,6 +422,7 @@ export const markReady = mutation({
     sessionToken: v.string(), agreementId: v.id("serviceAgreements") },
   handler: async (ctx, args) => {
     const { agreement } = await getOwnedAgreement(ctx, args.sessionToken, args.userId, args.agreementId);
+    await requireSubscriptionOperation(ctx, agreement.companyId, "new_operational_work");
     if (!["draft", "ready"].includes(agreement.status) || agreement.pendingDeliveryAttemptId) {
       throw new Error("Only an editable agreement can be marked ready");
     }
@@ -434,6 +440,7 @@ export const markSent = mutation({
     sessionToken: v.string(), agreementId: v.id("serviceAgreements") },
   handler: async (ctx, args) => {
     const { agreement } = await getOwnedAgreement(ctx, args.sessionToken, args.userId, args.agreementId);
+    await requireSubscriptionOperation(ctx, agreement.companyId, "new_operational_work");
     if (agreement.status === "signed" || agreement.status === "cancelled") {
       throw new Error("Signed or cancelled agreements cannot be marked sent");
     }
@@ -479,6 +486,7 @@ export const returnToDraft = mutation({
   args: { userId: v.id("users"), sessionToken: v.string(), agreementId: v.id("serviceAgreements") },
   handler: async (ctx, args) => {
     const { agreement } = await getOwnedAgreement(ctx, args.sessionToken, args.userId, args.agreementId);
+    await requireSubscriptionOperation(ctx, agreement.companyId, "new_operational_work");
     if (agreement.status !== "sent") throw new Error("Only sent agreements can be changed");
     if (agreement.pendingDeliveryAttemptId) throw new Error("An agreement delivery attempt is still pending");
     const now = Date.now();
@@ -497,6 +505,7 @@ export const markSigned = mutation({
     sessionToken: v.string(), agreementId: v.id("serviceAgreements") },
   handler: async (ctx, args) => {
     const { agreement } = await getOwnedAgreement(ctx, args.sessionToken, args.userId, args.agreementId);
+    await requireSubscriptionOperation(ctx, agreement.companyId, "new_operational_work");
     if (agreement.status === "cancelled") {
       throw new Error("Cancelled agreements cannot be signed");
     }
@@ -548,6 +557,7 @@ export const clientAccept = mutation({
       clientUser,
       args.agreementId
     );
+    await requireSubscriptionOperation(ctx, agreement.companyId, "new_operational_work");
     if (agreement.status !== "sent") {
       throw new Error("This agreement is not ready for response");
     }

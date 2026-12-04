@@ -1,3 +1,4 @@
+import { requireExistingWork } from "../lib/subscriptionOperations";
 import { requireSharedJobAccepted } from "../lib/sharedJobAuthorization";
 import { mutation, MutationCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
@@ -9,7 +10,7 @@ import { hasOwnerOrManagerPermission } from "../lib/auth";
 import { currentReviewWorkers } from "../lib/jobReviewRecipients";
 import { ensureOperationalEmail } from "../lib/operationalEmailQueue";
 import { resolveOperationalEmailIdentity } from "../lib/operationalEmailIdentity";
-import { requireAssignedJobExecutor } from "../lib/jobExecutionAuth";
+import { requireAdmittedJobExecutor } from "../lib/jobExecutionAuth";
 import { ensureJobExecutionForm } from "../lib/jobExecutionForm";
 import { submitJobExecution } from "../lib/jobSubmission";
 import { consumeAttachmentUpload } from "../lib/attachmentUploads";
@@ -22,7 +23,7 @@ export const createFromTemplate = mutation({
     sessionToken: v.string(),
   },
   handler: async (ctx, args) => {
-    const { user, job } = await requireAssignedJobExecutor(ctx, args.sessionToken, args.jobId, args.cleanerId);
+    const { user, job } = await requireAdmittedJobExecutor(ctx, args.sessionToken, args.jobId, args.cleanerId);
     if (user.companyId !== args.companyId) throw new Error("Access denied");
 
     return await ensureJobExecutionForm(ctx, job, user._id);
@@ -55,7 +56,7 @@ export const updateItem = mutation({
     if (!item) throw new Error("Item not found");
 
     const form = await requireEditable(ctx, item.formId);
-    const { user } = await requireAssignedJobExecutor(ctx, args.sessionToken, form.jobId, args.userId);
+    const { user } = await requireAdmittedJobExecutor(ctx, args.sessionToken, form.jobId, args.userId);
 
     if (args.photoStorageId) await consumeAttachmentUpload(ctx, args.sessionToken, { kind: "formItemPhoto", itemId: args.itemId }, args.photoStorageId, args.uploadIntentId);
     else if (args.uploadIntentId) throw new Error("Attachment file required");
@@ -83,7 +84,7 @@ export const updateScore = mutation({
   },
   handler: async (ctx, args) => {
     const form = await requireEditable(ctx, args.formId);
-    await requireAssignedJobExecutor(ctx, args.sessionToken, form.jobId, args.userId);
+    await requireAdmittedJobExecutor(ctx, args.sessionToken, form.jobId, args.userId);
 
     await ctx.db.patch(args.formId, { cleanerScore: args.cleanerScore });
   },
@@ -94,7 +95,7 @@ export const markAllComplete = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const form = await requireEditable(ctx, args.formId);
-    await requireAssignedJobExecutor(ctx, args.sessionToken, form.jobId, args.userId);
+    await requireAdmittedJobExecutor(ctx, args.sessionToken, form.jobId, args.userId);
     // Compatibility tombstone: old clients call this automatically on mount.
     // Resolve without writes instead of generating unhandled permission errors.
     // Explicit confirmation is available only through confirmSection below.
@@ -107,7 +108,7 @@ export const confirmSection = mutation({
   returns: v.object({ completedCount: v.number() }),
   handler: async (ctx, args) => {
     const form = await requireEditable(ctx, args.formId);
-    const { user, job } = await requireAssignedJobExecutor(ctx, args.sessionToken, form.jobId, args.userId);
+    const { user, job } = await requireAdmittedJobExecutor(ctx, args.sessionToken, form.jobId, args.userId);
     if (form.companyId !== user.companyId || form.status !== "in_progress" || job.status !== "in_progress" || job.type === "maintenance") {
       throw new Error("Cleaning form is not in progress");
     }
@@ -148,7 +149,7 @@ export const addPhoto = mutation({
   },
   handler: async (ctx, args) => {
     const form = await requireEditable(ctx, args.formId);
-    await requireAssignedJobExecutor(ctx, args.sessionToken, form.jobId, args.userId);
+    await requireAdmittedJobExecutor(ctx, args.sessionToken, form.jobId, args.userId);
 
     await consumeAttachmentUpload(ctx, args.sessionToken, { kind: "formPhoto", formId: args.formId }, args.photoStorageId, args.uploadIntentId);
     const existing = form.photoStorageIds ?? [];
@@ -177,6 +178,7 @@ export const approve = mutation({
     if (!job) throw new Error("Job not found");
     if (job.companyId !== owner.companyId) throw new Error("Access denied");
     await requireSharedJobAccepted(ctx, job);
+    await requireExistingWork(ctx, job);
     if (job.status === "approved" && form.status === "approved") return;
     if (job.status !== "submitted") throw new Error("Job not submitted for review");
     if (form.status !== "submitted") throw new Error("Required cleaning form is not submitted");
@@ -279,6 +281,7 @@ export const requestRework = mutation({
     if (!job) throw new Error("Job not found");
     if (job.companyId !== owner.companyId) throw new Error("Access denied");
     await requireSharedJobAccepted(ctx, job);
+    await requireExistingWork(ctx, job);
     if (job.status !== "submitted") throw new Error("Job not submitted for review");
 
     await ctx.db.patch(args.formId, {
@@ -323,7 +326,7 @@ export const submit = mutation({
   handler: async (ctx, args) => {
     const form = await ctx.db.get(args.formId);
     if (!form) throw new Error("Form not found");
-    const { user, job } = await requireAssignedJobExecutor(ctx, args.sessionToken, form.jobId, args.userId);
+    const { user, job } = await requireAdmittedJobExecutor(ctx, args.sessionToken, form.jobId, args.userId);
     if (form.companyId !== user.companyId) throw new Error("Access denied");
     return await submitJobExecution(ctx, {
       job,

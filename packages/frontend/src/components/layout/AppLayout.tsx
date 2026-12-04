@@ -1,3 +1,4 @@
+import { RestrictedWorkspaceNotice } from "../shared/RestrictedWorkspace";
 import { ReactNode, useState, useCallback, useLayoutEffect, useRef } from "react";
 import { clsx } from "clsx";
 import { useLocation } from "wouter";
@@ -73,6 +74,7 @@ export function AppLayout({ children }: AppLayoutProps) {
           menuOpen={sidebarOpen}
         />
         <main className="min-w-0 max-w-full flex-1 p-4 md:p-6">
+          <RestrictedWorkspaceNotice />
           <AddToHomeScreenTip />
           <PageTransition>{children}</PageTransition>
         </main>

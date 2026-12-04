@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import type { Id } from "../_generated/dataModel";
 import { mutation } from "../_generated/server";
 import { recipientSharedJob, pendingCopyIsUntouched, requirePendingCopyResponse, rejectUntouchedCopy, requireSharedJobAccepted } from "../lib/sharedJobAuthorization";
@@ -180,6 +181,8 @@ export const acceptConnection = mutation({
     if (!conn) throw new Error("Connection not found");
     if (connStatus(conn) !== "pending") throw new Error("Connection is not pending");
     if (conn.companyBId !== owner.companyId) throw new Error("Not authorized");
+    await requireSubscriptionOperation(ctx, conn.companyBId, "new_operational_work");
+    await requireSubscriptionOperation(ctx, conn.companyAId, "new_operational_work");
 
     await ctx.db.patch(args.connectionId, {
       status: "active",
@@ -347,6 +350,8 @@ export const acceptSharedJob = mutation({
     if (shared.toCompanyId !== owner.companyId) throw new Error("Not authorized");
     if (shared.status !== "pending") throw new Error("Shared job is not pending");
 
+    await requireSubscriptionOperation(ctx, shared.toCompanyId, "new_operational_work");
+    await requireSubscriptionOperation(ctx, shared.fromCompanyId, "new_operational_work");
     await requirePendingCopyResponse(ctx, shared);
 
     await ctx.db.patch(args.sharedJobId, {
@@ -462,6 +467,8 @@ export const shareJob = mutation({
     if (!allConnected.includes(args.toCompanyId)) {
       throw new Error("Not connected to this company");
     }
+
+    await requireSubscriptionOperation(ctx, args.toCompanyId, "new_operational_work");
 
     // Check not already shared to this company
     const existing = await ctx.db
