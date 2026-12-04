@@ -1,7 +1,7 @@
+import { subscriptionGuidance, subscriptionProjection } from "../lib/subscriptionGuidance";
 import { query, internalQuery } from "../_generated/server";
 import { storedSubscriptionPeriodEndMs } from "../lib/stripeSubscriptionCompatibility";
 import { v } from "convex/values";
-import { hasComplimentarySubscription } from "../lib/platformEntitlements";
 import { tierToScrubPlan, planDisplayName, planPrice, cleanerLimit } from "../lib/plans";
 import { requireVerifiedStaffSession } from "../lib/sessionAuth";
 import { companySubscriptionEligibility } from "../lib/subscriptionGating";
@@ -23,14 +23,23 @@ const EMPTY_SUB = {
 
 export const getCompanySubscription = query({
   args: { companyId: v.id("companies"), sessionToken: v.string(), refreshKey: v.optional(v.number()) },
+  returns: subscriptionProjection,
   handler: async (ctx, args) => {
     const caller = await requireVerifiedStaffSession(ctx, args.sessionToken);
     if (caller.companyId !== args.companyId) throw new Error("Access denied");
 
     const company = await ctx.db.get(args.companyId);
-    if (!company) return { ...EMPTY_SUB, eligibility: null };
+    if (!company) return { ...EMPTY_SUB, eligibility: null, ownerGuidance: null };
 
-    const companyBypassed = await hasComplimentarySubscription(ctx, args.companyId);
+    const eligibility = await companySubscriptionEligibility(ctx, company);
+    if (caller.role !== "owner") return {
+      ...EMPTY_SUB, planName: undefined, planPrice: undefined, scrubPlan: undefined, ownerGuidance: null,
+      // Neutral refresh lease, never the employer's billing status or grace/cancellation deadline.
+      eligibility: { state: undefined, enforced: eligibility.enforced, allowsOperations: eligibility.allowsOperations,
+        effectiveAllowsOperations: eligibility.effectiveAllowsOperations, workspaceAccessAllowed: eligibility.workspaceAccessAllowed,
+        serverNow: eligibility.serverNow, nextEvaluationAt: eligibility.workspaceAccessAllowed ? eligibility.serverNow + 60000 : null },
+    };
+    const companyBypassed = eligibility.source === "complimentary";
 
     const scrubPlan = tierToScrubPlan(company.tier);
 
@@ -43,7 +52,8 @@ export const getCompanySubscription = query({
       subscriptionBecameInactiveAt: company.subscriptionBecameInactiveAt,
       stripeCustomerId: company.stripeCustomerId,
       companyBypassed,
-      eligibility: await companySubscriptionEligibility(ctx, company),
+      eligibility,
+      ownerGuidance: subscriptionGuidance(company, eligibility),
       // Plan metadata for UI
       planName: planDisplayName(scrubPlan),
       planPrice: planPrice(scrubPlan),
