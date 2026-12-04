@@ -1,3 +1,4 @@
+import { requireExistingWork } from "./subscriptionOperations";
 import { requireSharedJobAccepted } from "./sharedJobAuthorization";
 import { freezePerformedWorkers } from "./performedWorkers";
 import { internal } from "../_generated/api";
@@ -23,6 +24,7 @@ type SubmissionArgs = {
 export async function submitJobExecution(ctx: MutationCtx, args: SubmissionArgs) {
   const { job, user } = args;
   await requireSharedJobAccepted(ctx, job);
+  await requireExistingWork(ctx, job, user._id);
   if (!(await canSubmitFinalJob(ctx, job, user))) {
     throw new Error("Only a directly assigned worker, team lead, assigned manager, or owner can submit this job");
   }

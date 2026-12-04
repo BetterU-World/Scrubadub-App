@@ -1,4 +1,16 @@
 {
+  "restrictedWorkspace": {
+    "executionReview": "Se requiere evidencia de ejecución verificada. Contacta a soporte para revisión; cambiar fechas o estados no autoriza la continuación.",
+    "boundaryReview": "El límite efectivo de la restricción requiere verificación. Contacta a soporte antes de continuar este trabajo.",
+    "clientUnavailable": "Las nuevas solicitudes de servicio no están disponibles temporalmente. Contacta a tu proveedor. El historial, los documentos y los pagos de facturas existentes siguen disponibles.",
+    "title": "Los registros existentes siguen disponibles",
+    "body": "Las nuevas operaciones no están disponibles. Puedes consultar el historial autorizado, liquidar obligaciones existentes y continuar trabajos con evidencia de ejecución previa verificada. Las acciones de seguridad siguen disponibles.",
+    "billing": "Revisar facturación y recuperación",
+    "actionTitle": "Esta operación no está disponible",
+    "actionBody": "Consulta los registros existentes o pide al propietario que verifique el acceso. Los trabajos sin evidencia de ejecución verificada requieren revisión.",
+    "history": "Ver trabajos existentes",
+    "review": "Este trabajo necesita verificación de ejecución antes de continuar. Contacta al propietario."
+  },
   "billingRecovery": {
     "ownerOnly": "La gestión de suscripciones está disponible para el propietario del negocio.",
     "signOut": "Cerrar sesión",

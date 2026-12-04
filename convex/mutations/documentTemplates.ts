@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
 import { requireOwnerOrManagerCapability } from "../lib/sessionAuth";
@@ -60,6 +61,7 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerCompany(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     const now = Date.now();
 
     if (args.isDefault) {
@@ -95,6 +97,7 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerCompany(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     const template = await (ctx.db as any).get(args.templateId);
     if (!template) throw new Error("Document template not found");
     if (template.companyId !== owner.companyId) throw new Error("Access denied");
@@ -123,6 +126,7 @@ export const setDefault = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerCompany(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     const template = await (ctx.db as any).get(args.templateId);
     if (!template) throw new Error("Document template not found");
     if (template.companyId !== owner.companyId) throw new Error("Access denied");
@@ -144,6 +148,7 @@ export const restoreScrubDefault = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerCompany(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     if (args.type !== "service_agreement") {
       throw new Error("SCRUB defaults are only available for service agreements in V1");
     }

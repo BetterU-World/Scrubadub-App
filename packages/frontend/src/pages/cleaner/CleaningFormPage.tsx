@@ -1,3 +1,4 @@
+import { useWorkspaceRestriction } from "@/components/shared/RestrictedWorkspace";
 import { SharedWorkNotice } from "@/components/SharedWorkNotice";
 import { useAttachmentUpload } from "@/hooks/useAttachmentUpload";
 import { cleanerSubmissionError } from "@/lib/cleanerSubmissionError";
@@ -100,6 +101,7 @@ function getCacheKey(jobId: string): string {
 }
 
 export function CleaningFormPage() {
+  const { refreshKey } = useWorkspaceRestriction();
   const params = useParams<{ id: string }>();
   const { user } = useAuth();
   const [, setLocation] = useLocation();
@@ -108,7 +110,7 @@ export function CleaningFormPage() {
   const submissionInFlight = useRef(false);
 
   const job = useQuery(api.queries.jobs.get,
-    user ? { jobId: params.id as Id<"jobs">, userId: user._id, sessionToken: getStaffSessionToken() } : "skip"
+    user ? { refreshKey, jobId: params.id as Id<"jobs">, userId: user._id, sessionToken: getStaffSessionToken() } : "skip"
   );
 
   const form = useQuery(

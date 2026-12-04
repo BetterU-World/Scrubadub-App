@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { applicationsAvailable } from "../lib/applicationAvailability";
 import { generateUniqueSlug } from "../lib/provisionSiteSlug";
 import { miniSiteTemplateValidator } from "../lib/miniSiteTemplateValidator";
@@ -54,6 +55,7 @@ export const upsertSite = mutation({
   returns: v.id("companySites"),
   handler: async (ctx, args) => {
     const user = await requireOwnerSession(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
     if (user.companyId !== args.companyId) {
       throw new Error("Access denied");
     }
@@ -151,6 +153,7 @@ export const ensurePublicRequestToken = mutation({
   },
   handler: async (ctx, args) => {
     const user = await requireOwnerSession(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
     if (user.companyId !== args.companyId) {
       throw new Error("Access denied");
     }
@@ -174,6 +177,7 @@ export const setApplicationsEnabled = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const owner = await requireOwnerSession(ctx, args.sessionToken);
+    if (args.enabled) await requireSubscriptionOperation(ctx, owner.companyId, "operational_configuration");
     const company = await ctx.db.get(owner.companyId);
     if (!company) throw new Error("Company not found");
     const site = await ctx.db.query("companySites").withIndex("by_companyId", q => q.eq("companyId", company._id)).first();

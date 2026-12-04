@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
 import { logAudit } from "../lib/helpers";
@@ -17,6 +18,7 @@ export const create = mutation({
   returns: v.id("teams"),
   handler: async (ctx, args) => {
     const owner = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageTeam");
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     if (!owner.companyId || owner.companyId !== args.companyId) throw new Error("Not your company");
     const now = Date.now();
     const teamId = await ctx.db.insert("teams", {
@@ -50,6 +52,7 @@ export const update = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const owner = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageTeam");
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     if (!owner.companyId) throw new Error("Owner company required");
     await assertTeamInCompany(ctx, args.teamId, owner.companyId);
     await ctx.db.patch(args.teamId, {
@@ -72,6 +75,7 @@ export const setActive = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const owner = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageTeam");
+    if (args.active) await requireSubscriptionOperation(ctx, owner.companyId, "operational_configuration");
     if (!owner.companyId) throw new Error("Owner company required");
     await assertTeamInCompany(ctx, args.teamId, owner.companyId);
     await ctx.db.patch(args.teamId, { active: args.active, updatedAt: Date.now() });
@@ -96,6 +100,7 @@ export const addMember = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const owner = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageTeam");
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     if (!owner.companyId) throw new Error("Owner company required");
     const team = await assertTeamInCompany(ctx, args.teamId, owner.companyId, { requireActive: true });
     const member = await ctx.db.get(args.memberUserId);
@@ -150,6 +155,7 @@ export const setMemberRole = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const owner = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageTeam");
+    if (args.role === "lead") await requireSubscriptionOperation(ctx, owner.companyId, "operational_configuration");
     const membership = await ctx.db.get(args.membershipId);
     if (!membership || membership.companyId !== owner.companyId) throw new Error("Team member not found");
     await assertTeamInCompany(ctx, membership.teamId, owner.companyId);

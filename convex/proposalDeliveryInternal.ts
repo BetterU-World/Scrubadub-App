@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "./lib/subscriptionOperations";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 import { resolveOperationalEmailIdentity } from "./lib/operationalEmailIdentity";
@@ -199,6 +200,7 @@ export const prepareProposalEmail = internalMutation({
       previousAttempt.companyId !== args.companyId || previousAttempt.documentId !== String(proposal._id))) {
       throw new Error("A proposal delivery attempt is still pending");
     }
+    await requireSubscriptionOperation(ctx, proposal.companyId, "new_operational_work");
     assertProposalReadyForDelivery(proposal);
     let issue = previousAttempt
       ? await ctx.db.get(previousAttempt.issueId as any) as any
@@ -354,6 +356,7 @@ export const respondToProposalByTokenHash = internalMutation({
       if (proposal.status !== "sent") throw new Error("This proposal is not ready for response");
       const now = Date.now();
       if (args.decision === "accepted") {
+        await requireSubscriptionOperation(ctx, proposal.companyId, "new_operational_work");
         assertProposalReadyForDelivery(proposal);
         await ctx.db.patch(proposal._id, {
           status: "accepted", acceptedAt: now, responseIssueId: issue._id,
@@ -393,6 +396,7 @@ export const respondToProposalByTokenHash = internalMutation({
 
     const now = Date.now();
     if (args.decision === "accepted") {
+        await requireSubscriptionOperation(ctx, proposal.companyId, "new_operational_work");
       assertProposalReadyForDelivery(proposal);
       await ctx.db.patch(proposal._id, {
         status: "accepted",

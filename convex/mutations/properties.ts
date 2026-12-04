@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
 import { logAudit } from "../lib/helpers";
@@ -191,6 +192,7 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageClients");
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     const property = await ctx.db.get(args.propertyId);
     if (!property) throw new Error("Property not found");
     if (property.companyId !== owner.companyId) throw new Error("Not your company");
@@ -239,6 +241,7 @@ export const updateWalkthroughFacts = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageClients");
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     const property = await ctx.db.get(args.propertyId);
     if (!property) throw new Error("Property not found");
     if (property.companyId !== owner.companyId) throw new Error("Not your company");
@@ -294,6 +297,7 @@ export const updateInventoryItems = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageClients");
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     const property = await ctx.db.get(args.propertyId);
     if (!property) throw new Error("Property not found");
     if (property.companyId !== owner.companyId) throw new Error("Not your company");
@@ -320,6 +324,7 @@ export const addInventoryItem = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageClients");
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     const property = await ctx.db.get(args.propertyId);
     if (!property) throw new Error("Property not found");
     if (property.companyId !== owner.companyId) throw new Error("Not your company");
@@ -358,6 +363,7 @@ export const removeInventoryItem = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageClients");
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     const property = await ctx.db.get(args.propertyId);
     if (!property) throw new Error("Property not found");
     if (property.companyId !== owner.companyId) throw new Error("Not your company");
@@ -385,6 +391,7 @@ export const toggleActive = mutation({
   args: { propertyId: v.id("properties"), userId: v.optional(v.id("users")), sessionToken: v.string() },
   handler: async (ctx, args) => {
     const owner = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageClients");
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     const property = await ctx.db.get(args.propertyId);
     if (!property) throw new Error("Property not found");
     if (property.companyId !== owner.companyId) throw new Error("Not your company");
@@ -410,6 +417,7 @@ export const manage = mutation({
   },
   handler: async (ctx, args) => {
     const actor = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageClients");
+    await requireSubscriptionOperation(ctx, actor.companyId, "operational_configuration");
     const property = await ctx.db.get(args.propertyId);
     if (!property || property.companyId !== actor.companyId) throw new Error("Property not found");
     if ((property.managementStatus ?? "managed") !== "unmanaged") throw new Error("Property is already managed");

@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "./lib/subscriptionOperations";
 import { queueFounder, reconcileFounderBilling } from "./lib/founderNotifications";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { v } from "convex/values";
@@ -83,6 +84,7 @@ export const createUser = internalMutation({
     canViewAnalytics: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
+    if (args.role !== "owner") await requireSubscriptionOperation(ctx, args.companyId, "new_operational_work");
     const userId = await ctx.db.insert("users", {
       ...args,
       ownerOnboarding: args.role === "owner" && args.status === "active"
@@ -365,6 +367,9 @@ export const getUserById = internalQuery({
 export const consumeInviteToken = internalMutation({
   args: { userId: v.id("users"), passwordHash: v.string() },
   handler: async (ctx, args) => {
+    const user = await ctx.db.get(args.userId);
+    if (!user) throw new Error("User not found");
+    if (user.companyId && user.role !== "owner" && user.status !== "active") await requireSubscriptionOperation(ctx, user.companyId, "new_operational_work");
     await ctx.db.patch(args.userId, {
       passwordHash: args.passwordHash,
       status: "active",

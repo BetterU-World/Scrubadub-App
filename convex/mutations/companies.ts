@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
 import { requireOwnerSession } from "../lib/sessionAuth";
@@ -17,6 +18,7 @@ export const updateCompanyProfile = mutation({
   },
   handler: async (ctx, args) => {
     const user = await requireOwnerSession(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
     const company = await ctx.db.get(user.companyId);
     if (!company) throw new Error("Company not found");
 
@@ -77,6 +79,7 @@ export const upsertCompanySettings = mutation({
   },
   handler: async (ctx, args) => {
     const user = await requireOwnerSession(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
     const now = Date.now();
     const patch = {
       logoUrl: cleanOptional(args.logoUrl, 1000),
@@ -134,6 +137,7 @@ export const setDefaultManager = mutation({
   },
   handler: async (ctx, args) => {
     const user = await requireOwnerSession(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
     const company = await ctx.db.get(user.companyId);
     if (!company) throw new Error("Company not found");
 

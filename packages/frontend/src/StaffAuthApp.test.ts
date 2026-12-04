@@ -264,3 +264,23 @@ describe("real App staff-auth boundary wiring", () => {
     role = currentRole; setStaffSessionToken("synthetic-session"); await mount("/billing/recovery"); expect(recovery.get).not.toHaveBeenCalled();
   });
 });
+
+ describe("Phase 3 retained workspace routes", () => {
+  it.each(["owner", "manager", "cleaner", "maintenance"] as const)("keeps authorized historical manuals reachable for restricted %s", async currentRole => {
+    role = currentRole; setStaffSessionToken("synthetic-session");
+    billing = { subscriptionStatus: "canceled", eligibility: { enforced: true, allowsOperations: false, workspaceAccessAllowed: false } };
+    const location = await mount("/manuals");
+    expect(location.history?.at(-1)).toBe("/manuals");
+    expect(calls).toContain("queries/manuals:getVisibleManuals");
+    expect(host.querySelector('a[href="/manuals/owner"]') !== null).toBe(currentRole === "owner");
+    expect(recovery.get).not.toHaveBeenCalled();
+  });
+  it.each(["en", "es"] as const)("contains direct new-work routes with %s neutral copy", async locale => {
+    language = locale; setStaffSessionToken("synthetic-session");
+    billing = { eligibility: { enforced: true, allowsOperations: false, workspaceAccessAllowed: false } };
+    const location = await mount("/jobs/quick");
+    expect(location.history?.at(-1)).toBe("/jobs/quick");
+    expect(host.textContent).toContain((locale === "en" ? en : es).restrictedWorkspace.actionTitle);
+    expect(host.querySelector('a[href="/jobs"]')).not.toBeNull();
+  });
+});

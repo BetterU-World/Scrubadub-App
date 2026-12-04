@@ -1,3 +1,4 @@
+import { restrictedOperations, requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { publicText, publicEmail } from "../lib/publicIntakeValidation";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
@@ -83,6 +84,7 @@ export const createAuthenticatedClientRequest = mutation({
       )
       .unique();
     if (existing) return { requestId: existing._id, replayed: true };
+    await requireSubscriptionOperation(ctx, relationship.companyId, "public_operational_intake");
 
     await checkRateLimit(ctx, {
       key: `client:${clientUser._id}:createAuthenticatedRequest`,
@@ -252,8 +254,8 @@ export const createClientRequestByToken = mutation({
       )
       .first();
 
-    if (!company) {
-      throw new Error("Invalid request link");
+    if (!company || await restrictedOperations(ctx, company._id)) {
+      throw new Error("Request link is temporarily unavailable. Contact the service provider.");
     }
 
     publicText(args.requesterName, 200, true); publicEmail(args.requesterEmail);
@@ -340,6 +342,7 @@ export const updateRequestStatus = mutation({
       args.userId,
       "canManageSalesAndCommercial",
     );
+    if (!["declined", "archived"].includes(args.status)) await requireSubscriptionOperation(ctx, owner.companyId, "operational_configuration");
 
     const request = await ctx.db.get(args.requestId);
     if (!request) {
@@ -476,6 +479,7 @@ export const createPropertyFromRequest = mutation({
       args.userId,
       "canManageSalesAndCommercial",
     );
+    await requireSubscriptionOperation(ctx, owner.companyId, "operational_configuration");
 
     const request = await ctx.db.get(args.requestId);
     if (!request) throw new Error("Request not found");
@@ -622,6 +626,7 @@ export const createManualClientRequest = mutation({
       args.userId,
       "canManageSalesAndCommercial",
     );
+    await requireSubscriptionOperation(ctx, owner.companyId, "operational_configuration");
     const now = Date.now();
     const relationship = args.clientRelationshipId
       ? await ctx.db.get(args.clientRelationshipId)
@@ -689,6 +694,7 @@ export const updateLeadDetails = mutation({
       args.userId,
       "canManageSalesAndCommercial",
     );
+    await requireSubscriptionOperation(ctx, owner.companyId, "operational_configuration");
 
     const request = await ctx.db.get(args.requestId);
     if (!request) throw new Error("Request not found");
@@ -729,6 +735,7 @@ export const updateLeadStage = mutation({
       args.userId,
       "canManageSalesAndCommercial",
     );
+    await requireSubscriptionOperation(ctx, owner.companyId, "operational_configuration");
 
     const request = await ctx.db.get(args.requestId);
     if (!request) throw new Error("Request not found");
@@ -756,6 +763,7 @@ export const updateLeadNotes = mutation({
       args.userId,
       "canManageSalesAndCommercial",
     );
+    await requireSubscriptionOperation(ctx, owner.companyId, "operational_configuration");
 
     const request = await ctx.db.get(args.requestId);
     if (!request) throw new Error("Request not found");
@@ -785,6 +793,7 @@ export const updateNextFollowUp = mutation({
       args.userId,
       "canManageSalesAndCommercial",
     );
+    await requireSubscriptionOperation(ctx, owner.companyId, "operational_configuration");
 
     const request = await ctx.db.get(args.requestId);
     if (!request) throw new Error("Request not found");
@@ -870,6 +879,7 @@ export const updateClientNotesByToken = mutation({
       throw new Error("Invalid or expired link");
     }
 
+    await requireSubscriptionOperation(ctx, request.companyId, "operational_configuration");
     await ctx.db.patch(request._id, {
       clientNotes: args.clientNotes.trim().slice(0, 2000),
       updatedByClientAt: Date.now(),
@@ -970,6 +980,7 @@ export const toggleFeedbackFeaturedOnSite = mutation({
   },
   handler: async (ctx, args) => {
     const user = await requireOwnerSession(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
 
     const feedback = await ctx.db.get(args.feedbackId);
     if (!feedback) throw new Error("Feedback not found");

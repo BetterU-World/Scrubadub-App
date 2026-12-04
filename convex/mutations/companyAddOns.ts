@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
 import { canManageBusinessConfiguration } from "../lib/auth";
@@ -41,6 +42,7 @@ export const create = mutation({
   args: { userId: v.optional(v.id("users")), sessionToken: v.string(), ...editableArgs },
   handler: async (ctx, args) => {
     const user = await requireCatalogManager(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
     const values = validateCompanyAddOnInput(args);
     const now = Date.now();
     const id = await ctx.db.insert("companyAddOns", { companyId: user.companyId, ...values, displayOrder: await nextDisplayOrder(ctx, user.companyId), createdByUserId: user._id, createdAt: now, updatedAt: now });
@@ -53,6 +55,7 @@ export const update = mutation({
   args: { addOnId: v.id("companyAddOns"), userId: v.optional(v.id("users")), sessionToken: v.string(), ...editableArgs },
   handler: async (ctx, args) => {
     const user = await requireCatalogManager(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
     const record = await ownedRecord(ctx, user, args.addOnId);
     if (record.archivedAt !== undefined) throw new Error("Restore the add-on before editing it");
     const values = validateCompanyAddOnInput(args);
@@ -69,6 +72,7 @@ export const enablePreset = mutation({
   args: { presetKey: v.string(), locale: v.union(v.literal("en"), v.literal("es")), pricingMethod, priceCents: v.number(), unitLabel: v.optional(v.string()), estimatedDurationMinutes: v.optional(v.number()), userId: v.optional(v.id("users")), sessionToken: v.string() },
   handler: async (ctx, args) => {
     const user = await requireCatalogManager(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
     const preset = getCompanyAddOnPreset(args.presetKey);
     if (!preset) throw new Error("Unknown or retired preset");
     const existing = await ctx.db.query("companyAddOns").withIndex("by_companyId_presetKey", (q: any) => q.eq("companyId", user.companyId).eq("presetKey", preset.presetKey)).first();
@@ -103,6 +107,7 @@ export const restore = mutation({
   args: { addOnId: v.id("companyAddOns"), userId: v.optional(v.id("users")), sessionToken: v.string() },
   handler: async (ctx, args) => {
     const user = await requireCatalogManager(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
     const record = await ownedRecord(ctx, user, args.addOnId);
     if (record.archivedAt === undefined) return args.addOnId;
     await ctx.db.patch(args.addOnId, { archivedAt: undefined, archivedByUserId: undefined, isActive: true, isPublic: false, displayOrder: await nextDisplayOrder(ctx, user.companyId), updatedAt: Date.now() });
@@ -115,6 +120,7 @@ export const reorder = mutation({
   args: { orderedIds: v.array(v.id("companyAddOns")), userId: v.optional(v.id("users")), sessionToken: v.string() },
   handler: async (ctx, args) => {
     const user = await requireCatalogManager(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
     if (new Set(args.orderedIds.map(String)).size !== args.orderedIds.length) throw new Error("Duplicate add-on IDs are not allowed");
     const records = (await recordsForCompany(ctx, user.companyId)).filter((record: any) => record.archivedAt === undefined);
     if (args.orderedIds.length !== records.length) throw new Error("Reorder must include every non-archived add-on");

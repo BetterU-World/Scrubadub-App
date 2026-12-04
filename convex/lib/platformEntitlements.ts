@@ -12,7 +12,7 @@ export async function hasPlatformAdmin(ctx: DbCtx, userId: Id<"users">) {
   return entitlement?.active === true;
 }
 
-export async function hasComplimentarySubscription(ctx: DbCtx, companyId: Id<"companies">) {
+export async function hasComplimentarySubscription(ctx: Pick<QueryCtx, "db">, companyId: Id<"companies">) {
   const entitlement = await ctx.db.query("complimentarySubscriptions")
     .withIndex("by_companyId", q => q.eq("companyId", companyId)).unique();
   return entitlement?.active === true;

@@ -1,3 +1,4 @@
+import { usePublicRefresh } from "@/hooks/usePublicRefresh";
 import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher";
 import { siteAppearanceScope } from "@/lib/siteAppearanceScope";
 import type { MiniSiteAppearance } from "../../../api/_miniSiteAppearance";
@@ -44,17 +45,18 @@ function validationMessageKey(field: HTMLInputElement) {
 }
 
 export function PublicRequestPage() {
+  const { refreshKey } = usePublicRefresh();
   const { t, i18n } = useTranslation();
   const params = useParams<{ token: string }>();
   const token = params.token ?? "";
 
   const company = useQuery(
     api.queries.clientRequests.getCompanyByRequestToken,
-    token ? { token } : "skip"
+    token ? { token, refreshKey } : "skip"
   );
   const availableAddOns = useQuery(
     (api as any).queries.companyAddOns.listPublic,
-    token ? { publicRequestToken: token } : "skip"
+    token ? { publicRequestToken: token, refreshKey } : "skip"
   ) as RequestAddOn[] | undefined;
 
   const createRequest = useMutation(

@@ -2,6 +2,7 @@
   "trailingSlash": false,
   "git": {
     "deploymentEnabled": {
+      "codex/subscription-reliability-v1-phase3": false,
       "codex/subscription-reliability-v1-phase2": false,
       "codex/subscription-reliability-v1-phase1": false,
       "codex/connect-your-site-v1": false,

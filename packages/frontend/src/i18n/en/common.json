@@ -1,4 +1,16 @@
 {
+  "restrictedWorkspace": {
+    "executionReview": "Verified execution evidence is required. Contact support for review; changing dates or status cannot authorize continuation.",
+    "boundaryReview": "The effective restriction boundary requires verification. Contact support before continuing this work.",
+    "clientUnavailable": "New service requests are temporarily unavailable. Contact your service provider. Existing history, documents and invoice payments remain available.",
+    "title": "Existing business records remain available",
+    "body": "New operational actions are unavailable. You can view authorized history, settle existing obligations, and continue work with verified prior execution evidence. Security actions remain available.",
+    "billing": "Review billing and recovery",
+    "actionTitle": "This operational action is unavailable",
+    "actionBody": "Open existing records or ask your account owner to verify access. Existing work without verified execution evidence needs review.",
+    "history": "View existing jobs",
+    "review": "This job needs execution verification before work can continue. Contact your account owner."
+  },
   "billingRecovery": {
     "ownerOnly": "Subscription management is available to the business owner.",
     "signOut": "Sign out",

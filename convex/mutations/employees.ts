@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
 import { logAudit } from "../lib/helpers";
@@ -21,6 +22,7 @@ export const updateEmployeeStatus = mutation({
     if (!target) throw new Error("User not found");
     if (target.companyId !== owner.companyId) throw new Error("Access denied");
 
+    if (args.status === "active" && target.status !== "active") await requireSubscriptionOperation(ctx, owner.companyId, "operational_configuration");
     await ctx.db.patch(args.employeeId, { status: args.status });
     if (args.status === "inactive" && target.status !== "inactive") {
       await revokeAllSessionsForPrincipal(ctx, { principalType: "staff", userId: target._id }, Date.now(), "account_disabled");
@@ -69,6 +71,8 @@ export const updateManagerPermissions = mutation({
     if (!target) throw new Error("User not found");
     if (target.companyId !== owner.companyId) throw new Error("Access denied");
     if (target.role !== "manager") throw new Error("User is not a manager");
+    if (Object.entries(args).some(([key, value]) => key.startsWith("can") && value === true && !(target as unknown as Record<string, unknown>)[key]))
+      await requireSubscriptionOperation(ctx, owner.companyId, "operational_configuration");
 
     await ctx.db.patch(args.employeeId, {
       canSeeAllJobs: args.canSeeAllJobs,

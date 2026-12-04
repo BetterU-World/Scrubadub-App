@@ -1,3 +1,4 @@
+import { executionAdmission } from "./lib/subscriptionOperationModel";
 import { miniSiteTemplateValidator } from "./lib/miniSiteTemplateValidator";
 import { lifecycleTables } from "./lib/subscriptionLifecycleModel";
 import { subscriptionReliabilityFields, subscriptionReliabilityTables } from "./lib/subscriptionReliabilityModel";
@@ -1104,6 +1105,7 @@ export default defineSchema({
     denyReason: v.optional(v.string()),
     arrivedAt: v.optional(v.number()),
     startedAt: v.optional(v.number()),
+    subscriptionExecutionAdmission: v.optional(executionAdmission),
     completedAt: v.optional(v.number()),
     cancelledAt: v.optional(v.number()),
     cancelledBy: v.optional(v.id("users")),
@@ -2767,6 +2769,8 @@ export default defineSchema({
       scheduledFunctionId: v.optional(v.id("_scheduled_functions")),
     })),
     syncCooldownUntil: v.optional(v.number()),
+    subscriptionSuspendedAt: v.optional(v.number()),
+    subscriptionGenerationNotBefore: v.optional(v.string()),
     createdAt: v.number(),
     createdBy: v.id("users"),
   })

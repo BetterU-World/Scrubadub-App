@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
 import { logAudit } from "../lib/helpers";
@@ -83,6 +84,7 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageClients");
+    await requireSubscriptionOperation(ctx, owner.companyId, "new_operational_work");
     const property = args.originatingPropertyId ? await ctx.db.get(args.originatingPropertyId) : null;
     if (args.originatingPropertyId && (!property || property.companyId !== owner.companyId)) throw new Error("Property not found");
     if (property?.clientRelationshipId) throw new Error("Property already has a client");
@@ -119,6 +121,7 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     const { owner } = await requireOwnedRelationship(ctx, args.sessionToken, args.userId, args.relationshipId);
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     await ctx.db.patch(args.relationshipId, {
       ...patchFromArgs(args),
       updatedAt: Date.now(),
@@ -142,6 +145,7 @@ export const createFromClientRequest = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageSalesAndCommercial");
+    await requireSubscriptionOperation(ctx, owner.companyId, "new_operational_work");
     const request = await ctx.db.get(args.clientRequestId);
     if (!request) throw new Error("Lead not found");
     if (request.companyId !== owner.companyId) throw new Error("Access denied");
@@ -170,6 +174,7 @@ export const linkClientRequest = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageSalesAndCommercial");
+    await requireSubscriptionOperation(ctx, owner.companyId, "new_operational_work");
     const request = await ctx.db.get(args.clientRequestId);
     if (!request) throw new Error("Lead not found");
     if (request.companyId !== owner.companyId) throw new Error("Access denied");
@@ -194,6 +199,7 @@ export const linkCommercialAccount = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageSalesAndCommercial");
+    await requireSubscriptionOperation(ctx, owner.companyId, "new_operational_work");
     const account = await ctx.db.get(args.commercialAccountId);
     if (!account) throw new Error("Commercial account not found");
     if (account.companyId !== owner.companyId) throw new Error("Access denied");
@@ -219,6 +225,7 @@ export const linkProperty = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageClients");
+    await requireSubscriptionOperation(ctx, owner.companyId, "new_operational_work");
     const property = await ctx.db.get(args.propertyId);
     if (!property) throw new Error("Property not found");
     if (property.companyId !== owner.companyId) throw new Error("Access denied");

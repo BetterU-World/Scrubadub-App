@@ -40,13 +40,13 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   try {
     const client = new ConvexHttpClient(convexUrl);
     if (isHiringPage) {
-      const application = await client.query(getApplicationBySlug, { slug });
+      const application = await client.query(getApplicationBySlug, { slug, refreshKey: Date.now() });
       res.statusCode = application ? 200 : 404;
       res.setHeader("X-Robots-Tag", "noindex");
       res.end(await appShell());
       return;
     }
-    const site = await client.query(getBySlug, { slug });
+    const site = await client.query(getBySlug, { slug, refreshKey: Date.now() });
     if (!site) {
       res.statusCode = 404;
       res.setHeader("X-Robots-Tag", "noindex");
