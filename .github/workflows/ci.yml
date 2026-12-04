@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main, codex/subscription-reliability-v1-phase1, codex/subscription-reliability-v1-phase2, codex/subscription-reliability-v1-phase3, codex/subscription-reliability-v1-phase4a]
+    branches: [main, codex/subscription-reliability-v1-phase1, codex/subscription-reliability-v1-phase2, codex/subscription-reliability-v1-phase3, codex/subscription-reliability-v1-phase4a, codex/subscription-reliability-v1-phase4b]
 
 jobs:
   native-pdf:
