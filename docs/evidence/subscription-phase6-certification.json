@@ -377,6 +377,10 @@
     {
       "artifact": "tmp/phase6-isolated-instrumentation.json",
       "sha256": "6e47c8ca4cb248ed905c9c8bee05f41c2a0735f89e80003e8315241ff10b0a4e"
+    },
+    {
+      "artifact": "tmp/phase6-quiesced.json",
+      "sha256": "f46dc014cafda1707c9ccb67323f8f4dbe8f83af4f22008361bb17d8cd37e031"
     }
   ],
   "limits": [
@@ -386,5 +390,48 @@
     "No provider uncertainty/bounce/rate-limit certification",
     "Connect financial collection/refund/dispute and production backup coverage remain unverified",
     "Founder decisions D01-D08 remain unapproved"
-  ]
+  ],
+  "validation": {
+    "runtimeCommit": "d289ade6a26387d82f42c97e514d28aa0c79bfdb",
+    "focusedPassed": 84,
+    "fullLocal": {
+      "passed": 2966,
+      "skipped": 1,
+      "passingFiles": 278,
+      "skippedFiles": 1,
+      "seconds": 467.49,
+      "workers": 2,
+      "excludedOnlyUnrelatedDirectories": [
+        "tmp/**",
+        ".worktrees/**",
+        ".email-review/**"
+      ]
+    },
+    "convexTypecheck": "passed",
+    "frontendTypecheck": "passed",
+    "safeFrontendBuild": "passed",
+    "whitespace": "passed",
+    "githubCi": "See PR 354 final validation record for exact-head run",
+    "sourceRuntimeUnchangedByFinalReportCommit": true,
+    "runtimeCi": {
+      "run": 47437428477,
+      "status": "success",
+      "nativeInspection": "passed",
+      "typechecks": "passed",
+      "regression": "passed",
+      "safeFrontendBuild": "passed"
+    }
+  },
+  "quiesced": {
+    "observedAt": "2026-12-04T22:17:27.120Z",
+    "deployment": "hushed-ant-607",
+    "externalKill": true,
+    "previewCronOptOut": true,
+    "subscriptionGatesOff": true,
+    "mailDisabled": true,
+    "providerCredentialsRemoved": true,
+    "onlyNewIsolatedTestEndpointsDisabled": 1,
+    "syntheticRecordsRetained": true,
+    "actualMailAttempts": 21
+  }
 }

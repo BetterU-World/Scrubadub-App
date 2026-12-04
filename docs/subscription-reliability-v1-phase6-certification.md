@@ -305,7 +305,7 @@ Live Vercel project remains `prj_eFMn7HtJv6BizeXXa8ETsPvIjZIm`, ready main commi
 
 ### Final validation gate
 
-Previously completed focused validation reused: recovery/notices **81 passed**; provider deadline/evidence suite **3 passed**. Both TypeScript checks passed (`npm run typecheck`); safe frontend-only build passed (`npm run build:frontend`, 24 generated public documents). Full local regression and exact-head GitHub CI results are recorded in the PR's final validation record. Default local parallel execution encountered resource pressure and one unrelated timeout; its isolated `clientResources` suite subsequently passed all four tests without assertion/timeout changes. The bounded Windows fork pool then stalled; thread-pool regression was used to investigate, not to weaken tests. Whitespace and sanitized artifact checks are required before commit. Root deployment build was never run.
+Previously completed focused validation reused: recovery/notices **81 passed**; provider deadline/evidence suite **3 passed**. Both TypeScript checks passed (`npm run typecheck`); safe frontend-only build passed (`npm run build:frontend`, 24 generated public documents). Full local regression passed: **2,966 passed / one existing skip, 278 passing files / one skipped file (279 total)** in 467.49 seconds. The final invocation was `npx vitest run --maxWorkers=2 --exclude 'tmp/**' --exclude '.worktrees/**' --exclude '.email-review/**'`; these exclusions contain no configured test paths. Default local parallel execution encountered resource pressure and one unrelated timeout; its isolated `clientResources` suite subsequently passed all four tests without assertion/timeout changes. Earlier quiet runs were interrupted during investigation; quiet output alone was not proof of an application deadlock. The final bounded fork run completed. GitHub runs the unchanged `npx vitest run` on Linux/Node 20; local Node is Windows 24.13.1. Both typechecks, safe build, whitespace, all 19 scenario/eight decision rows, artifact redaction and mail-cap checks passed. Root deployment build was never run. Runtime commit `d289ade6a26387d82f42c97e514d28aa0c79bfdb` passed [full GitHub CI run 47437428477](https://github.com/BetterU-World/Scrubadub-App/actions/runs/47437428477): native Linux inspection, both typechecks, full regression and frontend-only build. The later report commit changes only this document and its evidence manifest. Latest exact-head GitHub CI is linked in [draft PR #354](https://github.com/BetterU-World/Scrubadub-App/pull/354); its final validation record supplies the latest run outcome without treating a later documentation-only commit as a new runtime change.
 
 ### Remaining founder actions and release recommendation
 
@@ -323,6 +323,15 @@ Previously completed focused validation reused: recovery/notices **81 passed**; 
 Use the reviewed coordinated release commit that contains the whole stack and this correction. It does not yet exist on main; the variable is intentionally required rather than guessing a release SHA. Run only in a clean dedicated release checkout. Production deploy key must be supplied by the approved secret mechanism and verified for **canny-spider-91**; never paste it into shell history. Vercel linked project must be independently verified as the live project above. Existing automatic deployment behavior must be confirmed before choosing manual publication to avoid duplicate deploys.
 
 ```powershell
+# PowerShell 7: stop on failed native commands as well as script errors.
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+if ($env:SCRUB_APPROVED_RELEASE_SHA -notmatch '^[0-9a-f]{40}$') {
+  throw 'An explicitly approved full release SHA is required'
+}
+if (-not $env:CONVEX_DEPLOY_KEY) {
+  throw 'Approved production deploy credentials must be supplied securely'
+}
 # Read-only/local preflight; stop if ancestry or target checks fail.
 git fetch origin main
 git show --no-patch --format=fuller $env:SCRUB_APPROVED_RELEASE_SHA
@@ -358,6 +367,9 @@ npx convex env set SCRUB_ENABLE_SUBSCRIPTION_RECONCILIATION_V1 false --prod
 # Strict-off can broaden access; only under approved containment/continuity plan:
 npx convex env set SCRUB_ENABLE_SUBSCRIPTION_RELIABILITY_V1 false --prod
 # Frontend-only rollback to an independently verified compatible deployment:
+if (-not $env:SCRUB_APPROVED_COMPATIBLE_FRONTEND_DEPLOYMENT) {
+  throw 'An independently approved compatible rollback deployment is required'
+}
 npx vercel rollback $env:SCRUB_APPROVED_COMPATIBLE_FRONTEND_DEPLOYMENT --yes
 ```
 
