@@ -3,7 +3,7 @@ import { miniSiteTemplateValidator } from "./lib/miniSiteTemplateValidator";
 import { lifecycleTables } from "./lib/subscriptionLifecycleModel";
 import { subscriptionReliabilityFields, subscriptionReliabilityTables } from "./lib/subscriptionReliabilityModel";
 import { recoveryCompanyFields, recoveryTables } from "./lib/subscriptionRecoveryModel";
-import { billingSnapshot, noticeKind, noticeStatus } from "./lib/subscriptionNoticeModel";
+import { billingSnapshot, noticeKind, noticeStatus, lifecycleSignal } from "./lib/subscriptionNoticeModel";
 import { miniSiteAppearanceValidator } from "./lib/miniSiteAppearance";
 import { adminPresenceTables } from "./lib/adminPresenceSchema";
 import { clientSchedulingEventFields } from "./lib/clientSchedulingEventModel";
@@ -65,7 +65,7 @@ export default defineSchema({
     accountId: v.id("subscriptionNoticeAccounts"), eventKey: v.string(), kind: noticeKind,
     targetAt: v.number(), dueAt: v.number(), expiresAt: v.number(), status: noticeStatus,
     fingerprint: v.string(), attempts: v.number(), firstAttemptAt: v.optional(v.number()),
-    leaseUntil: v.optional(v.number()), providerId: v.optional(v.string()), updatedAt: v.number(),
+    leaseUntil: v.optional(v.number()), providerId: v.optional(v.string()), signal: v.optional(lifecycleSignal), deliveryFingerprint: v.optional(v.string()), updatedAt: v.number(),
   }).index("by_key", ["eventKey"]).index("by_account", ["accountId"])
     .index("by_status_due", ["status", "dueAt"]).index("by_status_lease", ["status", "leaseUntil"]),
   assessmentDefinitions: defineTable({
@@ -377,6 +377,7 @@ export default defineSchema({
     .index("by_attemptId", ["attemptId"]),
 
   companies: defineTable({
+    pendingSubscriptionNoticeSignals: v.optional(v.array(lifecycleSignal)),
     ...subscriptionReliabilityFields,
     ...recoveryCompanyFields,
     // Durable ownership marker for the guarded development-only QA fixture.

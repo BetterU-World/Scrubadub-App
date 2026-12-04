@@ -1,3 +1,4 @@
+import { stageSubscriptionCommunications } from "../lib/subscriptionCommunications";
 import { internalMutation, internalQuery } from "../_generated/server";
 import { v } from "convex/values";
 import { canonicalSubscription, invoiceEvidence } from "../lib/subscriptionReliabilityModel";
@@ -66,6 +67,7 @@ export const syncSubscription = internalMutation({
     trialStart: v.optional(v.number()),
     trialEnd: v.optional(v.number()),
     endedAt: v.optional(v.number()),
+    communicationAt: v.optional(v.number()),
   },
   returns: v.union(v.null(), v.literal("identity_review")),
   handler: async (ctx, args) => {
@@ -143,14 +145,15 @@ export const syncSubscription = internalMutation({
       subscriptionRestrictionAt: args.status === "canceled" ? args.endedAt : undefined,
       subscriptionTrialEnd: args.trialEnd,
     });
+    await stageSubscriptionCommunications(ctx, company, (await ctx.db.get(company._id))!, args.communicationAt);
     return null;
   },
 });
 
 /** Both signed webhooks and read-only Stripe reconciliation use the same invoice ledger. */
 export const recordSubscriptionInvoice = internalMutation({
-  args: { evidence: invoiceEvidence }, returns: v.null(),
-  handler: async (ctx, { evidence }) => {
+  args: { evidence: invoiceEvidence, communicationAt: v.optional(v.number()) }, returns: v.null(),
+  handler: async (ctx, { evidence, communicationAt }) => {
     const company = await ctx.db.query("companies").withIndex("by_stripeCustomerId", q => q.eq("stripeCustomerId", evidence.customerId)).unique();
     if (!company) return null; // Account setup/reconciliation recovers pre-provisioning evidence.
     await applyInvoiceEvidence(ctx, company, evidence);
@@ -158,6 +161,7 @@ export const recordSubscriptionInvoice = internalMutation({
       const patch = await delinquencyPatch(ctx, company, evidence.subscriptionId);
       await ctx.db.patch(company._id, { ...patch, billingRevision: (company.billingRevision ?? 0) + 1 });
     }
+    await stageSubscriptionCommunications(ctx, company, (await ctx.db.get(company._id))!, communicationAt);
     return null;
   },
 });
@@ -173,7 +177,7 @@ export const subscriptionReconciliationContext = internalQuery({
 
 export const reconcileCanonicalSubscription = internalMutation({
   args: { customerId: v.string(), expectedRevision: v.number(), startedAt: v.number(),
-    subscriptions: v.array(canonicalSubscription), invoices: v.array(invoiceEvidence), complete: v.boolean() },
+    subscriptions: v.array(canonicalSubscription), invoices: v.array(invoiceEvidence), complete: v.boolean(), communicationAt: v.optional(v.number()) },
   returns: v.union(v.literal("applied"), v.literal("unchanged"), v.literal("raced"), v.literal("unresolved")),
   handler: async (ctx, args) => {
     const company = await ctx.db.query("companies").withIndex("by_stripeCustomerId", q => q.eq("stripeCustomerId", args.customerId)).unique();
@@ -213,7 +217,8 @@ export const reconcileCanonicalSubscription = internalMutation({
       subscriptionVerifiedAt: args.startedAt,
       stripeSubscriptionEventCreatedAt: Math.max(company.stripeSubscriptionEventCreatedAt ?? 0, Math.floor(args.startedAt / 1000)),
     });
-    // Historical observations deliberately do not invoke lifecycle/founder/notice producers.
+    await stageSubscriptionCommunications(ctx, company, (await ctx.db.get(company._id))!, args.communicationAt);
+    // Historical observations omit communicationAt and never invoke customer/founder lifecycle producers.
     return "applied" as const;
   },
 });

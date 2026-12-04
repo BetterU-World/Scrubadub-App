@@ -130,7 +130,7 @@ async function observeSession(ctx: ActionCtx, stripe: Stripe, attempt: Attempt, 
 async function reconcile(ctx: ActionCtx, ownerId: Id<"users">, data: Awaited<ReturnType<typeof facts>>) {
   if (!data.context.customerId) return;
   const outcome = await ctx.runMutation(internal.mutations.billing.reconcileCanonicalSubscription, {
-    customerId: data.context.customerId, expectedRevision: data.context.revision, startedAt: data.context.startedAt,
+    communicationAt: Date.now(), customerId: data.context.customerId, expectedRevision: data.context.revision, startedAt: data.context.startedAt,
     subscriptions: data.normalized, invoices: data.invoices.flatMap(i => { const e = subscriptionInvoiceEvidence(i); return e ? [e] : []; }), complete: data.complete,
   });
   if (outcome === "raced") stop("Billing changed during verification. Please retry");
