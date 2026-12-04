@@ -207,6 +207,7 @@ const stripeWebhook = httpAction(async (ctx, request) => {
           cancelAtPeriodEnd: !!(subscription.cancel_at_period_end || subscription.cancel_at),
           subscriptionCancelAt: subscription.cancel_at ? subscription.cancel_at * 1000 : undefined,
           eventCreated: verifiedEvent.created,
+          communicationAt: verifiedEvent.created * 1000,
           trialStart: subscription.trial_start ? subscription.trial_start * 1000 : undefined,
           trialEnd: subscription.trial_end ? subscription.trial_end * 1000 : undefined,
           endedAt: subscription.ended_at ? subscription.ended_at * 1000 : undefined,
@@ -214,7 +215,7 @@ const stripeWebhook = httpAction(async (ctx, request) => {
 
         if (syncResult === "identity_review" || process.env.SCRUB_ENABLE_SUBSCRIPTION_RECONCILIATION_V1 === "true") await ctx.scheduler.runAfter(0,
           internal.actions.billing.reconcileCustomerSubscription, { customerId: subCustomerId,
-            ...(syncResult === "identity_review" ? { trigger: "webhook" as const } : {}) });
+            ...(syncResult === "identity_review" ? { trigger: "webhook" as const, communicationAt: verifiedEvent.created * 1000 } : {}) });
 
         if (process.env.SCRUB_ENABLE_SUBSCRIPTION_NOTICES === "true" && process.env.SCRUB_SUBSCRIPTION_EMAIL_OWNER === "scrub") {
           await ctx.scheduler.runAfter(0, internal.actions.subscriptionNotices.refresh, { subscriptionId: subscription.id, customerId: subCustomerId });
@@ -257,7 +258,7 @@ const stripeWebhook = httpAction(async (ctx, request) => {
         if (matchedSecret !== "account" || verifiedEvent.account) break;
         const invoice = verifiedEvent.data.object as Stripe.Invoice;
         const evidence = subscriptionInvoiceEvidence(invoice, verifiedEvent);
-        if (evidence) await ctx.runMutation(internal.mutations.billing.recordSubscriptionInvoice, { evidence });
+        if (evidence) await ctx.runMutation(internal.mutations.billing.recordSubscriptionInvoice, { evidence, communicationAt: verifiedEvent.created * 1000 });
         if (evidence && process.env.SCRUB_ENABLE_SUBSCRIPTION_RECONCILIATION_V1 === "true") await ctx.scheduler.runAfter(0,
           internal.actions.billing.reconcileCustomerSubscription, { customerId: evidence.customerId });
         // Extract string IDs — Stripe may expand these to full objects
@@ -459,7 +460,7 @@ const stripeWebhook = httpAction(async (ctx, request) => {
         if (matchedSecret === "account" && !verifiedEvent.account) {
           const evidence = subscriptionInvoiceEvidence(verifiedEvent.data.object as Stripe.Invoice, verifiedEvent);
           if (evidence) {
-            await ctx.runMutation(internal.mutations.billing.recordSubscriptionInvoice, { evidence });
+            await ctx.runMutation(internal.mutations.billing.recordSubscriptionInvoice, { evidence, communicationAt: verifiedEvent.created * 1000 });
             if (process.env.SCRUB_ENABLE_SUBSCRIPTION_RECONCILIATION_V1 === "true") await ctx.scheduler.runAfter(0,
               internal.actions.billing.reconcileCustomerSubscription, { customerId: evidence.customerId });
           }

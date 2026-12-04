@@ -109,7 +109,7 @@ const reconciliationEnabled = () => process.env.SCRUB_ENABLE_SUBSCRIPTION_RECONC
 
 /** Bounded provider reads only. Never replay events or modify Stripe/notice/lifecycle state. */
 export const reconcileCustomerSubscription = internalAction({
-  args: { customerId: v.string(), attempt: v.optional(v.number()), trigger: v.optional(v.literal("webhook")) }, returns: v.null(),
+  args: { customerId: v.string(), attempt: v.optional(v.number()), trigger: v.optional(v.literal("webhook")), communicationAt: v.optional(v.number()) }, returns: v.null(),
   handler: async (ctx, args) => {
     // Protect replacement without stranding the existing reactivation flow in
     // shadow mode. Only the signed webhook's internal identity-review path opts in.
@@ -162,7 +162,7 @@ export const reconcileCustomerSubscription = internalAction({
         if (!cursor) break;
       }
       const outcome = await ctx.runMutation(internal.mutations.billing.reconcileCanonicalSubscription, {
-        customerId: args.customerId, expectedRevision: context.revision, startedAt: context.startedAt,
+        communicationAt: args.trigger === "webhook" ? args.communicationAt : undefined, customerId: args.customerId, expectedRevision: context.revision, startedAt: context.startedAt,
         subscriptions, invoices: evidence, complete,
       });
       if (outcome === "raced" && (args.attempt ?? 0) < 3) await ctx.scheduler.runAfter(5000,
