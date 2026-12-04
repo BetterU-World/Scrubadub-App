@@ -1,0 +1,390 @@
+{
+  "recordedAt": "2026-12-04T22:20:32.940Z",
+  "scope": "Synthetic isolated certification; not production release approval",
+  "base": "6b59a992d31548899f95260ca0423649c8a80204",
+  "recommendation": "NO-GO",
+  "provider": {
+    "stripeMode": "test",
+    "apiVersion": "2026-01-28.clover",
+    "winnerScenariosPassed": 15,
+    "firstFailure": {
+      "attemptCount": 1,
+      "t0": 1796419360000,
+      "graceDeadline": 1796678560000,
+      "actualSignedDelivery": true,
+      "realElapsed72Hours": false
+    }
+  },
+  "operations": [
+    {
+      "name": "manager neutral billing projection",
+      "pass": true
+    },
+    {
+      "name": "cleaner neutral billing projection",
+      "pass": true
+    },
+    {
+      "name": "maintenance neutral billing projection",
+      "pass": true
+    },
+    {
+      "name": "affiliate neutral billing projection",
+      "pass": true
+    },
+    {
+      "name": "partner cannot read tenant billing",
+      "pass": true
+    },
+    {
+      "name": "client cannot read tenant billing",
+      "pass": true
+    },
+    {
+      "name": "owner denied founder report",
+      "pass": true
+    },
+    {
+      "name": "manager denied founder report",
+      "pass": true
+    },
+    {
+      "name": "cleaner denied founder report",
+      "pass": true
+    },
+    {
+      "name": "maintenance denied founder report",
+      "pass": true
+    },
+    {
+      "name": "affiliate denied founder report",
+      "pass": true
+    },
+    {
+      "name": "partner denied founder report",
+      "pass": true
+    },
+    {
+      "name": "founder complete read-only report",
+      "pass": true
+    },
+    {
+      "name": "deployed resume period-end",
+      "pass": true
+    },
+    {
+      "name": "deployed resume explicit",
+      "pass": true
+    },
+    {
+      "name": "published microsite initially available",
+      "pass": true
+    },
+    {
+      "name": "actual start creates admission",
+      "pass": true
+    },
+    {
+      "name": "actual non-clock cancellation restricts operations",
+      "pass": true
+    },
+    {
+      "name": "admitted job may continue",
+      "pass": true
+    },
+    {
+      "name": "unstarted job denied",
+      "pass": true
+    },
+    {
+      "name": "new job creation denied",
+      "pass": true
+    },
+    {
+      "name": "existing admitted work completes under restriction",
+      "pass": true
+    },
+    {
+      "name": "microsite effectively suspended",
+      "pass": true
+    },
+    {
+      "name": "calendar new admission suspended",
+      "pass": true
+    },
+    {
+      "name": "saved publication and calendar preferences retained",
+      "pass": true
+    },
+    {
+      "name": "same-company verified restoration",
+      "pass": true
+    },
+    {
+      "name": "saved published microsite restored",
+      "pass": true
+    },
+    {
+      "name": "calendar future-only recovery floor",
+      "pass": true
+    },
+    {
+      "name": "completed job and proof retained",
+      "pass": true
+    }
+  ],
+  "automation": [
+    {
+      "name": "recurring generation clamps past dates and deduplicates",
+      "pass": true
+    },
+    {
+      "name": "controlled external feed parsed by production parser",
+      "pass": true
+    },
+    {
+      "name": "fetched-before-restriction results rejected at final transaction",
+      "pass": true
+    },
+    {
+      "name": "recurring generation denied while restricted",
+      "pass": true
+    },
+    {
+      "name": "restored recurring generation creates only missing future job",
+      "pass": true
+    },
+    {
+      "name": "actual isolated calendar fetch/process succeeds after recovery",
+      "pass": true
+    },
+    {
+      "name": "owner classification materializes eligible future turnover",
+      "pass": false
+    },
+    {
+      "name": "owner classification materializes eligible future turnover",
+      "pass": true
+    },
+    {
+      "name": "repeated current classification does not duplicate turnover",
+      "pass": true
+    }
+  ],
+  "checkout": [
+    {
+      "name": "concurrent Checkout creates one provider session",
+      "pass": true
+    },
+    {
+      "name": "hosted provider consent contract",
+      "pass": true
+    },
+    {
+      "name": "compatible reservation is reused",
+      "pass": true
+    },
+    {
+      "name": "plan change requires closing original attempt",
+      "pass": true
+    },
+    {
+      "name": "foreign session cannot close attempt",
+      "pass": true
+    },
+    {
+      "name": "explicit close actually expires provider session",
+      "pass": true
+    },
+    {
+      "name": "abandoned Checkout preserves unused trial",
+      "pass": true
+    },
+    {
+      "name": "new reservation only after verified expiry",
+      "pass": true
+    }
+  ],
+  "mail": {
+    "approvedAttemptCap": 30,
+    "actualAttempts": 21,
+    "uniqueAccepted": 20,
+    "providerReportedDelivered": 20,
+    "manualInboxInspection": false,
+    "fullLifecycleDispatchCertified": false
+  },
+  "restore": {
+    "observedAt": "2026-12-04T22:13:13.275Z",
+    "scope": "Synthetic isolated DB and Convex storage only; no production RPO/RTO or Blob claim",
+    "restoreDeployment": "strong-dove-197",
+    "totalElapsedMs": 36490,
+    "snapshotRestoreElapsedMs": 36490,
+    "snapshotBytes": 89140,
+    "tables": [
+      {
+        "table": "companies",
+        "sourceCount": 4,
+        "restoredCount": 4,
+        "complete": true,
+        "equal": true
+      },
+      {
+        "table": "jobs",
+        "sourceCount": 7,
+        "restoredCount": 7,
+        "complete": true,
+        "equal": true
+      },
+      {
+        "table": "forms",
+        "sourceCount": 2,
+        "restoredCount": 2,
+        "complete": true,
+        "equal": true
+      },
+      {
+        "table": "authSessions",
+        "sourceCount": 10,
+        "restoredCount": 10,
+        "complete": true,
+        "equal": true
+      },
+      {
+        "table": "subscriptionPaymentEvidence",
+        "sourceCount": 6,
+        "restoredCount": 6,
+        "complete": true,
+        "equal": true
+      },
+      {
+        "table": "subscriptionCheckoutAttempts",
+        "sourceCount": 3,
+        "restoredCount": 3,
+        "complete": true,
+        "equal": true
+      },
+      {
+        "table": "subscriptionNotices",
+        "sourceCount": 0,
+        "restoredCount": 0,
+        "complete": true,
+        "equal": true
+      },
+      {
+        "table": "certificationMailAttempts",
+        "sourceCount": 21,
+        "restoredCount": 21,
+        "complete": true,
+        "equal": true
+      },
+      {
+        "table": "calendarReservations",
+        "sourceCount": 1,
+        "restoredCount": 1,
+        "complete": true,
+        "equal": true
+      },
+      {
+        "table": "commercialSchedules",
+        "sourceCount": 1,
+        "restoredCount": 1,
+        "complete": true,
+        "equal": true
+      }
+    ],
+    "storedAssetMetadataPresent": true,
+    "restoredWorkerAuthorizationAndAssetLink": true,
+    "restoredWorkerFounderDenied": true,
+    "externalKill": true,
+    "noProviderCredentialsInstalled": true,
+    "restoredAssetBytesMatch": true
+  },
+  "instrumentation": [
+    {
+      "file": "convex/certificationMail.ts",
+      "sha256": "48f3c75cfe1afa9ff35d48b5eedf93f8bec09aa954af630adad7d5f052683504"
+    },
+    {
+      "file": "convex/certificationMailActions.ts",
+      "sha256": "a91632ab3b13630ade0331823477bcf7054b2968a904eca13b0c1cd49e13356a"
+    },
+    {
+      "file": "convex/certificationFixtures.ts",
+      "sha256": "46f1ea82f6570d9f30ae8ab475bab056d7d36376459f25f4a5d59ded8e161205"
+    },
+    {
+      "file": "convex/schema.ts",
+      "sha256": "404d32d39af051e0f845add99e0515a6d09a8222a4bd1149fccd3c5256dc7ee2"
+    },
+    {
+      "file": "convex/lib/email.ts",
+      "sha256": "c6eb4313324ee4ab8cf2c64acdf91faefa7767e541d09291298bbd560b9783bc"
+    },
+    {
+      "file": "convex/http.ts",
+      "sha256": "06e0b75459c19d68bca9c41e1286a0cf450d9c8f15fd8a264baa5467cef7b958"
+    }
+  ],
+  "artifacts": [
+    {
+      "artifact": "tmp/phase6-deployed-operations.json",
+      "sha256": "416ecf3a21d8ca09eb54106cb8d97bf1ae4c2dd751f0636c4814ddef4a5a9bde"
+    },
+    {
+      "artifact": "tmp/phase6-automation-results.json",
+      "sha256": "eb72f8556ab58dc4b11cd4be4e73d27661e704bb90886538902d3b2f1e4faf5c"
+    },
+    {
+      "artifact": "tmp/phase6-checkout-results.json",
+      "sha256": "d373f1ca12e20e401756fd859e33a4a44b569e54c0cb84db78a3edcff5fe7e22"
+    },
+    {
+      "artifact": "tmp/phase6-trial-once-results.json",
+      "sha256": "264ca67197919e73dc0f7550e7ea31daa1b7c358edae186e543420d2503a8f10"
+    },
+    {
+      "artifact": "tmp/phase6-cancellation-provider.json",
+      "sha256": "99604d85bb3c01cd9d8d62e6cb4e8a67952a4a7a07ab4e120b4333a6cc5feb18"
+    },
+    {
+      "artifact": "tmp/phase6-restore-results.json",
+      "sha256": "891d7f5fc6cef54cd7c336d27873eaba4f23806155f7bac07d6d63382a18c1e0"
+    },
+    {
+      "artifact": "tmp/phase6-mail-delivery-observation.json",
+      "sha256": "ed208aeed57b76fd6287b67a9a5f3e91941989e1c582c22dc872da279b42236e"
+    },
+    {
+      "artifact": "tmp/phase6-connect-results.json",
+      "sha256": "9fa4bc1eebb388e3b7d3ccdf2a6e23b6d7c1163ca1291ae931ba87d6a4b284e3"
+    },
+    {
+      "artifact": "tmp/phase6-first-failure-deployed.json",
+      "sha256": "2e89602562b5b744ea6f30ab270234d14de892f337ecc88ecd89df8954441958"
+    },
+    {
+      "artifact": "tmp/phase6-production-env-metadata.json",
+      "sha256": "2862dcfc8cfb4a45bef2fb94d8610c861451f62c184b5e00600ec2d81ccdbcf5"
+    },
+    {
+      "artifact": "tmp/phase6-provider-readonly.json",
+      "sha256": "1f096516edc591b4f75d4a726cd025e9f9d042e020b709dd7c85fc2578cc1789"
+    },
+    {
+      "artifact": "tmp/phase6-production-metadata.json",
+      "sha256": "5c8aa3868a10a57f592e50a97026c836f7648aaf1eca9f4c0178cec08136a963"
+    },
+    {
+      "artifact": "tmp/phase6-isolated-instrumentation.json",
+      "sha256": "6e47c8ca4cb248ed905c9c8bee05f41c2a0735f89e80003e8315241ff10b0a4e"
+    }
+  ],
+  "limits": [
+    "Controlled-clock projection tests are not real elapsed-time or scheduler proof",
+    "Browser/mobile and hosted Checkout/portal completion not certified",
+    "No actual lifecycle outbox rows delivered; mail used production renderer/transport with isolated guard",
+    "No provider uncertainty/bounce/rate-limit certification",
+    "Connect financial collection/refund/dispute and production backup coverage remain unverified",
+    "Founder decisions D01-D08 remain unapproved"
+  ]
+}

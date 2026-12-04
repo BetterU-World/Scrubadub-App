@@ -36,7 +36,7 @@ beforeEach(() => {
       create: vi.fn(async (_p: any, opts: any) => { if (!keys.has(opts.idempotencyKey)) keys.set(opts.idempotencyKey, { id: "cus_one" }); return keys.get(opts.idempotencyKey); }) },
     prices: { retrieve: vi.fn(async (id: string) => ({ id, active: true, type: "recurring", recurring: { interval: "month", interval_count: 1 }, billing_scheme: "per_unit", currency: "usd", unit_amount: id === "price_solo" ? 3499 : id === "price_team" ? 6499 : 14999 })) },
     subscriptions: { list: vi.fn(async () => page(subscriptions)), retrieve: vi.fn(async (id: string) => { const found = subscriptions.find(s => s.id === id); if (!found) throw new Error("missing"); return found; }),
-      update: vi.fn(async (id: string, params: any) => { const found = subscriptions.find(s => s.id === id); Object.assign(found, params); return found; }) },
+      update: vi.fn(async (id: string, params: any) => { if ("cancel_at" in params && "cancel_at_period_end" in params) throw new Error("Stripe rejects mutually exclusive cancellation parameters"); const found = subscriptions.find(s => s.id === id); Object.assign(found, params); return found; }) },
     invoices: { list: vi.fn(async () => page(invoices)) }, events: { list: vi.fn(async () => page(events)) },
     checkout: { sessions: { create, list: vi.fn(async () => page(sessions)), retrieve: vi.fn(async (id: string) => { const found = sessions.find(s => s.id === id); if (!found) throw new Error("missing session"); return found; }),
       expire: vi.fn(async (id: string) => { const found = sessions.find(s => s.id === id); found.status = "expired"; found.url = null; return found; }) } },
@@ -93,8 +93,14 @@ describe("owner recovery and canonical actions", () => {
     subscriptions = [sub("trialing", "sub_old", { trial_start: T / 1000, trial_end: (T + 180 * DAY) / 1000, cancel_at: (T + 180 * DAY) / 1000, discounts: [{ id: "di_approved" }] })];
     expect(await s.view()).toMatchObject({ kind: "scheduled", canResume: true, endsAt: T + 180 * DAY, canCheckout: false });
     await s.t.action(A.resumeAutomaticRenewal, s.auth);
-    expect(provider.client.subscriptions.update).toHaveBeenCalledWith("sub_old", { cancel_at: "", cancel_at_period_end: false, proration_behavior: "none" });
+    expect(provider.client.subscriptions.update).toHaveBeenCalledWith("sub_old", { cancel_at: "", proration_behavior: "none" });
     expect(subscriptions[0]).toMatchObject({ trial_end: (T + 180 * DAY) / 1000, discounts: [{ id: "di_approved" }] });
+  });
+  it("resumes period-end cancellation without sending an explicit cancellation date", async () => {
+    const s = await setup({ stripeSubscriptionId: "sub_old" });
+    subscriptions = [sub("active", "sub_old", { cancel_at: (T + 30 * DAY) / 1000, cancel_at_period_end: true })];
+    await s.t.action(A.resumeAutomaticRenewal, s.auth);
+    expect(provider.client.subscriptions.update).toHaveBeenCalledWith("sub_old", { cancel_at_period_end: false, proration_behavior: "none" });
   });
   it.each(["manager", "cleaner", "maintenance", "affiliate"])("rejects a %s before provider access", async role => {
     const s = await setup(); await s.t.run(ctx => ctx.db.patch(s.userId, { role: role as any }));

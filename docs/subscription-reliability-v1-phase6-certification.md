@@ -1,8 +1,10 @@
-# Subscription Reliability V1 — Phase 6A
+# Subscription Reliability V1 — Phase 6 certification
 
 ## Status, authority and sources
 
-**Release certification plan; not release-certified.** Prepared 2026-12-04 from Phase 5 `42f138858e2b2154abcfd06af26da2e0967d5d5c`. No merge, deployment, provider mutation (including test mode), actual email, production configuration change, deletion or enforcement activation is authorized. Future procedures below require separate approvals. Unknown settings are not confirmed deficiencies.
+**Autonomous Phase 6 update:** subsequent founder authorization permits isolated infrastructure/provider testing, synthetic restore and read-only production inspection. The original Phase 6A baseline in §§1–8 is historical; §9 supersedes its unexecuted evidence and authorization statements. Production release remains unauthorized. Recommendation: **NO-GO** until the remaining certification and policy gates are resolved.
+
+**Historical Phase 6A authority (superseded for isolated testing by §9); not release-certified.** Prepared 2026-12-04 from Phase 5 `42f138858e2b2154abcfd06af26da2e0967d5d5c`. No merge, deployment, provider mutation (including test mode), actual email, production configuration change, deletion or enforcement activation is authorized. Future procedures below require separate approvals. Unknown settings are not confirmed deficiencies.
 
 Sources reused: [Phase 1](subscription-reliability-v1-phase1.md), [Phase 2](subscription-reliability-v1-phase2.md), [Phase 3](subscription-reliability-v1-phase3.md), [Phase 4A](subscription-reliability-v1-phase4a.md), [Phase 4B](subscription-reliability-v1-phase4b.md), [Phase 5](subscription-reliability-v1-phase5.md), [release-readiness and Stripe/Resend procedures](subscription-release-readiness.md), [existing admin retention/deployment procedure](admin-subscription-retention-v1.md), [README isolation guidance](../README.md) and [backend-first deployment explanation](cleaner-completion-ux.md). Historical release commands/targets in those documents are not evidence of current deployment state or permission to execute them. No complete code audit was repeated.
 
@@ -214,3 +216,149 @@ Only this document and the Phase 6A `git.deploymentEnabled=false` branch entry i
 Executed checks: six-PR head/base/status verification; focused report/source/template verification for gates, nine crons, webhook evidence events, additive models, API-version alignment and deployment sequence; winner-script `--dry-run` (no provider calls); required-section/relative-link checks; Vercel JSON parse/exclusion validation; diff whitespace checks. No material runtime defect was established. The older incomplete event checklist and global-rollout/preview/clock limitations are explicit certification boundaries.
 
 Not executed: repeated full regression/typechecks/build, remote deployment/configuration inspection, login/recovery, real provider fixture writes, clock advancement, event delivery/replay, email, production access/mutation, backup export/restore, merge or activation. All P/D/C ledger entries remain N until evidence is supplied. Unrelated working-tree artifacts are preserved.
+
+## 9. Autonomous Phase 6 execution record — 2026-12-04
+
+### Authority, provenance and containment
+
+Starting point: #353, `6b59a992d31548899f95260ca0423649c8a80204`. Correction branch: `codex/subscription-reliability-v1-phase6-provider-fixes`, stacked on `codex/subscription-reliability-v1-phase6a`. This section records actual execution under the subsequent Phase 6 authorization, rather than retroactively changing the Phase 6A record. [Sanitized evidence manifest](evidence/subscription-phase6-certification.json) contains result names, limits and SHA-256 hashes of the private local artifacts. Raw provider objects, bearer URLs, passwords, sessions, backups and keys are excluded from Git. Local artifact hashes bind the observations; they are not an independent external attestation.
+
+Dedicated Convex **dev** project `scrub-subscription-cert-6-20261204` / `hushed-ant-607` was empty before the reviewed stack and additive indexes were pushed. It is distinct from production `canny-spider-91` and existing dev `majestic-turtle-198`. Dedicated Vercel project `prj_pSYZj7iFBmD9Ogt3Zrzu8ouNYz3B` is protected, has no custom domain, and its READY preview `dpl_9TXJTFdgBggfzDrEDPUMTa5ZjtFt` targets that backend. Frontend source is the Phase 6A head; backend includes the narrow correction below. An initial request with explicit `target: preview` was interpreted as a production target **inside this new isolated project**; omitted target produced the actual preview (`target: null`). Neither deployment touched the live SCRUB project. Do not count the first deployment as preview certification.
+
+Stripe test key prefix, account identity and `balance.livemode=false` were positively checked before fixture writes. Existing test webhook destinations point only to old dev, whose external kill switch was verified true. New test resources and one isolated webhook endpoint belonged to this session. No live subscription, price, portal, customer, webhook or provider setting changed.
+
+Isolated-only source instrumentation was never added to production source: target-guarded synthetic role/schedule fixtures, a controlled ICS feed, and a mail wrapper with atomic attempt admission/outcome records. Fixture inserts did **not** fabricate admission/payment proofs or historical execution. Production APIs created work admission, approval, trial history, Checkout attempts and actual billing evidence. The mail guard enforced one approved recipient, subject prefix, isolated HTTP links, no CC/BCC/attachments and a 30-attempt cap. The copied schema's extra mail-attempt table and instrumentation hashes are recorded in the manifest. Restore uses that compatible copied schema; this is not a production schema change or a new notification system.
+
+Final lab state: external kill true, preview cron opt-out true, registry repushed with isolation enabled, strict/reconciliation/notices off, ownership disabled, Stripe/Resend/webhook/guard credentials removed from the lab. Only the newly created test webhook endpoint was disabled. The separate restore deployment has no provider credentials and external effects disabled. Synthetic records and evidence remain for review. The approved restricted Resend key remains in the provider account, uninstalled from the backend; the account owner can revoke that specifically named key after evidence review. Existing production/dev keys were not changed. No production merge, deployment, configuration mutation, activation, event replay, email or customer deletion occurred.
+
+### Concrete defect and correction
+
+Actual Stripe returned HTTP 400 when winner cancellation supplied both `cancel_at` and `cancel_at_period_end: false`. Stripe also rejects both keys together when clearing cancellation. This was a provider-contract defect hidden by permissive mocks, not a policy change.
+
+- `convex/lib/winnerBilling.ts`: explicit award-end cancellation now sends only `cancel_at` and no proration.
+- `convex/actions/subscriptionRecovery.ts`: owner renewal resumption clears period-end cancellation with `cancel_at_period_end: false`, or explicit-date cancellation with `cancel_at: ""`, never both keys. Existing ownership, inventory, winner, trial and discount checks remain.
+- `scripts/verifyWinnerBilling.mjs`: both explicit-date test calls use the valid provider shape.
+- `convex/lib/__tests__/subscriptionRecovery.test.ts`: mock rejects mutually exclusive parameters; explicit-date expectation corrected; period-end resumption regression added.
+- `convex/lib/__tests__/subscriptionNotices.test.ts`: all award cancellation cases require the corrected exact shape.
+- `convex/lib/__tests__/subscriptionProviderCertification.test.ts` and `scripts/fixtures/subscription-certification/stripe-first-failure.json`: three focused tests use allowlisted actual Clover evidence and actual server/lifecycle projections at controlled deadlines.
+- `.github/workflows/ci.yml`: adds the Phase 6A PR base to full CI filters. `packages/frontend/vercel.json`: disables automatic source deployment for this correction branch.
+- This report and `docs/evidence/subscription-phase6-certification.json`: persistent results, provenance, limits and release dependencies. No application schema, entitlement policy, operational restriction or calendar restoration implementation changed.
+
+### Current scenario ledger
+
+“Verified” below applies to the stated boundary, not every permutation in the original scenario. Partial means the remaining acceptance evidence still blocks a complete certification claim. Existing Phase 1–5 synthetic and exact-head CI evidence is retained rather than repeatedly re-audited.
+
+| Scenario | Current outcome and attributable evidence | Remaining boundary |
+| --- | --- | --- |
+| V01 | **Verified provider/deployed:** first automatic failed invoice, attempt 1, positive amount, prior paid entitlement, genuine signed Event delivery and provider GET verification. Actual canonical state is grace / verified payment failure with operations permitted after isolated reconciliation. `phase6-first-failure-deployed.json`. | No claim that a Stripe Test Clock advances Convex time. |
+| V02 | **Partial:** actual T0 `1796419360000`, deadline `1796678560000` ms; three passing tests replay captured evidence through actual eligibility/guidance/lifecycle code at 48h−1/48h and 72h−1/72h/72h+1. | Real 48/72-hour elapsed transitions and deadline scheduler latency were not observed. No backdating or deployed clock override. |
+| V03 | **Partial:** real paid, failure, cancellation and restoration evidence observed through signed delivery/reconciliation; source paid-tombstone/uncertainty tests retained. | Full provider recovery/duplicate/uncertainty permutations and real delayed transition observations remain. |
+| V04 | **Verified selected provider/deployed cases:** actual trial starts for 14 days; durable once-per-company use; cancellation leaves returning Checkout trial at zero days. `phase6-trial-once-results.json`. | Hosted completion and all legacy/multiple-evidence dispositions remain. |
+| V05 | **Verified eight selected cases:** two concurrent application requests produce one provider session; compatible reuse, plan-change fence, foreign close denial, actual expiration, abandonment retains unused trial, replacement only after closure. `phase6-checkout-results.json`. | Hosted consent/completion, completion-versus-close and ambiguous network outcome beyond the retention fence remain. |
+| V06 | **Partial:** actual explicit-date and period-end cancellation/resumption preserve trial/discount/period, ended access restricts, provider-confirmed replacement restores same company. `phase6-cancellation-provider.json`, deployed operations. | Hosted ordinary/winner portal journey and all notice windows are not certified. |
+| V07 | **Partial:** genuine first failure and provider inventory pass existing canonical evidence handling. | Full external conflict/truncation/rate-limit/crash/replay matrix has synthetic regression evidence only. |
+| V08 | **Verified selected deployed flow:** actual start creates admission before actual provider restriction boundary; admitted work pauses/resumes/checks/submits/approves while restricted, proof retained; unstarted and new work denied. | Every attachment/assignment/rework race and legacy no-proof disposition remains; D01–D03 are unapproved. |
+| V09 | **Verified selected deployed roles:** 29 combined operation checks include neutral manager/worker/affiliate billing, partner/client foreign billing denial, nonfounder founder-report denial and explicit founder read-only report with no session writes. | Complete desktop/mobile direct-route and revoked-session browser matrix remains. |
+| V10 | **Verified selected deployed publication:** public site absent while restricted, saved publication retained, restored only with verified access. Initial colliding synthetic slug was corrected via normal owner upsert; no app defect. | Full HTML/sitemap/media/PDF/token/service-worker and stale-cache browser matrix remains. |
+| V11 | **Verified selected deployed calendar:** real controlled feed fetched/parsed; fetched-before-restriction results rejected in final transaction without snapshot writes; recovery floor is next UTC date; actual fetch/process succeeds, owner-classified future job created, repeat classification deduplicates. Eight final passing automation checks. | First classification correctly returned not eligible because fixture lacked an enabled automation rule; normal owner upsert fixed fixture. All midnight/horizon/disabled and background race permutations remain synthetic-only. |
+| V12 | **Verified deployed generation:** past dates clamped, three current/future jobs generated, repeat yields three duplicates, restricted generation denied, restoration adds only missing future work. | Fixture is a prepared synthetic active commercial account, not a certified customer proposal acceptance journey. |
+| V13 | **Partial:** actual v2 test merchant creation/refresh, platform subscription state unchanged. Collection readiness not established; kill switch prevented test collection after lab quiescence. `phase6-connect-results.json`. | No Connect onboarding completion, charge/settlement/refund/dispute or all obligation flows certified. Separate production collection gate is absent/off; do not enable it to pass certification. |
+| V14 | **Partial:** existing EN/ES behavioral tests plus actual owner/neutral role projections, restored same-company configuration and operation behavior. | Browser protection/session tooling prevented complete keyboard/mobile/deadline/sleeping-tab journeys. |
+| V15 | **Partial:** production message renderer/transport sent ten kinds × EN/ES exclusively to approved inbox; all 20 unique provider IDs later reported delivered. Same-key repeat returned same provider ID. | Samples do not certify automatic lifecycle capture/outbox/scheduler dispatch, current recipient suppression races or human content inspection. |
+| V16 | **Partial:** actual 21 send attempts, 20 unique accepted/delivered; stable-key dedup observed, all attempts/outcomes retained. | Rejection/bounce/rate-limit/network ambiguity/lease recovery remain synthetic-only; no uncontrolled provider fault injection. |
+| V17 | **Verified provider matrix:** 15 Solo/Team/Pro × standard/promotion/cancel-trial/cancel-promotion/change-plan scenarios. Reused first two successful cases; corrected and ran remaining 13. Full award duration and regular-price boundary passed. | Generic synthetic promotion is not the unconfigured approved private winner offer/portal. Hosted acceptance and exact production offer settings remain. |
+| V18 | **Verified selected deployed founder report:** complete bounded counts, owner/staff/partner denial, explicit platform admin and no auth-session write. | Representative production volume/eight-minute budget and revoked-admin mid-report remain unmeasured. |
+| V19 | **Verified synthetic restore, partial release evidence:** 474 documents and one linked PNG exported/imported into separate dev `strong-dove-197`. Ten selected table sets match; restored worker can read authorized form and cannot read founder report; normal owner photo query resolves identical restored bytes. `phase6-restore-results.json`. | Import plus verification took 36.49s; this excludes earlier export/provisioning and is not production RTO. Production DB/Blob/external credentials, backup retention/access and D06 RPO/RTO remain unverified. |
+
+The original full V01–V19 matrix is deliberately not marked wholly passed. Raw automation history retains the initial fixture-only failed expectation and subsequent correction, rather than hiding it. Initial generic declining card could not attach; the documented attachable failure method produced the genuine event. Initial snapshot export completed but the Windows Node CLI asserted on shutdown; the existing ZIP was retained and successfully imported, without repeating snapshot creation or replacing existing data. These are test/setup/tool observations, not masked application defects.
+
+### Actual mail and founder inbox checklist
+
+Founder approved only `scrubadubsolutionsllc@gmail.com`, maximum 30 actual attempts, synthetic data, `[SCRUB TEST]` subjects, isolated links and no production communications. Existing dev Resend key matched production, so it was not copied. Founder separately authorized a new **send-only, verified-domain-scoped** key named `SCRUB Phase6 Certification 20261204`, installed only in the guarded lab and removed at quiescence. No key secret was committed.
+
+**Final: 21 attempts / 30 authorized; 20 unique accepted; all 20 provider-reported delivered.** One deliberate retry reused the original provider message ID. Provider delivery is not a claim of human reading, exact inbox placement or exactly-once delivery. No further sends are scheduled. Automatic SCRUB lifecycle ownership/delivery remained disabled throughout.
+
+Please inspect one English and one Spanish message for each row below. Every subject starts `[SCRUB TEST]`; confirm language, synthetic company, readable dates and recovery links pointing only to the isolated Vercel origin. Do not submit test payments or production credentials from these emails. This inspection can be consolidated; it did not block independent technical work.
+
+| Message kind | Expected content to inspect in EN and ES |
+| --- | --- |
+| payment_failed | Payment needs attention; verified grace guidance without promising successful payment. |
+| grace_reminder | Approaching grace end, canonical deadline and recovery action. |
+| restricted | Operational restriction, retained records and owner recovery. |
+| cancellation_scheduled | Scheduled cancellation and verified access end. |
+| access_ended | Actual end of access and available recovery. |
+| cancellation_reversed | Cancellation reversed; existing terms preserved. |
+| payment_recovered | Provider-confirmed recovery, no independent payment promise. |
+| reactivated | Restored access and operational review guidance. |
+| trial_24h | Trial ending warning; distinct purpose despite similar benefit-end subject. |
+| promotion_24h | Promotion ending warning; do not confuse discount end with access end. |
+
+Provider outcomes and subjects are retained in `tmp/phase6-mail-delivery-observation.json`; attempt order/provider IDs are in `tmp/phase6-mail-results.json`. Raw messages/session data are not repository artifacts. No automatic retries beyond the explicit guarded dedup test occurred.
+
+### Current production observations versus unknowns
+
+Read-only inspection confirmed: production notices false, ownership disabled, strict/reconciliation variables absent (source defaults off); `APP_URL=https://scrubscrubscrub.com`; lifecycle launch `2026-12-02T19:25:00Z`, founder cutoff `2026-11-21T06:00:00Z`. Preserve both cutoffs. Winner promotion/portal configuration and live invoice-payment gate absent. Absence of these optional/activation settings is not permission to populate them or proof of a broken current business flow.
+
+Live account is US with charges/payouts enabled; current recurring monthly USD Solo/Team/Pro are 3499/6499/14999, legacy Pro 24900. Both live webhook endpoints use `2026-01-28.clover`; subscription endpoint includes `invoice.payment_failed` and `invoice.paid`. Thus the older incomplete event checklist is a documentation gap, **not** a missing live event configuration. Ordinary portal is active, cancellation at period end/no proration, updates disabled, payment-method/email and invoice history enabled. Portal business terms/privacy URLs are null; this does not establish the overall business/Checkout disclosure configuration. Resend sending domain is verified. No provider settings were changed.
+
+Live Vercel project remains `prj_eFMn7HtJv6BizeXXa8ETsPvIjZIm`, ready main commit `24b2580a71f9160bc7251085af025896a389941a`. Main was refreshed and verified an ancestor of this stack; `git merge-tree --write-tree HEAD origin/main` reports no conflict (no merge performed). Existing stack heads remain those in §1, with #353 on #352. Actual remote build/root fields and encrypted frontend target values were not certified by the normalized metadata interface. Production bounded scheduled-function sample (30) was successful, not complete scheduler health or evidence that the Phase 6 stack is already deployed. Dunning/retry/email ownership details, production classification, backup/media coverage and approved legal disclosures remain outstanding.
+
+### Final validation gate
+
+Previously completed focused validation reused: recovery/notices **81 passed**; provider deadline/evidence suite **3 passed**. Both TypeScript checks passed (`npm run typecheck`); safe frontend-only build passed (`npm run build:frontend`, 24 generated public documents). Full local regression and exact-head GitHub CI results are recorded in the PR's final validation record. Default local parallel execution encountered resource pressure and one unrelated timeout; its isolated `clientResources` suite subsequently passed all four tests without assertion/timeout changes. The bounded Windows fork pool then stalled; thread-pool regression was used to investigate, not to weaken tests. Whitespace and sanitized artifact checks are required before commit. Root deployment build was never run.
+
+### Remaining founder actions and release recommendation
+
+**NO-GO for production release/strict activation/customer mail.** The provider contract defect is fixed; the remaining gaps are not silently resolved by that correction.
+
+1. **Policy owner:** approve D01–D08 explicitly, including no-proof/boundary-review/walkthrough work, UTC restoration, retention/privacy support, backup owner/RPO/RTO, legacy billing obligations and channel ownership. No owner override or bulk trial/comp reset was added.
+2. **Authorized production operator:** privately classify actual unresolved/legacy accounts and in-flight work against canonical/provider evidence before deployment-global enforcement. Approve any necessary migration separately with target manifest and provenance. No customer records were exported for this certification.
+3. **Provider/account owner:** Stripe Dashboard → Billing → Revenue recovery/subscriptions/emails and Customer portal: supply read-only dunning/retry/channel ownership, approved winner promotion/redemption/portal and applicable Terms/Privacy evidence. Confirm intended collection/Connect capability and separate live-payment gate disposition. Do not modify live resources as a test.
+4. **Browser session owner/tooling:** provide authenticated access to the protected isolated preview for remaining hosted Checkout/portal, direct-route, keyboard and mobile journeys. Vercel protection and native screenshot/control failures prevented complete execution; no bypass was attempted. Complete real elapsed-time/scheduler and guarded outbox/failure experiments in a newly authorized resumed lab session; existing synthetic tests are not substitutes.
+5. **Backup/support owners:** accept the synthetic drill's evidence and establish actual production database, Convex storage and Blob coverage/retention/access/RPO/RTO; approve any production-derived restore separately. Review the 20 message samples together and optionally revoke the single named certification key. No additional mail approval is needed for reading existing messages.
+6. **Release owner:** after all gates are satisfied, approve exact coordinated merge/deployment/activation/rollback SHAs and production targets. Merging main may auto-deploy. No production canary-by-company exists; strict flags are deployment-global.
+
+### Prepared command sequence — review only, do not execute without release approval
+
+Use the reviewed coordinated release commit that contains the whole stack and this correction. It does not yet exist on main; the variable is intentionally required rather than guessing a release SHA. Run only in a clean dedicated release checkout. Production deploy key must be supplied by the approved secret mechanism and verified for **canny-spider-91**; never paste it into shell history. Vercel linked project must be independently verified as the live project above. Existing automatic deployment behavior must be confirmed before choosing manual publication to avoid duplicate deploys.
+
+```powershell
+# Read-only/local preflight; stop if ancestry or target checks fail.
+git fetch origin main
+git show --no-patch --format=fuller $env:SCRUB_APPROVED_RELEASE_SHA
+git merge-base --is-ancestor origin/main $env:SCRUB_APPROVED_RELEASE_SHA
+# Dedicated clean release checkout only, after SHA approval:
+git switch --detach $env:SCRUB_APPROVED_RELEASE_SHA
+npm ci
+npm run typecheck
+npx vitest run
+npm run build:frontend
+git diff --check
+
+# WRITE GATES: separate founder authorization for each step below.
+# Confirm approved CONVEX_DEPLOY_KEY target, passive control state and backup first.
+npx convex deploy --yes
+# Wait for additive indexes and authorized read-only backend checks.
+# Then approved ordered merges/publication, or this manual alternative ONLY
+# after live Vercel link/root/automatic-build behavior is independently verified:
+npx vercel deploy --prod --cwd packages/frontend
+
+# Proposed gate order, each requiring explicit approval and observation:
+npx convex env set SCRUB_ENABLE_SUBSCRIPTION_RECONCILIATION_V1 true --prod
+# Stop for fresh classification/freshness/backlog review before global restriction.
+npx convex env set SCRUB_ENABLE_SUBSCRIPTION_RELIABILITY_V1 true --prod
+# Only after provider ownership/window/recipient certification and mail approval:
+npx convex env set SCRUB_SUBSCRIPTION_EMAIL_OWNER scrub --prod
+npx convex env set SCRUB_ENABLE_SUBSCRIPTION_NOTICES true --prod
+
+# Incident approval: stop new SCRUB notices/scans; retain evidence and in-flight keys.
+npx convex env set SCRUB_ENABLE_SUBSCRIPTION_NOTICES false --prod
+npx convex env set SCRUB_SUBSCRIPTION_EMAIL_OWNER disabled --prod
+npx convex env set SCRUB_ENABLE_SUBSCRIPTION_RECONCILIATION_V1 false --prod
+# Strict-off can broaden access; only under approved containment/continuity plan:
+npx convex env set SCRUB_ENABLE_SUBSCRIPTION_RELIABILITY_V1 false --prod
+# Frontend-only rollback to an independently verified compatible deployment:
+npx vercel rollback $env:SCRUB_APPROVED_COMPATIBLE_FRONTEND_DEPLOYMENT --yes
+```
+
+Before executing any command, require the release SHA/rollback deployment variables to be nonempty and match the approval record; reject any isolated project/key in production context. No `env set` above changes cutoffs, provider prices, consent history or customer classification. Reverting to old main is **not** a certified backend rollback: it can reintroduce unserialized Checkout/trial paths and discard required APIs. Keep the additive schema and safe recovery/admission backend; prepare a reviewed compatible corrective backend commit if needed, deploy that through the same separately approved `convex deploy --yes` step. Do not import/replace a production snapshot as application rollback. Monitoring, stop conditions and retained-evidence requirements in §6 remain mandatory.
