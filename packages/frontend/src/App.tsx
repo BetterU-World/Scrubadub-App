@@ -393,6 +393,7 @@ export default function App() {
               <Route path="/admin/companies" component={SuperAdminPage} />
               <Route path="/admin/engagement" component={SuperAdminPage} />
               <Route path="/admin/billing" component={SuperAdminPage} />
+              <Route path="/admin/subscription-health" component={SuperAdminPage} />
               <Route path="/admin" component={SuperAdminPage} />
             </>
           )}

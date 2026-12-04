@@ -28,6 +28,8 @@ import type * as actions_stripePayouts from "../actions/stripePayouts.js";
 import type * as actions_subscriptionNotices from "../actions/subscriptionNotices.js";
 import type * as adminHub from "../adminHub.js";
 import type * as adminHubData from "../adminHubData.js";
+import type * as adminSubscriptionHealth from "../adminSubscriptionHealth.js";
+import type * as adminSubscriptionHealthData from "../adminSubscriptionHealthData.js";
 import type * as adminPresence from "../adminPresence.js";
 import type * as affiliateInviteActions from "../affiliateInviteActions.js";
 import type * as assessmentContinuity from "../assessmentContinuity.js";
@@ -360,6 +362,8 @@ declare const fullApi: ApiFromModules<{
   "actions/subscriptionNotices": typeof actions_subscriptionNotices;
   adminHub: typeof adminHub;
   adminHubData: typeof adminHubData;
+  adminSubscriptionHealth: typeof adminSubscriptionHealth;
+  adminSubscriptionHealthData: typeof adminSubscriptionHealthData;
   adminPresence: typeof adminPresence;
   affiliateInviteActions: typeof affiliateInviteActions;
   assessmentContinuity: typeof assessmentContinuity;
