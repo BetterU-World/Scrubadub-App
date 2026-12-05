@@ -236,7 +236,8 @@ describe("mounted staff session recovery", () => {
     setStaffSessionToken("synthetic-a"); billingError = new Error("Billing service unavailable");
     await render();
     expect(getStaffSessionToken()).toBe("synthetic-a");
-    expect(host.textContent).toContain("Billing service unavailable");
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+    expect(host.textContent).not.toContain("Billing service unavailable");
     expect(mocks.navigate).not.toHaveBeenCalled();
     expect(mocks.capture).toHaveBeenCalled();
   });

@@ -1,4 +1,72 @@
 {
+  "subscriptionGuidance": {
+    "unresolvedRestricted": "Las nuevas operaciones no están disponibles hasta que se verifique el acceso. Se mantienen el historial autorizado y las obligaciones financieras existentes. Los trabajos que requieren verificación deben revisarse antes de continuar.",
+    "restoredTitle": "Acceso verificado y disponible",
+    "records": "Los registros, las relaciones y la configuración guardada de tu empresa siguen asociados a tu cuenta.",
+    "automation": "La generación por calendario puede reanudarse para reservas futuras elegibles según tu configuración guardada. Las programaciones recurrentes siguen disponibles para generar trabajo actual y futuro elegible. No se generan automáticamente los trabajos históricos o del mismo día omitidos entre estancias.",
+    "reviewWork": "Revisa las próximas reservas, las programaciones recurrentes y los trabajos correspondientes. Revisa los trabajos que se marcaron para verificación; recuperar el acceso no establece evidencia histórica faltante.",
+    "notPayment": "Esto confirma la elegibilidad de acceso, no la liquidación de un pago.",
+    "reviewLinks": "Revisar operaciones tras recuperar el acceso",
+    "reservations": "Revisar reservas",
+    "schedules": "Revisar programaciones recurrentes",
+    "jobs": "Revisar trabajos",
+    "deadline": "Fecha verificada:",
+    "gracePolicy": "Las nuevas operaciones siguen disponibles durante el período de gracia verificado. Si no se recupera la elegibilidad antes de esta fecha, no se podrán iniciar nuevas operaciones; se mantienen el historial autorizado, el trabajo existente elegible y las obligaciones financieras legítimas.",
+    "shadowPolicy": "Las restricciones estrictas de suscripción no están habilitadas actualmente. Este aviso describe evidencia de facturación verificada y no afirma que el acceso operativo esté suspendido.",
+    "scheduledComplimentary": "La renovación de pago automática está programada para terminar. Tu acceso de cortesía actual sigue disponible; esta cancelación no termina ese beneficio.",
+    "states": {
+      "grace": {
+        "title": "El pago necesita atención",
+        "body": "Un fallo de pago verificado inició un período de gracia. Revisa la facturación antes de la fecha verificada indicada abajo."
+      },
+      "approaching": {
+        "title": "Se acerca el fin del período de gracia",
+        "body": "Quedan 24 horas o menos del período de gracia verificado. Revisa la facturación y verifica la recuperación antes de la fecha límite."
+      },
+      "restricted": {
+        "title": "Las nuevas operaciones no están disponibles",
+        "body": "Los registros existentes siguen accesibles según tus permisos. Se mantienen el trabajo existente elegible y las obligaciones financieras legítimas. Los micrositios públicos no están disponibles y su configuración se conserva."
+      },
+      "scheduled": {
+        "title": "La cancelación está programada",
+        "body": "La renovación automática está cancelada. El acceso está programado para terminar en la fecha verificada indicada abajo; la cancelación no es inmediata. Revisa la facturación si deseas reanudar la renovación."
+      },
+      "ended": {
+        "title": "El acceso operativo ha terminado",
+        "body": "Las nuevas operaciones y los micrositios públicos no están disponibles. Los registros y la configuración guardada de tu empresa siguen asociados a tu cuenta. Se mantienen el historial autorizado, el trabajo existente elegible y las obligaciones financieras legítimas."
+      },
+      "unresolved": {
+        "title": "Se necesita verificar la facturación",
+        "body": "Aún no podemos confirmar la evidencia de la suscripción. Verifica la facturación o contacta a soporte. La verificación no concede acceso nuevo ni elimina tus permisos sobre registros existentes."
+      },
+      "unavailable": {
+        "title": "Revisa el acceso a tu cuenta",
+        "body": "Algunas acciones no están disponibles según las reglas de acceso actuales. Revisa la facturación o contacta a soporte; los permisos existentes siguen vigentes."
+      }
+    },
+    "work": {
+      "checking": {
+        "title": "Comprobando este trabajo",
+        "body": "Estamos comprobando si este trabajo puede continuar según la política de trabajo existente."
+      },
+      "verified": {
+        "title": "El trabajo verificado puede continuar",
+        "body": "Este trabajo tiene elegibilidad de continuación verificada. Siguen vigentes sus requisitos de asignación, revisión y finalización."
+      },
+      "history": {
+        "title": "El trabajo anterior necesita verificación",
+        "body": "Los registros disponibles no confirman que este trabajo estuviera en curso antes del cambio de acceso. Contacta a soporte para una revisión antes de continuar."
+      },
+      "boundary": {
+        "title": "Se debe verificar cuándo cambió el acceso",
+        "body": "No podemos confirmar de forma independiente cuándo entró en vigor el cambio de acceso para este trabajo. Contacta a soporte para una revisión antes de continuar."
+      },
+      "available": {
+        "title": "El acceso al trabajo está disponible",
+        "body": "La elegibilidad actual permite el trabajo autorizado. Siguen vigentes los requisitos de asignación, revisión y finalización."
+      }
+    }
+  },
   "restrictedWorkspace": {
     "executionReview": "Se requiere evidencia de ejecución verificada. Contacta a soporte para revisión; cambiar fechas o estados no autoriza la continuación.",
     "boundaryReview": "El límite efectivo de la restricción requiere verificación. Contacta a soporte antes de continuar este trabajo.",
@@ -473,6 +541,7 @@
     "open": "Abierto",
     "scrubbing": "Limpiando…",
     "reloadPage": "Recargar página",
+    "returnToWorkspace": "Volver al espacio de trabajo",
     "somethingWentWrong": "Algo salió mal",
     "unexpectedError": "Ocurrió un error inesperado",
     "offlineMessage": "Estás sin conexión. Algunas funciones pueden no estar disponibles.",

@@ -17,6 +17,7 @@ let sessionState: "pending" | "invalid" | "valid";
 let billing: any = { subscriptionStatus: "active" };
 const recovery = vi.hoisted(() => ({ get: vi.fn() }));
 const calls: string[] = [];
+const layoutGuidance: unknown[] = [];
 vi.mock("convex/react", () => ({
   useQuery: (reference: any, args: any) => {
     if (args === "skip") return undefined;
@@ -48,7 +49,7 @@ vi.mock("react-i18next", () => ({ useTranslation: () => ({
 }) }));
 vi.mock("@sentry/react", () => ({ captureException: vi.fn() }));
 vi.mock("@vercel/analytics/react", () => ({ Analytics: () => null }));
-vi.mock("@/components/layout/AppLayout", () => ({ AppLayout: ({ children }: { children: ReactNode }) => children }));
+vi.mock("@/components/layout/AppLayout", () => ({ AppLayout: ({ children, subscriptionGuidance }: { children: ReactNode; subscriptionGuidance?: unknown }) => { layoutGuidance.push(subscriptionGuidance); return children; } }));
 vi.mock("@/components/shared/OfflineIndicator", () => ({ OfflineIndicator: () => null }));
 vi.mock("@/pages/auth/LoginPage", () => ({ LoginPage: () => createElement("form", { "data-testid": "staff-sign-in" }, "Sign In") }));
 vi.mock("@/pages/auth/LandingPage", () => ({ LandingPage: () => createElement("p", null, "Public landing") }));
@@ -67,7 +68,7 @@ function suppressExpectedError(event: ErrorEvent) {
 }
 beforeEach(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-  localStorage.clear(); setStaffSessionToken(""); failure = null; calls.length = 0;
+  localStorage.clear(); setStaffSessionToken(""); failure = null; calls.length = 0; layoutGuidance.length = 0;
   role = "owner"; language = "en"; billing = { subscriptionStatus: "active" }; recovery.get.mockReset().mockResolvedValue({ kind: "support", companyName: "Existing company", trial: "unknown", trialDays: 0, graceExpiresAt: null, endsAt: null, restored: false, canManage: true, canResume: false, canCheckout: false, canCloseCheckout: false, pendingPlan: null, plans: [] });
   sessionState = "valid";
   onboardingFailure = undefined;
@@ -235,10 +236,11 @@ describe("real App staff-auth boundary wiring", () => {
     expect(getStaffSessionToken()).toBe("synthetic-new-session");
   });
 
-  it("keeps unrelated billing errors visible and does not expire a valid session", async () => {
+  it("shows neutral billing failures without exposing details or expiring a valid session", async () => {
     setStaffSessionToken("synthetic-session"); failure = new Error("Billing unavailable");
     await mount("/jobs");
-    expect(host.textContent).toContain("Billing unavailable");
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("An unexpected error occurred");
+    expect(host.textContent).not.toContain("Billing unavailable");
     expect(host.querySelector('[data-testid="staff-sign-in"]')).toBeNull();
     expect(getStaffSessionToken()).toBe("synthetic-session");
   });
@@ -282,5 +284,15 @@ describe("real App staff-auth boundary wiring", () => {
     expect(location.history?.at(-1)).toBe("/jobs/quick");
     expect(host.textContent).toContain((locale === "en" ? en : es).restrictedWorkspace.actionTitle);
     expect(host.querySelector('a[href="/jobs"]')).not.toBeNull();
+  });
+});
+
+ describe("Phase 4B owner guidance isolation", () => {
+  it.each(["owner", "manager", "cleaner", "maintenance"] as const)("passes private guidance only to an owner layout, preserving %s history routes", async currentRole => {
+    role = currentRole; setStaffSessionToken("synthetic-session");
+    const guidance = { kind: "restricted", deadlineAt: null, nextEvaluationAt: null, timezone: "UTC", enforced: true, operationsAvailable: false, verifiedAvailable: false, complimentary: false };
+    billing = { eligibility: { enforced: true, allowsOperations: false, workspaceAccessAllowed: false }, ownerGuidance: guidance };
+    const location = await mount("/manuals"); expect(location.history?.at(-1)).toBe("/manuals");
+    expect(layoutGuidance.at(-1)).toEqual(currentRole === "owner" ? guidance : null); expect(recovery.get).not.toHaveBeenCalled();
   });
 });

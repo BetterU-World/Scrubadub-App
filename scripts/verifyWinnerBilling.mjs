@@ -42,7 +42,7 @@ for (const [index, price] of prices.entries()) for (const scenario of scenarios)
   };
   if (scenario === "cancel-trial") {
     await advance(start + day);
-    sub = await stripe.subscriptions.update(sub.id, { cancel_at: awardEnd, cancel_at_period_end: false, proration_behavior: "none" });
+    sub = await stripe.subscriptions.update(sub.id, { cancel_at: awardEnd, proration_behavior: "none" });
     assert(sub.status === "trialing", "Trial cancellation revoked access immediately");
   }
   let firstPositive;
@@ -58,7 +58,7 @@ for (const [index, price] of prices.entries()) for (const scenario of scenarios)
       assert(["active", "trialing"].includes(sub.status), "Access ended before the full award end");
     }
     if (period === 1 && scenario === "cancel-promotion") {
-      sub = await stripe.subscriptions.update(sub.id, { cancel_at: awardEnd, cancel_at_period_end: false, proration_behavior: "none" });
+      sub = await stripe.subscriptions.update(sub.id, { cancel_at: awardEnd, proration_behavior: "none" });
       assert(sub.status === "active", "Promotional cancellation revoked access immediately");
     }
     if (period === 1 && scenario === "change-plan") {

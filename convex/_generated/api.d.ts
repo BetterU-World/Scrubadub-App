@@ -13,6 +13,7 @@ import type * as actions_affiliateStripeConnect from "../actions/affiliateStripe
 import type * as actions_billing from "../actions/billing.js";
 import type * as actions_subscriptionRecovery from "../actions/subscriptionRecovery.js";
 import type * as subscriptionRecovery from "../subscriptionRecovery.js";
+import type * as legalDocuments from "../legalDocuments.js";
 import type * as actions_calendarSync from "../actions/calendarSync.js";
 import type * as actions_cleanerPayments from "../actions/cleanerPayments.js";
 import type * as actions_cleanerStripeConnect from "../actions/cleanerStripeConnect.js";
@@ -28,6 +29,8 @@ import type * as actions_stripePayouts from "../actions/stripePayouts.js";
 import type * as actions_subscriptionNotices from "../actions/subscriptionNotices.js";
 import type * as adminHub from "../adminHub.js";
 import type * as adminHubData from "../adminHubData.js";
+import type * as adminSubscriptionHealth from "../adminSubscriptionHealth.js";
+import type * as adminSubscriptionHealthData from "../adminSubscriptionHealthData.js";
 import type * as adminPresence from "../adminPresence.js";
 import type * as affiliateInviteActions from "../affiliateInviteActions.js";
 import type * as assessmentContinuity from "../assessmentContinuity.js";
@@ -345,6 +348,7 @@ declare const fullApi: ApiFromModules<{
   "actions/billing": typeof actions_billing;
   "actions/subscriptionRecovery": typeof actions_subscriptionRecovery;
   subscriptionRecovery: typeof subscriptionRecovery;
+  legalDocuments: typeof legalDocuments;
   "actions/calendarSync": typeof actions_calendarSync;
   "actions/cleanerPayments": typeof actions_cleanerPayments;
   "actions/cleanerStripeConnect": typeof actions_cleanerStripeConnect;
@@ -360,6 +364,8 @@ declare const fullApi: ApiFromModules<{
   "actions/subscriptionNotices": typeof actions_subscriptionNotices;
   adminHub: typeof adminHub;
   adminHubData: typeof adminHubData;
+  adminSubscriptionHealth: typeof adminSubscriptionHealth;
+  adminSubscriptionHealthData: typeof adminSubscriptionHealthData;
   adminPresence: typeof adminPresence;
   affiliateInviteActions: typeof affiliateInviteActions;
   assessmentContinuity: typeof assessmentContinuity;

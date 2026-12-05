@@ -1,5 +1,11 @@
 # Subscription implementation and release verification
 
+Phase 5 founder-only health metrics, retained-account visibility, read-only investigation and evidence limitations are documented in [Subscription Reliability V1 — Phase 5](subscription-reliability-v1-phase5.md). Existing default-off controls and prior activation prerequisites remain unchanged.
+
+Phase 4B in-app owner guidance, stakeholder privacy and restoration review are documented in [Subscription Reliability V1 — Phase 4B](subscription-reliability-v1-phase4b.md). The stacked draft does not authorize activation or change prior operational/legacy-work decisions.
+
+Phase 4A customer lifecycle communications are documented in [Subscription Reliability V1 — Phase 4A](subscription-reliability-v1-phase4a.md). Delivery and enforcement remain disabled by default; this stacked draft adds no production activation permission.
+
 Phase 3 operation enforcement, verified existing-work continuity and automation/publication suspension are documented in [Subscription Reliability V1 — Phase 3](subscription-reliability-v1-phase3.md). It remains a shadow-mode stacked draft; unresolved legacy work, isolated provider/deployed verification and explicit coordinated activation approval remain release blockers.
 
 Phase 2 recovery and Checkout integrity are documented in [Subscription Reliability V1 — Phase 2](subscription-reliability-v1-phase2.md). That stacked draft adds no production activation permission. Strict enforcement still requires isolated Stripe verification, existing-account classification, verified recovery and coordinated Phase 3 enforcement/release review; lifecycle communications are Phase 4.
