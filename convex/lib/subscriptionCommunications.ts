@@ -9,6 +9,19 @@ import { DAY, type BillingSnapshot, type NoticePlan } from "./subscriptionPolicy
 export type LifecycleSignal = Infer<typeof lifecycleSignal>;
 export const customerNoticesEnabled = () => process.env.SCRUB_ENABLE_SUBSCRIPTION_NOTICES === "true" && process.env.SCRUB_SUBSCRIPTION_EMAIL_OWNER === "scrub";
 const end = (c: Doc<"companies">) => c.subscriptionCancelAt ?? (c.cancelAtPeriodEnd ? storedSubscriptionPeriodEndMs(c.currentPeriodEnd) : undefined);
+/** Retain live replacement evidence before an independent reconciliation can erase the old boundary.
+ * This is a handoff, not entitlement: outbox reconciliation still requires the replacement's verified identity. */
+export async function retainLiveReactivation(ctx: MutationCtx, company: Doc<"companies">, replacementId: string, liveAt?: number) {
+  if (!customerNoticesEnabled() || liveAt === undefined || liveAt > Date.now() + 60000 || Date.now() - liveAt >= DAY ||
+      !company.stripeSubscriptionId || company.stripeSubscriptionId === replacementId || company.subscriptionIdentityState !== "verified") return;
+  const previous = await companySubscriptionEligibility(ctx, company);
+  if (previous.allowsOperations || previous.restrictionAt === null || previous.restrictionAt >= liveAt) return;
+  const signal: LifecycleSignal = { kind: "reactivated", targetAt: liveAt, occurredAt: liveAt,
+    semanticKey: `${company._id}:${replacementId}:reactivated:${company.stripeSubscriptionId}:${replacementId}` };
+  const pending = company.pendingSubscriptionNoticeSignals ?? [];
+  if (pending.some(item => item.semanticKey === signal.semanticKey)) return; // Never restart the live window.
+  await ctx.db.patch(company._id, { pendingSubscriptionNoticeSignals: [...pending.filter(item => item.kind !== "reactivated"), signal] });
+}
 /** Called in the canonical write transaction ONLY for a live signed event or authenticated provider verification.
  * Background reconciliation deliberately omits liveAt, so repairs never become lifecycle mail producers. */
 export async function stageSubscriptionCommunications(ctx: MutationCtx, before: Doc<"companies">, after: Doc<"companies">, liveAt?: number) {

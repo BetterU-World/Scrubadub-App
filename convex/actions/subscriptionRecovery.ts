@@ -295,7 +295,11 @@ export const resumeAutomaticRenewal = action({
       mode(sub);
       if (!["active", "trialing"].includes(sub.status) || customerId(sub.customer) !== data.context.customerId) stop("This subscription cannot resume renewal");
       winnerAwardEnd(sub, process.env.SCRUB_WINNER_PROMOTION_CODE_ID); // Preserve existing award validation; change no trial/discount dates.
-      if (sub.cancel_at || sub.cancel_at_period_end) await stripe.subscriptions.update(sub.id, { cancel_at: "", cancel_at_period_end: false, proration_behavior: "none" });
+      if (sub.cancel_at || sub.cancel_at_period_end) {
+        // Stripe rejects both cancellation parameters in one update, even when clearing them.
+        const cancellation = sub.cancel_at_period_end ? { cancel_at_period_end: false } : { cancel_at: "" as const };
+        await stripe.subscriptions.update(sub.id, { ...cancellation, proration_behavior: "none" });
+      }
       return null;
     } catch (error) { return providerFailure(error); }
   },

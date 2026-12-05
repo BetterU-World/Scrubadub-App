@@ -1,0 +1,50 @@
+{
+  "provenance": {
+    "observedAt": "2026-12-04T21:25:32.250Z",
+    "apiVersion": "2026-01-28.clover",
+    "eventPayloadSha256": "b809ca40c9dd53773e3bf3c36bbfff7cf73fbe7955a306d2f1b2c20479360656",
+    "eventReference": "7Qsajw",
+    "livemode": false,
+    "source": "Actual Stripe test automatic-collection failure delivered to hushed-ant-607; minimal allowlisted projection, identifiers replaced consistently."
+  },
+  "event": {
+    "id": "evt_certification_first_failure",
+    "type": "invoice.payment_failed",
+    "created": 1796419360
+  },
+  "invoice": {
+    "id": "in_certification_failure",
+    "customer": "cus_certification",
+    "parent": {
+      "type": "subscription_details",
+      "subscription_details": {
+        "subscription": "sub_certification"
+      }
+    },
+    "collection_method": "charge_automatically",
+    "amount_due": 3499,
+    "amount_remaining": 3499,
+    "attempt_count": 1,
+    "status": "open",
+    "status_transitions": {
+      "paid_at": null
+    }
+  },
+  "priorPaidInvoice": {
+    "id": "in_certification_prior_paid",
+    "customer": "cus_certification",
+    "parent": {
+      "type": "subscription_details",
+      "subscription_details": {
+        "subscription": "sub_certification"
+      }
+    },
+    "collection_method": "charge_automatically",
+    "amount_paid": 3499,
+    "status": "paid",
+    "status_transitions": {
+      "paid_at": 1796418416
+    }
+  },
+  "observedGraceDeadline": 1796678560000
+}

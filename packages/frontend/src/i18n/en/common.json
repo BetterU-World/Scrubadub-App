@@ -541,6 +541,7 @@
     "open": "Open",
     "scrubbing": "Scrubbing…",
     "reloadPage": "Reload Page",
+    "returnToWorkspace": "Return to workspace",
     "somethingWentWrong": "Something went wrong",
     "unexpectedError": "An unexpected error occurred",
     "offlineMessage": "You're offline. Some features may be unavailable.",
