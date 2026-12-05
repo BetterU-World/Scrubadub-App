@@ -1,4 +1,4 @@
-import { stageSubscriptionCommunications } from "../lib/subscriptionCommunications";
+import { retainLiveReactivation, stageSubscriptionCommunications } from "../lib/subscriptionCommunications";
 import { internalMutation, internalQuery } from "../_generated/server";
 import { v } from "convex/values";
 import { canonicalSubscription, invoiceEvidence } from "../lib/subscriptionReliabilityModel";
@@ -100,7 +100,10 @@ export const syncSubscription = internalMutation({
 
     // Historical subscriptions still reach the independent lifecycle observer.
     // Only a full authoritative customer reconciliation may replace this identity.
-    if (company.stripeSubscriptionId && company.stripeSubscriptionId !== args.stripeSubscriptionId) return "identity_review" as const;
+    if (company.stripeSubscriptionId && company.stripeSubscriptionId !== args.stripeSubscriptionId) {
+      if (["active", "trialing"].includes(args.status)) await retainLiveReactivation(ctx, company, args.stripeSubscriptionId, args.communicationAt);
+      return "identity_review" as const;
+    }
 
     const sameSnapshot = company.stripeSubscriptionId === args.stripeSubscriptionId &&
       company.stripePriceId === args.stripePriceId && company.subscriptionStatus === args.status &&
@@ -156,6 +159,8 @@ export const recordSubscriptionInvoice = internalMutation({
   handler: async (ctx, { evidence, communicationAt }) => {
     const company = await ctx.db.query("companies").withIndex("by_stripeCustomerId", q => q.eq("stripeCustomerId", evidence.customerId)).unique();
     if (!company) return null; // Account setup/reconciliation recovers pre-provisioning evidence.
+      if (evidence.establishesEntitlement && evidence.paidAt !== undefined)
+        await retainLiveReactivation(ctx, company, evidence.subscriptionId, communicationAt);
     await applyInvoiceEvidence(ctx, company, evidence);
     if (company.stripeSubscriptionId === evidence.subscriptionId) {
       const patch = await delinquencyPatch(ctx, company, evidence.subscriptionId);
@@ -384,6 +389,7 @@ export const recordAttribution = internalMutation({
 /** Only signature-verified platform Checkout events may record acceptance. */
 export const recordCheckoutConsent = internalMutation({
   args: {
+    checkoutAttemptId: v.optional(v.string()),
     stripeCheckoutSessionId: v.string(), stripeCustomerId: v.string(), stripeSubscriptionId: v.string(),
     termsVersion: v.string(), disclosure: v.string(), consentText: v.string(), stripeEventId: v.string(), completedEventAt: v.number(),
   },
@@ -391,7 +397,16 @@ export const recordCheckoutConsent = internalMutation({
   handler: async (ctx, args) => {
     const existing = await ctx.db.query("subscriptionCheckoutConsents")
       .withIndex("by_session", q => q.eq("stripeCheckoutSessionId", args.stripeCheckoutSessionId)).unique();
-    if (!existing) await ctx.db.insert("subscriptionCheckoutConsents", { ...args, recordedAt: Date.now() });
+    if (!existing) {
+      const { checkoutAttemptId, ...evidence } = args;
+      const id = checkoutAttemptId ? ctx.db.normalizeId("subscriptionCheckoutAttempts", checkoutAttemptId) : null;
+      const attempt = id ? await ctx.db.get(id) : null;
+      if (attempt?.legalReferences && (attempt.customerId !== args.stripeCustomerId || attempt.termsVersion !== args.termsVersion ||
+          attempt.disclosure !== args.disclosure || attempt.consentText !== args.consentText ||
+          attempt.sessionId && attempt.sessionId !== args.stripeCheckoutSessionId)) throw new Error("Frozen legal consent mismatch");
+      await ctx.db.insert("subscriptionCheckoutConsents", { ...evidence,
+        ...(attempt?.legalReferences ? { legalReferences: attempt.legalReferences } : {}), recordedAt: Date.now() });
+    }
     return null;
   },
 });

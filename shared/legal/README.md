@@ -1,0 +1,11 @@
+# Immutable legal content
+
+`documents.ts` contains the two observed English legal captures and four complete EN/ES review candidates. Captures preserve verifiable text and source commit/digest; `capture-2026-12-05` is an observation identifier, not a new effective date. No Spanish historical text is fabricated.
+
+Payload identity is `(kind, version, locale)` and SHA-256 of the exact UTF-8 `content` string. Add a new version for every textual change; never edit or repurpose a prior payload or its digest. `pinned-digests.json` and behavioral tests verify content integrity. Candidate references are not live legal versions or historical acceptance evidence.
+
+`release.ts` starts with no approved current release and no previously published final releases. Publication requires the backend flag, an explicit reviewed release and all four final bilingual payloads, verified postal address/review and approved publication/effective timestamps. Existing `REVIEW ONLY`/address-hold candidates fail readiness even if flags are true. A future authorized publication must add new final payloads and exact metadata; never promote an unchanged review candidate by toggling a flag. Preserve earlier final releases in the verified published history so version URLs remain readable after aliases change, including when current publication is off.
+
+Local candidate review additionally requires a development build and `VITE_ENABLE_LEGAL_CANDIDATE_PREVIEW=true`; it is rejected in production builds. Backend APIs never serve review candidates. No preview permits legal acceptance. Current `/terms` and `/privacy` keep the old English document text until final release; the lack of an archived Spanish document is explicit. `#subscriptions` remains supported.
+
+Prospective company Terms acceptance requires `SCRUB_ENABLE_PROSPECTIVE_LEGAL_ACCEPTANCE=true`, an authorized published release that explicitly enables that purpose, an authenticated current owner bound to the same company, affirmative action and exact version/language/hash. It writes only immutable `legalAcceptances` rows and never rewrites Checkout attempts/consents, changes entitlements or creates a blanket acceptance requirement. It is an optional capability; qualified review and release authorization still determine actual legal obligations and notice.
