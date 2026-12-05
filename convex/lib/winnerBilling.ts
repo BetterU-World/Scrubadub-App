@@ -52,6 +52,7 @@ export function extendedWinnerTrial(startSeconds: number) {
 
 export function cancellationParameters(sub: Stripe.Subscription, awardEnd?: number): Stripe.SubscriptionUpdateParams {
   if (!["trialing", "active"].includes(sub.status)) throw new Error("Subscription is not active");
-  if (awardEnd && awardEnd * 1000 > Date.now()) return { cancel_at: awardEnd, cancel_at_period_end: false, proration_behavior: "none" };
+  // Stripe rejects cancel_at together with cancel_at_period_end, including false.
+  if (awardEnd && awardEnd * 1000 > Date.now()) return { cancel_at: awardEnd, proration_behavior: "none" };
   return { cancel_at_period_end: true, proration_behavior: "none" };
 }

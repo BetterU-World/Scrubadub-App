@@ -1,4 +1,5 @@
 import { executionAdmission } from "./lib/subscriptionOperationModel";
+import { legalTables, checkoutLegalReferences } from "./lib/legalModel";
 import { miniSiteTemplateValidator } from "./lib/miniSiteTemplateValidator";
 import { lifecycleTables } from "./lib/subscriptionLifecycleModel";
 import { subscriptionReliabilityFields, subscriptionReliabilityTables } from "./lib/subscriptionReliabilityModel";
@@ -33,6 +34,7 @@ import {
 } from "./lib/securityEvents";
 
 export default defineSchema({
+  ...legalTables,
   ...lifecycleTables,
   ...subscriptionReliabilityTables,
   ...recoveryTables,
@@ -54,13 +56,14 @@ export default defineSchema({
     payment: v.optional(v.record(v.string(), v.string())),
   }).index("by_customer_subscription", ["customerId", "subscriptionId"]),
   subscriptionCheckoutConsents: defineTable({
+    legalReferences: v.optional(checkoutLegalReferences),
     stripeCheckoutSessionId: v.string(), stripeCustomerId: v.string(), stripeSubscriptionId: v.string(),
     termsVersion: v.string(), disclosure: v.string(), consentText: v.string(),
     stripeEventId: v.string(), completedEventAt: v.number(), recordedAt: v.number(),
   }).index("by_session", ["stripeCheckoutSessionId"]).index("by_subscription", ["stripeSubscriptionId"]),
   subscriptionNoticeAccounts: defineTable({
     companyId: v.optional(v.id("companies")), snapshot: billingSnapshot, fingerprint: v.string(), updatedAt: v.number(),
-  }).index("by_subscription", ["snapshot.subscriptionId"]),
+  }).index("by_subscription", ["snapshot.subscriptionId"]).index("by_companyId", ["companyId"]),
   subscriptionNotices: defineTable({
     accountId: v.id("subscriptionNoticeAccounts"), eventKey: v.string(), kind: noticeKind,
     targetAt: v.number(), dueAt: v.number(), expiresAt: v.number(), status: noticeStatus,

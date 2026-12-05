@@ -1,3 +1,4 @@
+import { SubscriptionHealth, CompanySubscriptionDiagnostics } from "./SubscriptionHealth";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAction, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -38,6 +39,7 @@ const links = [
   ["/admin/companies", "Companies"],
   ["/admin/engagement", "Engagement"],
   ["/admin/billing", "Billing & access"],
+  ["/admin/subscription-health", "Subscription Health"],
 ];
 
 function useReport(companyId?: Id<"companies">) {
@@ -110,7 +112,7 @@ export function SuperAdminPage() {
         ))}
       </nav>
       <ErrorBoundary key={path}>
-        {params ? (
+        {path === "/admin/subscription-health" ? <SubscriptionHealth /> : params ? (
           <CompanyDetail companyId={params.companyId as Id<"companies">} />
         ) : path === "/admin/companies" ? (
           <CompanyDirectory />
@@ -966,6 +968,7 @@ function CompanyDetail({ companyId }: { companyId: Id<"companies"> }) {
             : utc(company.billing.awardedUntil)}
         </p>
       </section>
+      <CompanySubscriptionDiagnostics key={companyId} companyId={companyId} />
       <SubscriptionHistory companyId={companyId} />
       <ReportState
         state={{

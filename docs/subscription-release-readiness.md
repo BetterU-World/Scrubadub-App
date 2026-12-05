@@ -1,5 +1,7 @@
 # Subscription implementation and release verification
 
+Phase 5 founder-only health metrics, retained-account visibility, read-only investigation and evidence limitations are documented in [Subscription Reliability V1 — Phase 5](subscription-reliability-v1-phase5.md). Existing default-off controls and prior activation prerequisites remain unchanged.
+
 Phase 4B in-app owner guidance, stakeholder privacy and restoration review are documented in [Subscription Reliability V1 — Phase 4B](subscription-reliability-v1-phase4b.md). The stacked draft does not authorize activation or change prior operational/legacy-work decisions.
 
 Phase 4A customer lifecycle communications are documented in [Subscription Reliability V1 — Phase 4A](subscription-reliability-v1-phase4a.md). Delivery and enforcement remain disabled by default; this stacked draft adds no production activation permission.
