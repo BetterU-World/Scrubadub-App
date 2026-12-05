@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { v, type Infer } from "convex/values";
 import { internalMutation, mutation, type MutationCtx, type QueryCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
@@ -22,6 +23,7 @@ const applyArgs = { ...authArgs, estimateId: v.id("smartEstimates"), revisionId:
 async function requireSales(ctx: MutationCtx, args: Infer<typeof authValidator>) {
   const actor = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageSalesAndCommercial");
   if (!actor.companyId) throw new Error("Company access required");
+  await requireSubscriptionOperation(ctx, actor.companyId, "operational_configuration");
   return actor.companyId;
 }
 

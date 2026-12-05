@@ -30,7 +30,8 @@ export function SignupPage() {
     setLoading(true);
     try {
       await signUp({ email, password, name, companyName });
-      setLocation("/");
+      const plan = new URLSearchParams(window.location.search).get("plan");
+      setLocation(plan === "solo" || plan === "team" || plan === "pro" ? `/billing/recovery?plan=${plan}` : "/");
     } catch (err: any) {
       setError(toFriendlyMessage(err, t("feedback.unexpectedError"), t));
     } finally {

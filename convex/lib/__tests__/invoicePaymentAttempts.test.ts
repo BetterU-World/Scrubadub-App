@@ -21,6 +21,20 @@ async function setup() {
 }
 
 describe("invoice payment attempts", () => {
+  it("Phase 3 retains actual collection and exact settlement while the company is restricted", async () => {
+    const previous = process.env.SCRUB_ENABLE_SUBSCRIPTION_RELIABILITY_V1;
+    process.env.SCRUB_ENABLE_SUBSCRIPTION_RELIABILITY_V1 = "true";
+    try {
+      const s = await setup();
+      await s.t.run(ctx => ctx.db.patch(s.company, { subscriptionStatus: "canceled", subscriptionIdentityState: "verified", subscriptionRestrictionAt: Date.now() - 86400000 }));
+      await expect(s.t.mutation(internal.invoicePaymentInternal.reserve, { invoiceId: s.invoice, clientUserId: s.other, connectedStripeAccountId: "acct_payee" })).rejects.toThrow("Access denied");
+      const attemptId = await s.t.mutation(internal.invoicePaymentInternal.reserve, { invoiceId: s.invoice, clientUserId: s.client, connectedStripeAccountId: "acct_payee" });
+      await s.t.mutation(internal.invoicePaymentInternal.opened, { attemptId, sessionId: "cs_retained", url: "https://checkout.synthetic/session" });
+      const facts = { attemptId, sessionId: "cs_retained", paymentIntentId: "pi_retained", amountCents: 50000, currency: "usd", destination: "", eventAccount: "acct_payee", eventSource: "connect", feeCents: 200, invoiceIdMetadata: String(s.invoice), companyIdMetadata: String(s.company) };
+      expect(await s.t.mutation(internal.invoicePaymentInternal.applySuccess, facts)).toBe("paid");
+      expect(await s.t.mutation(internal.invoicePaymentInternal.applySuccess, facts)).toBe("already_paid");
+    } finally { if (previous === undefined) delete process.env.SCRUB_ENABLE_SUBSCRIPTION_RELIABILITY_V1; else process.env.SCRUB_ENABLE_SUBSCRIPTION_RELIABILITY_V1 = previous; }
+  });
   it.each(["attempt", "exception"])("blocks a new reservation and inspection when %s evidence needs review", async kind => {
     const s = await setup();
     const attemptId = await s.t.mutation(internal.invoicePaymentInternal.reserve, { invoiceId: s.invoice, clientUserId: s.client, connectedStripeAccountId: "acct_payee" });

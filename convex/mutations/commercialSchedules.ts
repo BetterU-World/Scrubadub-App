@@ -1,3 +1,5 @@
+import { reliabilityEnforced } from "../lib/subscriptionEligibility";
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
 import { requireOwnerManagerSession } from "../lib/sessionAuth";
@@ -265,6 +267,7 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     const user = await requireCompanyUser(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
     const account = await ctx.db.get(args.commercialAccountId);
     if (!account) throw new Error("Commercial account not found");
     if (account.companyId !== user.companyId) throw new Error("Access denied");
@@ -293,6 +296,7 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     const { schedule } = await getOwnedSchedule(ctx, args.sessionToken, args.userId, args.scheduleId);
+    await requireSubscriptionOperation(ctx, schedule.companyId, "new_operational_work");
     const schedulePatch = await buildSchedulePatch(ctx, schedule.companyId, args);
     if (args.addOnSelections?.length && schedule.acceptedProposalAddOnSnapshots !== undefined) {
       throw new Error("Schedule add-on snapshots are immutable once assigned");
@@ -321,7 +325,8 @@ export const pause = mutation({
 export const reactivate = mutation({
   args: { userId: v.id("users"), sessionToken: v.string(), scheduleId: v.id("commercialSchedules") },
   handler: async (ctx, args) => {
-    await getOwnedSchedule(ctx, args.sessionToken, args.userId, args.scheduleId);
+    const { schedule } = await getOwnedSchedule(ctx, args.sessionToken, args.userId, args.scheduleId);
+    await requireSubscriptionOperation(ctx, schedule.companyId, "operational_configuration");
     await ctx.db.patch(args.scheduleId, {
       status: "active",
       updatedAt: Date.now(),
@@ -355,6 +360,7 @@ export const generateCommercialJobsFromSchedule = mutation({
       args.userId,
       args.commercialScheduleId
     );
+    await requireSubscriptionOperation(ctx, schedule.companyId, "new_operational_work");
     if (schedule.status !== "active") {
       throw new Error("Only active commercial schedules can generate jobs");
     }
@@ -381,7 +387,8 @@ export const generateCommercialJobsFromSchedule = mutation({
       throw new Error("Date range cannot exceed 90 days");
     }
 
-    const start = clampStart(requestedStart, schedule.startDate);
+    const today = parseDate(new Date().toISOString().slice(0, 10), "Today");
+    const start = clampStart(reliabilityEnforced() && requestedStart < today ? today : requestedStart, schedule.startDate);
     const end = clampEnd(requestedEnd, schedule.endDate);
     if (end < start) {
       return { createdCount: 0, skippedDuplicateCount: 0 };

@@ -1,3 +1,4 @@
+import { restrictedOperations, requireJobFinancialSettlement, WORK_REVIEW_REQUIRED } from "./subscriptionOperations";
 import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
@@ -36,6 +37,8 @@ export async function freezePerformedWorkers(
     new Set(ids).size !== ids.length
   )
     throw new Error("Confirm the workers who performed this job");
+  if (historical) await requireJobFinancialSettlement(ctx, job);
+  if (!historical && await restrictedOperations(ctx, job.companyId) && ids.some(id => !job.subscriptionExecutionAdmission?.workerIds.includes(id))) throw new Error(WORK_REVIEW_REQUIRED);
   const candidates = new Set(await getJobRecipientUserIds(ctx, job));
   if (job.assignedManagerId) candidates.add(job.assignedManagerId);
   const workers = [];

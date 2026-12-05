@@ -1,4 +1,153 @@
 {
+  "subscriptionGuidance": {
+    "unresolvedRestricted": "New operational work is unavailable until access can be verified. Authorized history and existing financial obligations remain accessible. Work requiring verification must be reviewed before it continues.",
+    "restoredTitle": "Access verified and available",
+    "records": "Your existing company records, relationships and saved configuration remain associated with your account.",
+    "automation": "Calendar generation can resume for eligible future reservations under your saved settings. Recurring schedules remain available for eligible current and future generation. Missed historical or same-day turnovers are not automatically backfilled.",
+    "reviewWork": "Review upcoming reservations, recurring schedules and relevant jobs. Review any work previously marked for verification; restored access does not establish missing historical evidence.",
+    "notPayment": "This confirms access eligibility, not that a payment has settled.",
+    "reviewLinks": "Review operations after recovery",
+    "reservations": "Review reservations",
+    "schedules": "Review recurring schedules",
+    "jobs": "Review jobs",
+    "deadline": "Verified date:",
+    "gracePolicy": "New operational work remains available during verified grace. If eligibility has not recovered by this deadline, new work becomes unavailable; retained history, eligible existing work and legitimate financial obligations remain supported.",
+    "shadowPolicy": "Strict subscription restrictions are not currently enabled. This notice describes verified billing evidence and does not claim that operational access has been suspended.",
+    "scheduledComplimentary": "Automatic paid renewal is scheduled to end. Your current complimentary access remains available; this cancellation does not end that entitlement.",
+    "states": {
+      "grace": {
+        "title": "Payment needs attention",
+        "body": "A verified payment failure has started a grace period. Review billing before the verified deadline below."
+      },
+      "approaching": {
+        "title": "Your grace deadline is approaching",
+        "body": "You are within the final 24 hours of verified grace. Review billing and verify recovery before the deadline."
+      },
+      "restricted": {
+        "title": "New operational work is unavailable",
+        "body": "Existing records remain accessible under your permissions. Eligible existing work and legitimate financial obligations remain supported. Public microsites are unavailable while their saved configuration is preserved."
+      },
+      "scheduled": {
+        "title": "Cancellation is scheduled",
+        "body": "Automatic renewal is canceled. Access is scheduled to end on the verified date below; cancellation is not immediate. Review billing if you want to resume renewal."
+      },
+      "ended": {
+        "title": "Operational access has ended",
+        "body": "New operations and public microsites are unavailable. Your saved business records and configuration remain associated with your account. Authorized history, eligible existing work and legitimate financial obligations remain supported."
+      },
+      "unresolved": {
+        "title": "Billing verification is needed",
+        "body": "We cannot confirm the subscription evidence yet. Verify billing or contact support. Verification does not grant new access or remove your existing record permissions."
+      },
+      "unavailable": {
+        "title": "Review your account access",
+        "body": "Some actions are unavailable under the current access rules. Review billing or contact support; existing authorization remains in effect."
+      }
+    },
+    "work": {
+      "checking": {
+        "title": "Checking this work",
+        "body": "We are checking whether this job can continue under the existing-work policy."
+      },
+      "verified": {
+        "title": "Verified work can continue",
+        "body": "This job has verified continuation eligibility. Its existing assignment, review and completion requirements still apply."
+      },
+      "history": {
+        "title": "Earlier work needs verification",
+        "body": "Available records do not confirm that this job was underway before access changed. Contact support for review before continuing this work."
+      },
+      "boundary": {
+        "title": "Access-change timing needs verification",
+        "body": "We cannot independently confirm when the access change took effect for this work. Contact support for review before continuing."
+      },
+      "available": {
+        "title": "Work access is available",
+        "body": "Current eligibility permits otherwise-authorized work. Existing assignment, review and completion requirements still apply."
+      }
+    }
+  },
+  "restrictedWorkspace": {
+    "executionReview": "Verified execution evidence is required. Contact support for review; changing dates or status cannot authorize continuation.",
+    "boundaryReview": "The effective restriction boundary requires verification. Contact support before continuing this work.",
+    "clientUnavailable": "New service requests are temporarily unavailable. Contact your service provider. Existing history, documents and invoice payments remain available.",
+    "title": "Existing business records remain available",
+    "body": "New operational actions are unavailable. You can view authorized history, settle existing obligations, and continue work with verified prior execution evidence. Security actions remain available.",
+    "billing": "Review billing and recovery",
+    "actionTitle": "This operational action is unavailable",
+    "actionBody": "Open existing records or ask your account owner to verify access. Existing work without verified execution evidence needs review.",
+    "history": "View existing jobs",
+    "review": "This job needs execution verification before work can continue. Contact your account owner."
+  },
+  "billingRecovery": {
+    "ownerOnly": "Subscription management is available to the business owner.",
+    "signOut": "Sign out",
+    "checking": "Checking your subscription…",
+    "choosePlan": "Choose a plan for your existing business",
+    "overLimit": "Your current active cleaner count exceeds this plan.",
+    "trialIncluded": "Your company is eligible for one standard 14-day trial. Review final billing terms in Checkout.",
+    "noTrial": "No new standard free trial is included. Review the recurring price and any approved promotion in Checkout.",
+    "startTrial": "Continue to trial Checkout",
+    "reactivate": "Continue to subscription Checkout",
+    "manage": "Manage billing and payments",
+    "resume": "Resume automatic renewal",
+    "continueCheckout": "Continue existing Checkout",
+    "closeCheckout": "Close pending Checkout",
+    "verify": "Check billing status",
+    "workspace": "Continue to workspace",
+    "records": "Your existing business records remain associated with this account.",
+    "support": "Contact support",
+    "error": "We could not verify or complete this billing action. Check your status, try again, or contact support. Do not start another purchase while payment is pending.",
+    "grace": "Verified grace deadline: {{date}}. Updating a payment method alone does not confirm payment or restore access.",
+    "ends": "Scheduled access ends {{date}}.",
+    "checkoutCanceled": "You returned without completing Checkout. An existing session may remain open; continue it or explicitly close it below.",
+    "accountFirst": "Create your business account or sign in before billing. Trial eligibility is verified securely for your company.",
+    "createAccount": "Create business account",
+    "existingAccount": "Sign in to your existing account",
+    "states": {
+      "complimentary": {
+        "title": "Your company has complimentary access",
+        "body": "No subscription purchase is required. Existing subscription management remains available if applicable."
+      },
+      "manage": {
+        "title": "Manage your SCRUB subscription",
+        "body": "Review billing, payment methods and invoices for your existing company."
+      },
+      "scheduled": {
+        "title": "Automatic renewal is scheduled to end",
+        "body": "Your subscription remains available through its verified end. You can resume renewal without replacing your subscription."
+      },
+      "past_due": {
+        "title": "Resolve your subscription payment",
+        "body": "We could not process your latest subscription payment. Review the existing payment and invoices to keep your access up to date."
+      },
+      "unpaid": {
+        "title": "Review your outstanding subscription",
+        "body": "Automatic collection may have stopped. Review existing invoices and payment options. Contact support if payment recovery is unavailable; another subscription will not settle this obligation."
+      },
+      "checkout": {
+        "title": "Continue with your existing business",
+        "body": "Choose an eligible plan to activate or reactivate the company already associated with your account."
+      },
+      "incomplete": {
+        "title": "Finish your existing payment",
+        "body": "Your initial subscription payment is incomplete. Continue its verified Checkout if available, or use billing support. A new subscription will not be created alongside it."
+      },
+      "pending": {
+        "title": "Your Checkout needs verification",
+        "body": "Continue or close the existing Checkout before starting another purchase. A return link alone does not confirm payment."
+      },
+      "verify": {
+        "title": "Checking your subscription",
+        "body": "We are verifying billing before offering another payment option. If verification remains unresolved, retry or contact support."
+      },
+      "support": {
+        "title": "Let us help verify your billing",
+        "body": "Your billing history or outstanding obligations need review before another subscription can be offered. Your company does not need to be recreated."
+      }
+    },
+    "restricted": "Your subscription is inactive. Resolve billing and verify eligibility to restore operational access to your existing business."
+  },
   "smartEstimates": {
     "title": "Smart Estimate",
     "build": "Build estimate",
@@ -392,6 +541,7 @@
     "open": "Open",
     "scrubbing": "Scrubbing…",
     "reloadPage": "Reload Page",
+    "returnToWorkspace": "Return to workspace",
     "somethingWentWrong": "Something went wrong",
     "unexpectedError": "An unexpected error occurred",
     "offlineMessage": "You're offline. Some features may be unavailable.",

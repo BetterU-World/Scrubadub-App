@@ -56,20 +56,17 @@ it.each(["en", "es"])("shows equal platform access and canonical capacity/pricin
   }
 });
 
-it("retains default and invalid-query fallback and passes each chosen plan to unchanged public checkout", async () => {
+it("retains plan selection through neutral account-first links without email disclosure or public Stripe creation", async () => {
   window.history.replaceState({}, "", "/get-started?plan=invalid&canceled=true"); await mount();
   expect(selected().textContent).toContain("Team"); expect(container.textContent).toContain(i18n.t("signupPricing.canceled"));
-  const input = container.querySelector<HTMLInputElement>('input[type="email"]')!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "pricing-test@example.com");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  expect(container.querySelector('input[type="email"]')).toBeNull();
   for (const plan of plans) {
     const button = [...container.querySelectorAll<HTMLButtonElement>("[aria-pressed]")].find(button => button.textContent?.startsWith(planDisplayName(plan)))!;
     await act(async () => button.click());
-    await act(async () => container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
-    expect(mocks.checkout).toHaveBeenLastCalledWith({ email: "pricing-test@example.com", plan, checkoutAttemptId: expect.any(String) });
+    expect(container.querySelector('.card a')?.getAttribute('href')).toBe('/signup?plan=' + plan);
+    expect(container.querySelector('.card a:last-child')?.getAttribute('href')).toBe('/login?next=billing&plan=' + plan);
   }
+  expect(mocks.checkout).not.toHaveBeenCalled();
 });
 
 it.each(plans)("preserves %s from calculator through the existing signup query", async plan => {
@@ -79,20 +76,4 @@ it.each(plans)("preserves %s from calculator through the existing signup query",
   const destination = container.querySelector("a")!.getAttribute("href")!;
   await unmount(); window.history.replaceState({}, "", destination); await mount();
   expect(selected().textContent).toContain(planDisplayName(plan));
-});
-
-it.each(["en", "es"])("aligns adjacent subscription selection in %s without changing checkout or the active billing branch", async language => {
-  await i18n.changeLanguage(language); await mount(SubscribePage);
-  for (const plan of plans) {
-    const button = [...container.querySelectorAll<HTMLButtonElement>("[aria-pressed]")].find(button => button.textContent?.startsWith(planDisplayName(plan)))!;
-    await act(async () => button.click());
-    expect(selected().textContent).toContain(capacity(plan));
-    expect(container.querySelector(".card")?.textContent).toContain(planPrice(plan));
-    expect(container.querySelector(".card")?.textContent).toContain(i18n.t("homeConversion.all"));
-    await act(async () => container.querySelector<HTMLButtonElement>(".card button")!.click());
-    expect(mocks.checkout).toHaveBeenLastCalledWith({ userId: "owner", sessionToken: "session", tier: "cleaning_owner", plan });
-  }
-  await unmount(); mocks.status = "active"; await mount(SubscribePage);
-  expect(container.querySelector('[aria-pressed]')).toBeNull();
-  expect(container.textContent).toContain("Manage Billing");
 });

@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
 import {
@@ -79,6 +80,7 @@ export const createOrReplace = mutation({
   },
   handler: async (ctx, args) => {
     const actor = await requireSchedulingActor(ctx, args);
+    await requireSubscriptionOperation(ctx, actor.companyId, "new_operational_work");
     const request = await ctx.db.get(args.requestId);
     if (!request || request.companyId !== actor.companyId)
       throw new Error("Access denied");

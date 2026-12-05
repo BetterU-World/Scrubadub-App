@@ -1,3 +1,4 @@
+import { requireJobFinancialSettlement } from "./lib/subscriptionOperations";
 import { requireSharedJobAccepted } from "./lib/sharedJobAuthorization";
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
@@ -126,6 +127,7 @@ export const reviewCompensation = mutation({
       return existing._id;
     }
     await requireSharedJobAccepted(ctx, job);
+    await requireJobFinancialSettlement(ctx, job);
     const evidence = approvedExecution(job);
     const worker = evidence?.workers.find((w) => w.userId === args.workerId);
     if (job.status !== "approved" || !worker || worker.role === "owner")

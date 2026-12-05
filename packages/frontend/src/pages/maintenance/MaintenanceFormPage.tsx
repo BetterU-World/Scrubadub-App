@@ -1,3 +1,4 @@
+import { useWorkspaceRestriction } from "@/components/shared/RestrictedWorkspace";
 import { SharedWorkNotice } from "@/components/SharedWorkNotice";
 import { useAttachmentUpload } from "@/hooks/useAttachmentUpload";
 import { useTranslation } from "react-i18next";
@@ -13,13 +14,14 @@ import { useParams, useLocation, Link } from "wouter";
 import { Check, Send, ImagePlus, ChevronLeft, MessageSquare } from "lucide-react";
 
 export function MaintenanceFormPage() {
+  const { refreshKey } = useWorkspaceRestriction();
   const { t } = useTranslation();
   const params = useParams<{ id: string }>();
   const { user } = useAuth();
   const [, setLocation] = useLocation();
 
   const job = useQuery(api.queries.jobs.get,
-    user ? { jobId: params.id as Id<"jobs">, userId: user._id, sessionToken: getStaffSessionToken() } : "skip"
+    user ? { refreshKey, jobId: params.id as Id<"jobs">, userId: user._id, sessionToken: getStaffSessionToken() } : "skip"
   );
 
   const form = useQuery(

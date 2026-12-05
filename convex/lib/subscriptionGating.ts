@@ -5,7 +5,7 @@ import { hasComplimentarySubscription } from "./platformEntitlements";
 import { storedSubscriptionPeriodEndMs, subscriptionAllowsWrites } from "./stripeSubscriptionCompatibility";
 import { nextEligibilityEvaluation, reliabilityEnforced, subscriptionEligibility } from "./subscriptionEligibility";
 
-export async function companySubscriptionEligibility(ctx: QueryCtx, company: Doc<"companies">) {
+export async function companySubscriptionEligibility(ctx: Pick<QueryCtx, "db">, company: Doc<"companies">) {
   const now = Date.now();
   const complimentary = await hasComplimentarySubscription(ctx, company._id);
   const facts = { ...company, currentPeriodEnd: storedSubscriptionPeriodEndMs(company.currentPeriodEnd) };

@@ -6,7 +6,6 @@ declare const process: { env: Record<string, string | undefined> };
 
 import Stripe from "stripe";
 import { subscriptionPeriodEndMs } from "../lib/stripeSubscriptionCompatibility";
-import { randomUUID } from "node:crypto";
 import { action } from "../_generated/server";
 import { internal } from "../_generated/api";
 import { v } from "convex/values";
@@ -18,30 +17,17 @@ import {
   validateName,
 } from "../lib/validation";
 
-import { planToEnvVar, planToTier, type ScrubPlan } from "../lib/plans";
 import { issueSession } from "../lib/sessions";
 import { getStripeClientOrNull } from "../lib/stripe";
 import { requireAppUrl } from "../lib/environment";
-import { subscriptionDisclosure, SUBSCRIPTION_TERMS_VERSION } from "../lib/subscriptionDisclosure";
-
-function getPriceIdForPlan(plan: ScrubPlan): string {
-  const envVar = planToEnvVar(plan);
-  const priceId = process.env[envVar];
-  if (!priceId) {
-    throw new Error(`${envVar} env var not set`);
-  }
-  return priceId;
-}
 
 function getStripe() {
   return getStripeClientOrNull();
 }
 
 /**
- * Public checkout session — no auth required.
- * Collects email, creates a Stripe customer + checkout session,
- * and redirects to Stripe. On success the user lands on /setup
- * to create their account.
+ * Legacy public entry returns a neutral account-first continuation.
+ * New Checkout requires a verified owner and a durable company identity.
  */
 export const createPublicCheckoutSession = action({
   args: {
@@ -49,60 +35,12 @@ export const createPublicCheckoutSession = action({
     plan: v.optional(v.union(v.literal("solo"), v.literal("team"), v.literal("pro"))),
     checkoutAttemptId: v.optional(v.string()),
   },
-  handler: async (ctx, args): Promise<string | null> => {
-    const checkoutAttemptId = args.checkoutAttemptId ?? randomUUID();
-    if (!/^[a-zA-Z0-9_-]{16,100}$/.test(checkoutAttemptId)) {
-      throw new Error("Invalid checkout attempt");
-    }
-    const email = args.email.toLowerCase().trim();
-    validateEmail(email);
-
-    // Block if email already has an account
-    const existing = await ctx.runQuery(
-      internal.authInternal.getUserByEmail,
-      { email }
-    );
-    if (existing) {
-      throw new Error(
-        "An account with this email already exists. Please sign in instead."
-      );
-    }
-
-    const stripe = getStripe();
-
-    const selectedPlan: ScrubPlan = args.plan ?? "pro";
-    const internalTier = planToTier(selectedPlan);
-
-    const customer = await stripe.customers.create({
-      email,
-      metadata: { source: "public_checkout" },
-    }, { idempotencyKey: `public-checkout:${checkoutAttemptId}:customer` });
-
-    const APP_URL = requireAppUrl();
-
-    const priceId = getPriceIdForPlan(selectedPlan);
-    const disclosure = subscriptionDisclosure(await stripe.prices.retrieve(priceId), selectedPlan, APP_URL);
-    const session = await stripe.checkout.sessions.create({
-      customer: customer.id,
-      mode: "subscription",
-      line_items: [{ price: priceId, quantity: 1 }],
-      subscription_data: {
-        trial_period_days: 14,
-        metadata: { source: "public_checkout", tier: internalTier },
-      },
-      allow_promotion_codes: true,
-      ...disclosure,
-      success_url: `${APP_URL}/setup?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${APP_URL}/get-started?canceled=true`,
-      metadata: {
-        subscriptionTermsVersion: SUBSCRIPTION_TERMS_VERSION,
-        source: "public_checkout",
-        customerEmail: email,
-        tier: internalTier,
-      },
-    }, { idempotencyKey: `public-checkout:${checkoutAttemptId}:session` });
-
-    return session.url ?? null;
+  returns: v.union(v.string(), v.null()),
+  handler: async (_ctx, args): Promise<string | null> => {
+    // Uniform account-first continuation: no account lookup, email disclosure,
+    // customer creation or unbound subscription attempt for unauthenticated input.
+    // Already-issued public sessions retain the verified setup flow below.
+    return `${requireAppUrl()}/signup?plan=${args.plan ?? "pro"}`;
   },
 });
 

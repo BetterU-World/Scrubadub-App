@@ -1,3 +1,4 @@
+import { ExistingWorkReview, useWorkspaceRestriction } from "@/components/shared/RestrictedWorkspace";
 import { AssignmentSummary } from "@/components/AssignmentSummary";
 import { SharedWorkNotice } from "@/components/SharedWorkNotice";
 import { WorkerDeclineReviews } from "@/components/WorkerDeclineReviews";
@@ -55,12 +56,13 @@ import {
 } from "../../../../../convex/lib/constants";
 
 export function JobDetailPage() {
+  const { refreshKey } = useWorkspaceRestriction();
   const params = useParams<{ id: string }>();
   const roster = usePerformedWorkers(params.id as Id<"jobs">);
   const { user, sessionToken } = useAuth();
   const { t } = useTranslation();
   const job = useQuery(api.queries.jobs.get,
-    user ? { jobId: params.id as Id<"jobs">, userId: user._id, sessionToken: getStaffSessionToken() } : "skip"
+    user ? { refreshKey, jobId: params.id as Id<"jobs">, userId: user._id, sessionToken: getStaffSessionToken() } : "skip"
   );
   const formItems = useQuery(
     api.queries.forms.getItems,
@@ -156,6 +158,7 @@ export function JobDetailPage() {
   return (
     <div className="max-w-3xl mx-auto">
       <SharedWorkNotice access={job.sharedWorkAccess} />
+      <ExistingWorkReview jobId={job._id} required={job.subscriptionReviewRequired === true} />
       <PageHeader
         title={job.property?.name ?? (job as any).propertySnapshot?.name ?? t("jobs.jobDetails")}
         description={t("guidance.owner.jobDetail")}
@@ -749,7 +752,7 @@ export function JobDetailPage() {
           {job.type !== "maintenance" && (
             <div className="space-y-2 mb-4">
               <p className="text-sm font-medium text-gray-700">{t("jobs.cleanWorkflow")}</p>
-              {(job.status === "scheduled" || job.status === "confirmed" || job.status === "rework_requested") && (
+              {job.subscriptionCanStart !== false && (job.status === "scheduled" || job.status === "confirmed" || job.status === "rework_requested") && (
                 <button
                   onClick={async () => {
                     const uid = requireUserId(user);
