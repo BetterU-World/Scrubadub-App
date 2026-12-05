@@ -150,7 +150,15 @@ describe("PR 6B ordinary operational data migration", () => {
     await seed(t);
     await expect(t.query(api.queries.companySites.getBySlug, { slug: "pr6b-a" })).resolves.toMatchObject({ slug: "pr6b-a" });
     await expect(t.query(api.queries.clientRequests.getCompanyByRequestToken, { token: "public-request-a" })).resolves.toEqual({ companyName: "PR 6B A" });
-    await expect(t.query(api.queries.clientRequests.getClientPortalByToken, { token: "portal-a" })).resolves.toMatchObject({ requesterName: "Client A" });
+    const publicFeedback = await t.query(api.queries.clientRequests.getClientPortalByToken, { token: "portal-a" });
+    expect(publicFeedback).toEqual({ companyName: "PR 6B", companyLogoUrl: null });
+    for (const field of [
+      "requesterName", "requesterEmail", "requesterPhone", "requestId", "companyId",
+      "propertyName", "propertyAddress", "propertySnapshot", "requestedDate", "timeWindow",
+      "status", "notes", "clientNotes", "portalToken", "companyEmail", "companyPhone",
+    ]) {
+      expect(publicFeedback).not.toHaveProperty(field);
+    }
     await expect(t.mutation(api.mutations.cleanerLeads.createCleanerLeadBySlug, { slug: "pr6b-a", name: "Public Lead", email: "public-lead@pr6b.test" })).resolves.toEqual({ ok: true });
   });
 
