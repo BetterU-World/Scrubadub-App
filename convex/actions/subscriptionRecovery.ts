@@ -9,7 +9,9 @@ import { requireOwnerSession } from "../lib/sessions";
 import { getStripeClientOrNull } from "../lib/stripe";
 import { requireAppUrl, stripeExpectedLivemode } from "../lib/environment";
 import { planToEnvVar, planToTier, type ScrubPlan } from "../lib/plans";
-import { subscriptionDisclosure, SUBSCRIPTION_TERMS_VERSION } from "../lib/subscriptionDisclosure";
+import { subscriptionDisclosure } from "../lib/subscriptionDisclosure";
+import { checkoutLegalContext, checkoutFingerprint } from "../../shared/legal/checkout";
+import { approvedLegalRelease } from "../../shared/legal/release";
 import { subscriptionPeriodEndMs } from "../lib/stripeSubscriptionCompatibility";
 import { subscriptionInvoiceEvidence } from "../lib/subscriptionInvoiceEvidence";
 import { selectCanonicalSubscription } from "../lib/subscriptionIdentity";
@@ -116,6 +118,7 @@ async function observeSession(ctx: ActionCtx, stripe: Stripe, attempt: Attempt, 
       if (accepted.id !== session.id || accepted.consent?.terms_of_service !== "accepted") continue;
       verifySession(accepted, attempt);
       await ctx.runMutation(internal.mutations.billing.recordCheckoutConsent, {
+        checkoutAttemptId: attempt._id,
         stripeCheckoutSessionId: session.id, stripeCustomerId: attempt.customerId!, stripeSubscriptionId: subscriptionId,
         termsVersion: attempt.termsVersion, disclosure: attempt.disclosure!, consentText: attempt.consentText!,
         stripeEventId: event.id, completedEventAt: event.created * 1000,
@@ -207,9 +210,11 @@ export async function createSubscriptionCheckout(ctx: ActionCtx, ownerId: Id<"us
     const priceId = process.env[planToEnvVar(plan)]; if (!priceId) stop("Billing plans are temporarily unavailable");
     const price = await stripe.prices.retrieve(priceId);
     subscriptionDisclosure(price, plan, requireAppUrl(), 0);
-    const fingerprint = JSON.stringify({ plan, priceId, amount: price.unit_amount, currency: price.currency, interval: "month", terms: SUBSCRIPTION_TERMS_VERSION, promotions: "stripe" });
+    const legal = checkoutLegalContext(approvedLegalRelease, process.env.SCRUB_ENABLE_LEGAL_PUBLICATION === "true");
+    const fingerprint = await checkoutFingerprint(JSON.stringify({ plan, priceId, amount: price.unit_amount, currency: price.currency, interval: "month", terms: legal.termsVersion, promotions: "stripe" }), legal.references);
     const token = randomUUID();
-    const reservation = await ctx.runMutation(R.reserve, { ownerId, plan, priceId, fingerprint, termsVersion: SUBSCRIPTION_TERMS_VERSION, token, ...completedProof });
+    const reservation = await ctx.runMutation(R.reserve, { ownerId, plan, priceId, fingerprint, termsVersion: legal.termsVersion, token,
+      ...(legal.references ? { legalReferences: legal.references } : {}), ...completedProof });
     if (!reservation.claimed) stop("Checkout is already being prepared. Please wait and retry");
     let attempt = reservation.attempt; held = { attempt, token };
     if (!attempt.customerId) {
@@ -249,7 +254,7 @@ export async function createSubscriptionCheckout(ctx: ActionCtx, ownerId: Id<"us
     if (attempt.trialDays === 14 && data.trial !== "unused") stop("Trial eligibility changed. Close and verify the previous Checkout before another purchase");
     if (!allowedPlan(plan, data.context.cleaners)) stop("Choose a plan that supports your existing active cleaners");
     const trialDays = attempt.trialDays ?? (data.trial === "unused" ? 14 : 0);
-    const disclosure = subscriptionDisclosure(price, plan, requireAppUrl(), trialDays);
+    const disclosure = subscriptionDisclosure(price, plan, requireAppUrl(), trialDays, attempt.legalReferences);
     attempt = await ctx.runMutation(R.prepare, { attemptId: attempt._id, token, expectedRevision: data.context.revision, trial: data.trial,
       disclosure: disclosure.custom_text.submit.message, consentText: disclosure.custom_text.terms_of_service_acceptance.message });
     const metadata = { companyId: attempt.companyId, ownerUserId: attempt.ownerId, tier: planToTier(plan),

@@ -2,6 +2,7 @@
   "trailingSlash": false,
   "git": {
     "deploymentEnabled": {
+      "codex/legal-publication-infrastructure": false,
       "codex/legal-disclosure-review-dec-2026": false,
       "codex/subscription-reliability-v1-phase6-provider-fixes": false,
       "codex/subscription-reliability-v1-phase6a": false,
