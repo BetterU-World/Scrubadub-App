@@ -1,0 +1,60 @@
+{
+  "status": "FINAL_REVIEW_CANDIDATE_NOT_FOR_PUBLICATION",
+  "preparedOn": "2026-12-05",
+  "contractingEntity": "Scrubadub Solutions LLC",
+  "softwareBrand": "SCRUB",
+  "initialCustomerFocus": "United States",
+  "directions": {
+    "L01": "approved",
+    "L02": "approved",
+    "L03": "approved",
+    "L04": "approved",
+    "L05": "approved"
+  },
+  "directionApprovalIsPublicationAuthorization": false,
+  "publicationAuthorized": false,
+  "activationAuthorized": false,
+  "customerNoticeSendingAuthorized": false,
+  "productionDocumentVersions": null,
+  "publicationAt": null,
+  "effectiveAt": null,
+  "legalNoticePostalAddress": null,
+  "noticeAndAcceptanceDetermination": "pending qualified review for actual affected US cohorts/material changes",
+  "englishPrecedence": false,
+  "historicalConsentMigrationAuthorized": false,
+  "digestScope": "Review Markdown UTF-8 with BOM removed and CRLF normalized to LF only; not the final rendered publication payload or customer acceptance evidence",
+  "candidates": [
+    {
+      "kind": "privacy-policy",
+      "locale": "en",
+      "path": "docs/scrub-privacy-policy-proposed-en-dec-2026.md",
+      "reviewFileSha256": "1b4041b148396596f78181889c40c6817472e3426de32cddfa23dd82e13cc5b0"
+    },
+    {
+      "kind": "privacy-policy",
+      "locale": "es",
+      "path": "docs/scrub-privacy-policy-proposed-es-dec-2026.md",
+      "reviewFileSha256": "cd17db0689617a308e9f641b4b77f5516e80fded1d34dc05dc8f795eaf395abb"
+    },
+    {
+      "kind": "terms-of-service",
+      "locale": "en",
+      "path": "docs/scrub-terms-of-service-proposed-en-dec-2026.md",
+      "reviewFileSha256": "f3ad499e91c271eb9971bbe6d3c461740f672da41a6154dcce4bb43d23093c33"
+    },
+    {
+      "kind": "terms-of-service",
+      "locale": "es",
+      "path": "docs/scrub-terms-of-service-proposed-es-dec-2026.md",
+      "reviewFileSha256": "c847dbee9dd3caf2abb869ea9a25176fac0860837afa9452ae30857145ad56d9"
+    }
+  ],
+  "hardHolds": [
+    "current appropriate legal-notice address",
+    "final qualified jurisdiction/notice/acceptance and contractual review",
+    "actual merchant fee/provider disclosure verification",
+    "authorized localization/versioning/prospective evidence implementation and affected validation",
+    "exact versions, dates, notice/channel/audience and separate publication approval",
+    "technical certification, backup/configuration/classification and separate production execution approvals"
+  ]
+}

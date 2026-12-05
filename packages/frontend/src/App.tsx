@@ -1,8 +1,10 @@
-import { useEffect } from "react";
+import { WorkspaceRestrictionProvider, RestrictedOperationPage, blocksRestrictedRoute } from "@/components/shared/RestrictedWorkspace";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Route, Switch, Redirect, useLocation } from "wouter";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { useAuth } from "@/hooks/useAuth";
+import { useSubscriptionDeadline } from "@/hooks/useSubscriptionDeadline";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageLoader } from "@/components/ui/LoadingSpinner";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
@@ -38,6 +40,7 @@ import { FinancialOverviewPage } from "@/pages/owner/FinancialOverviewPage";
 import { SubscribePage } from "@/pages/owner/SubscribePage";
 import { BillingSuccessPage } from "@/pages/owner/BillingSuccessPage";
 import { BillingCancelPage } from "@/pages/owner/BillingCancelPage";
+import { SubscriptionRecoveryPage } from "@/pages/owner/SubscriptionRecoveryPage";
 import { PartnersPage } from "@/pages/owner/PartnersPage";
 import { RequestListPage } from "@/pages/owner/RequestListPage";
 import { RequestDetailPage } from "@/pages/owner/RequestDetailPage";
@@ -137,26 +140,21 @@ import { HouseCleaningBusinessSoftwarePage } from "@/pages/seo/HouseCleaningBusi
 
 import { Footer } from "@/components/layout/Footer";
 import { isOperationsAssessmentEnabled } from "@/lib/assessmentFeature";
+import { isLegalRoute } from "@/lib/legalRoutes";
+const LegalRouter = lazy(() => import("@/components/legal/LegalRouter").then(module => ({ default: module.LegalRouter })));
 
-const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
-
-function SubscriptionInactive() {
-  return (
-    <div className="flex flex-col items-center justify-center py-16 text-center">
-      <h1 className="text-2xl font-bold text-gray-900 mb-2">
-        Subscription Inactive
-      </h1>
-      <p className="text-gray-500">
-        Your company's subscription is no longer active. Please contact your
-        employer.
-      </p>
-    </div>
-  );
-}
+function SubscriptionInactive() { return <RestrictedOperationPage />; }
 
 export default function App() {
+  const [pathname] = useLocation();
+  if (isLegalRoute(pathname)) return <Suspense fallback={<PageLoader />}><LegalRouter /></Suspense>;
+  return <StaffAuthApp />;
+}
+
+function StaffAuthApp() {
   const { user, sessionToken, isLoading, isAuthenticated } = useAuth();
   const [pathname] = useLocation();
+  const [subscriptionRefreshKey, setSubscriptionRefreshKey] = useState(() => crypto.getRandomValues(new Uint32Array(1))[0]);
 
   // Capture ?ref= param on first load
   useEffect(() => {
@@ -174,9 +172,12 @@ export default function App() {
   const subscription = useQuery(
     api.queries.billing.getCompanySubscription,
     user?.companyId && sessionToken && !pathname.startsWith("/client/")
-      ? { companyId: user.companyId, sessionToken }
+      ? { companyId: user.companyId, sessionToken, refreshKey: subscriptionRefreshKey }
       : "skip"
   );
+
+  const evaluation = subscription?.eligibility;
+  useSubscriptionDeadline(evaluation && { ...evaluation, nextEvaluationAt: subscription?.ownerGuidance?.nextEvaluationAt ?? evaluation.nextEvaluationAt }, setSubscriptionRefreshKey);
 
   // --- Derived state ---
   // DEV bypass to prevent local onboarding/subscription deadlock
@@ -189,15 +190,10 @@ export default function App() {
   const isWorker = user?.role === "cleaner" || user?.role === "maintenance";
   const isAffiliate = user?.role === "affiliate";
   const companyBypassed = subscription?.companyBypassed === true;
-  const isSubActive =
-    companyBypassed ||
-    subscription?.subscriptionStatus === "trialing" ||
-    subscription?.subscriptionStatus === "active";
-  const isInGracePeriod =
-    !isSubActive &&
-    subscription?.subscriptionBecameInactiveAt != null &&
-    Date.now() - subscription.subscriptionBecameInactiveAt < THREE_DAYS_MS;
-  const accessOk = devBypass || isSubActive || isInGracePeriod;
+  const isSubActive = evaluation?.state === "full";
+  const accessOk = devBypass || evaluation?.workspaceAccessAllowed === true;
+  const restrictedWorkspace = evaluation?.enforced === true && evaluation.allowsOperations !== true;
+  const canBrowseRetained = accessOk || evaluation?.enforced === true;
 
   // --- Determine which guard branch we hit ---
   let redirectBranch = "app";
@@ -348,6 +344,8 @@ export default function App() {
           <Route path="/signup" component={SignupPage} />
           <Route path="/get-started" component={GetStartedPage} />
           <Route path="/setup" component={PostCheckoutSetupPage} />
+          <Route path="/billing/:rest"><Redirect to="/login?next=billing" /></Route>
+          <Route path="/subscribe"><Redirect to="/login?next=billing" /></Route>
           <Route path="/forgot-password" component={ForgotPasswordPage} />
           <Route path="/reset-password/:token" component={ResetPasswordPage} />
           <Route path="/invite/:token" component={AcceptInvitePage} />
@@ -372,6 +370,12 @@ export default function App() {
     );
   }
 
+  // Owner-only billing is independent of operational eligibility and onboarding.
+  if (isOwner && ["/subscribe", "/billing/recovery", "/billing/success", "/billing/cancel"].includes(pathname)) {
+    return <ErrorBoundary recoverStaffSession><OfflineIndicator /><SubscriptionRecoveryPage
+      guidance={subscription?.ownerGuidance} verifyReturn={pathname === "/billing/success"} canceled={pathname === "/billing/cancel"} /></ErrorBoundary>;
+  }
+
   // --- GUARD 3: Authenticated but subscription data still loading ---
   if (!subSettled) {
     return <><Analytics />{devBanner}<PageLoader /></>;
@@ -380,11 +384,12 @@ export default function App() {
   // --- GUARD 4: Fully resolved - render app with access control ---
   return (
     <ErrorBoundary recoverStaffSession>
+      <WorkspaceRestrictionProvider value={{ restricted: restrictedWorkspace, refreshKey: subscriptionRefreshKey }}>
       <OfflineIndicator />
       {devBanner}
-      <AppLayout>
+      <AppLayout subscriptionGuidance={isOwner ? subscription?.ownerGuidance : null}>
         {isOwner && accessOk && <OwnerOnboardingEntry key={user?._id} />}
-        <Switch>
+        {restrictedWorkspace && blocksRestrictedRoute(pathname) ? <RestrictedOperationPage /> : <Switch>
           {user?.isSuperadmin === true && (
             <>
               <Route path="/admin/assessment-cleanup" component={AssessmentCleanupPage} />
@@ -396,11 +401,12 @@ export default function App() {
               <Route path="/admin/companies" component={SuperAdminPage} />
               <Route path="/admin/engagement" component={SuperAdminPage} />
               <Route path="/admin/billing" component={SuperAdminPage} />
+              <Route path="/admin/subscription-health" component={SuperAdminPage} />
               <Route path="/admin" component={SuperAdminPage} />
             </>
           )}
           {isOwner ? (
-            accessOk ? (
+            canBrowseRetained ? (
               <>
                 <Route path="/" component={DashboardPage} />
                 <Route path="/inventory-templates" component={InventoryTemplatesPage} />
@@ -464,12 +470,12 @@ export default function App() {
                 <Route path="/billing/success" component={BillingSuccessPage} />
                 <Route path="/billing/cancel" component={BillingCancelPage} />
                 <Route>
-                  <Redirect to="/subscribe" />
+                  <Redirect to="/billing/recovery" />
                 </Route>
               </>
             )
           ) : isManager ? (
-            accessOk ? (
+            canBrowseRetained ? (
               <>
                 <Route path="/" component={ManagerHomePage} />
                 {user?.canManageSchedule && <Route path="/jobs/requests/:requestId" component={JobRequestDetailPage} />}
@@ -516,7 +522,7 @@ export default function App() {
               </Route>
             )
           ) : isWorker ? (
-            accessOk ? (
+            canBrowseRetained ? (
               <>
                 <Route path="/" component={WorkerHomePage} />
                 <Route path="/jobs/:id" component={WorkerJobDetailPage} />
@@ -565,9 +571,10 @@ export default function App() {
           <Route>
             <Redirect to="/" />
           </Route>
-        </Switch>
+        </Switch>}
       </AppLayout>
       <Analytics />
+      </WorkspaceRestrictionProvider>
     </ErrorBoundary>
   );
 }

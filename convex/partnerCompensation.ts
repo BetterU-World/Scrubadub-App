@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "./lib/subscriptionOperations";
 import { mutation, query } from "./_generated/server";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
@@ -69,6 +70,8 @@ export const propose = mutation({
     if (share.fromCompanyId !== owner.companyId)
       throw new Error("Access denied");
     if (share.status === "rejected") throw new Error("Shared work rejected");
+    await requireSubscriptionOperation(ctx, share.fromCompanyId, "new_operational_work");
+    await requireSubscriptionOperation(ctx, share.toCompanyId, "new_operational_work");
     const connection = await activeConnection(ctx, share);
     cents(args.amountCents);
     const history = await versions(ctx, share);
@@ -172,6 +175,10 @@ export const respond = mutation({
       throw new Error("Source already materialized: use explicit adjustments");
     if (share.governingTermsId !== args.expectedGoverningTermsId)
       throw new Error("Governing terms changed: review again");
+    if (args.accept) {
+      await requireSubscriptionOperation(ctx, share.fromCompanyId, "new_operational_work");
+      await requireSubscriptionOperation(ctx, share.toCompanyId, "new_operational_work");
+    }
     const now = Date.now();
     await ctx.db.patch(terms._id, {
       partner: {

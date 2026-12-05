@@ -1,3 +1,4 @@
+import { requireJobFinancialSettlement } from "../lib/subscriptionOperations";
 import { mutation } from "../_generated/server";
 import { internal } from "../_generated/api";
 import { v } from "convex/values";
@@ -74,6 +75,7 @@ async function assertJobsInvoiceable(ctx: any, companyId: any, commercialAccount
       throw new Error("All jobs must belong to the same commercial account");
     }
     if (job.status !== "approved") throw new Error("Only approved completed jobs can be invoiced");
+    await requireJobFinancialSettlement(ctx, job);
   }
 
   const invoices = await ctx.db
@@ -115,6 +117,7 @@ export const createFromJob = mutation({
     const job = await ctx.db.get(args.jobId);
     if (!job || job.companyId !== actor.companyId) throw new Error("Access denied");
     if (job.commercialAccountId) throw new Error("Commercial jobs use account billing");
+    await requireJobFinancialSettlement(ctx, job);
     const prior = await ctx.db.query("invoices").withIndex("by_companyId_sourceJobId", q => q.eq("companyId", actor.companyId).eq("sourceJobId", job._id)).collect();
     const active = prior.find(invoice => invoice.status !== "void");
     if (active) {
@@ -290,6 +293,7 @@ export const generateFromJobs = mutation({
     );
     const completedJobs = inRange.filter((job: any) => job.status === "approved");
     const invoiceJobs = completedJobs.filter((job: any) => !billedJobIds.has(job._id));
+    for (const job of invoiceJobs) await requireJobFinancialSettlement(ctx, job);
     const skippedJobs = inRange.filter(
       (job: any) => job.status !== "approved" || billedJobIds.has(job._id)
     );

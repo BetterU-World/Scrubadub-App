@@ -1,3 +1,4 @@
+import { requireJobFinancialSettlement, requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
 import { requireActiveClientRelationship, requireOwnerManagerSession, requireVerifiedClientSession } from "../lib/sessionAuth";
@@ -16,6 +17,7 @@ async function pricingActor(ctx: any, args: any) {
 async function assertNotInvoiced(ctx: any, job: any) {
   if (!job) return;
   await requireSharedJobAccepted(ctx, job);
+  await requireJobFinancialSettlement(ctx, job);
   const invoices = await ctx.db.query("invoices").withIndex("by_company", (q: any) => q.eq("companyId", job.companyId)).collect();
   if (invoices.some((invoice: any) => invoice.status !== "void" && invoice.jobIds.includes(job._id))) throw new Error("Void or resolve the existing invoice before changing this price");
 }
@@ -44,6 +46,7 @@ export const issue = mutation({
     const relationship = await ctx.db.get(subject.clientRelationshipId) as any;
     if (!relationship || relationship.companyId !== actor.companyId || relationship.status !== "active") throw new Error("Active client relationship required");
     const linked = request ? await ctx.db.query("jobs").withIndex("by_sourceClientRequestId", (q: any) => q.eq("sourceClientRequestId", request._id)).first() as any : null;
+    if (!job && !linked) await requireSubscriptionOperation(ctx, actor.companyId, "new_operational_work");
     await assertNotInvoiced(ctx, job ?? linked);
     const oldId = linked?.customerPriceOfferId ?? request?.currentPriceOfferId ?? job?.customerPriceOfferId;
     const old = oldId ? await ctx.db.get(oldId) as any : null;
@@ -87,6 +90,8 @@ export const respond = mutation({
     if (request && (request.companyId !== offer.companyId || request.clientRelationshipId !== offer.clientRelationshipId || request.currentPriceOfferId !== offer._id)) throw new Error("Price offer is no longer current");
     if (job && (job.companyId !== offer.companyId || job.clientRelationshipId !== offer.clientRelationshipId || job.customerPriceOfferId !== offer._id || job.customerPricingRevision !== offer.version)) throw new Error("Price offer is no longer current");
     if (offer.status !== "issued") throw new Error("Price offer is no longer current");
+    if (args.decision === "accepted" && !job) await requireSubscriptionOperation(ctx, offer.companyId, "new_operational_work");
+    if (args.decision === "accepted" && job) await requireJobFinancialSettlement(ctx, job);
     if (job) await requireSharedJobAccepted(ctx, job);
     const now = Date.now();
     await ctx.db.patch(offer._id, { status: args.decision, respondedAt: now, acceptedByClientUserId: args.decision === "accepted" ? client._id : undefined });

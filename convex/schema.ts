@@ -1,6 +1,10 @@
+import { executionAdmission } from "./lib/subscriptionOperationModel";
+import { legalTables, checkoutLegalReferences } from "./lib/legalModel";
 import { miniSiteTemplateValidator } from "./lib/miniSiteTemplateValidator";
 import { lifecycleTables } from "./lib/subscriptionLifecycleModel";
-import { billingSnapshot, noticeKind, noticeStatus } from "./lib/subscriptionNoticeModel";
+import { subscriptionReliabilityFields, subscriptionReliabilityTables } from "./lib/subscriptionReliabilityModel";
+import { recoveryCompanyFields, recoveryTables } from "./lib/subscriptionRecoveryModel";
+import { billingSnapshot, noticeKind, noticeStatus, lifecycleSignal } from "./lib/subscriptionNoticeModel";
 import { miniSiteAppearanceValidator } from "./lib/miniSiteAppearance";
 import { adminPresenceTables } from "./lib/adminPresenceSchema";
 import { clientSchedulingEventFields } from "./lib/clientSchedulingEventModel";
@@ -30,7 +34,10 @@ import {
 } from "./lib/securityEvents";
 
 export default defineSchema({
+  ...legalTables,
   ...lifecycleTables,
+  ...subscriptionReliabilityTables,
+  ...recoveryTables,
   ...adminPresenceTables,
   ...outgoingTables,
   founderNotifications: defineTable({
@@ -49,18 +56,19 @@ export default defineSchema({
     payment: v.optional(v.record(v.string(), v.string())),
   }).index("by_customer_subscription", ["customerId", "subscriptionId"]),
   subscriptionCheckoutConsents: defineTable({
+    legalReferences: v.optional(checkoutLegalReferences),
     stripeCheckoutSessionId: v.string(), stripeCustomerId: v.string(), stripeSubscriptionId: v.string(),
     termsVersion: v.string(), disclosure: v.string(), consentText: v.string(),
     stripeEventId: v.string(), completedEventAt: v.number(), recordedAt: v.number(),
   }).index("by_session", ["stripeCheckoutSessionId"]).index("by_subscription", ["stripeSubscriptionId"]),
   subscriptionNoticeAccounts: defineTable({
     companyId: v.optional(v.id("companies")), snapshot: billingSnapshot, fingerprint: v.string(), updatedAt: v.number(),
-  }).index("by_subscription", ["snapshot.subscriptionId"]),
+  }).index("by_subscription", ["snapshot.subscriptionId"]).index("by_companyId", ["companyId"]),
   subscriptionNotices: defineTable({
     accountId: v.id("subscriptionNoticeAccounts"), eventKey: v.string(), kind: noticeKind,
     targetAt: v.number(), dueAt: v.number(), expiresAt: v.number(), status: noticeStatus,
     fingerprint: v.string(), attempts: v.number(), firstAttemptAt: v.optional(v.number()),
-    leaseUntil: v.optional(v.number()), providerId: v.optional(v.string()), updatedAt: v.number(),
+    leaseUntil: v.optional(v.number()), providerId: v.optional(v.string()), signal: v.optional(lifecycleSignal), deliveryFingerprint: v.optional(v.string()), updatedAt: v.number(),
   }).index("by_key", ["eventKey"]).index("by_account", ["accountId"])
     .index("by_status_due", ["status", "dueAt"]).index("by_status_lease", ["status", "leaseUntil"]),
   assessmentDefinitions: defineTable({
@@ -372,6 +380,9 @@ export default defineSchema({
     .index("by_attemptId", ["attemptId"]),
 
   companies: defineTable({
+    pendingSubscriptionNoticeSignals: v.optional(v.array(lifecycleSignal)),
+    ...subscriptionReliabilityFields,
+    ...recoveryCompanyFields,
     // Durable ownership marker for the guarded development-only QA fixture.
     qaFixtureKey: v.optional(v.string()),
     name: v.string(),
@@ -1098,6 +1109,7 @@ export default defineSchema({
     denyReason: v.optional(v.string()),
     arrivedAt: v.optional(v.number()),
     startedAt: v.optional(v.number()),
+    subscriptionExecutionAdmission: v.optional(executionAdmission),
     completedAt: v.optional(v.number()),
     cancelledAt: v.optional(v.number()),
     cancelledBy: v.optional(v.id("users")),
@@ -2761,6 +2773,8 @@ export default defineSchema({
       scheduledFunctionId: v.optional(v.id("_scheduled_functions")),
     })),
     syncCooldownUntil: v.optional(v.number()),
+    subscriptionSuspendedAt: v.optional(v.number()),
+    subscriptionGenerationNotBefore: v.optional(v.string()),
     createdAt: v.number(),
     createdBy: v.id("users"),
   })

@@ -1,3 +1,4 @@
+import { reliabilityEnforced } from "./lib/subscriptionEligibility";
 import { v } from "convex/values";
 import { mutation } from "./_generated/server";
 import { attachmentTarget, attachmentTargetKey, authorizeAttachment } from "./lib/attachmentUploads";
@@ -10,7 +11,7 @@ export const begin = mutation({
   handler: async (ctx, args) => {
     const user = await authorizeAttachment(ctx, args.sessionToken, args.target);
     if (!user.companyId) throw new Error("Company access required");
-    await requireActiveSubscription(ctx, user.companyId);
+    if (!reliabilityEnforced()) await requireActiveSubscription(ctx, user.companyId);
     const allowed = args.target.kind === "onboardingPdf" ? ["application/pdf"] : ["image/jpeg", "image/png", "image/webp", "image/gif"];
     if (!allowed.includes(args.mimeType)) throw new Error("Unsupported attachment type");
     const nonce = crypto.randomUUID();

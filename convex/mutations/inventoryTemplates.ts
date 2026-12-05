@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
 import { logAudit } from "../lib/helpers";
@@ -74,6 +75,7 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageBusinessConfiguration");
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     const template = await ctx.db.get(args.templateId);
     if (!template) throw new Error("Template not found");
     if (template.companyId !== owner.companyId) throw new Error("Not your company");
@@ -123,6 +125,7 @@ export const remove = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageBusinessConfiguration");
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     const template = await ctx.db.get(args.templateId);
     if (!template) throw new Error("Template not found");
     if (template.companyId !== owner.companyId) throw new Error("Not your company");
@@ -148,6 +151,7 @@ export const applyToProperty = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageBusinessConfiguration");
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     const template = await ctx.db.get(args.templateId);
     if (!template) throw new Error("Template not found");
     if (template.companyId !== owner.companyId) throw new Error("Not your company");

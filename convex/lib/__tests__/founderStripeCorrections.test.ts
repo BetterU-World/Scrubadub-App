@@ -13,6 +13,9 @@ const provider = vi.hoisted(() => vi.fn());
 vi.mock("resend", () => ({ Resend: class { emails = { send: provider }; } }));
 const launch = 100;
 beforeEach(() => {
+  // Webhook identity review now schedules bounded Stripe reads. Keep this suite
+  // focused on founder isolation; exercise reconciliation explicitly in its suite.
+  vi.useFakeTimers();
   vi.stubEnv("SCRUB_FOUNDER_STRIPE_LAUNCH_AT", "1970-01-01T00:01:40Z");
   vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_corrections");
   vi.stubEnv("STRIPE_WEBHOOK_ACCOUNT_SECRET", "whsec_corrections");
@@ -24,7 +27,7 @@ beforeEach(() => {
   vi.stubEnv("RESEND_FROM_EMAIL", "sender@example.com");
   provider.mockReset().mockRejectedValue(new Error("provider timeout"));
 });
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
+afterEach(() => { vi.clearAllTimers(); vi.restoreAllMocks(); vi.useRealTimers(); vi.unstubAllEnvs(); });
 
 async function setup() {
   const t = convexTest(schema, modules);

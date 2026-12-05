@@ -1,3 +1,4 @@
+import { restrictedOperations, existingWorkDecision } from "../lib/subscriptionOperations";
 import { sharedJobAccess } from "../lib/sharedJobAuthorization";
 import { query, type QueryCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
@@ -208,7 +209,7 @@ export const list = query({
 });
 
 export const get = query({
-  args: { jobId: v.id("jobs"), userId: v.id("users"), sessionToken: v.string() },
+  args: { jobId: v.id("jobs"), userId: v.id("users"), sessionToken: v.string(), refreshKey: v.optional(v.number()) },
   handler: async (ctx, args) => {
     const user = await requireVerifiedStaffSession(ctx, args.sessionToken, args.userId);
     const job = await ctx.db.get(args.jobId);
@@ -273,14 +274,19 @@ export const get = query({
       ? await ctx.db.get(job.assignedManagerId)
       : null;
 
+    const restricted = await restrictedOperations(ctx, job.companyId);
+    const continuation = await existingWorkDecision(ctx, job);
+    const executorAdmitted = !restricted || job.subscriptionExecutionAdmission?.workerIds.includes(user._id) === true;
     const sharedAccess = await sharedJobAccess(ctx, job);
-    const canCurrentUserExecute = sharedAccess.allowed &&
+    const canCurrentUserExecute = continuation.allowed && executorAdmitted && sharedAccess.allowed &&
       job.timerStoppedAt === undefined &&
       isRoleCompatibleWithJobExecution(user.role, job.type) &&
       await isUserAssignedToJob(ctx, job, user._id);
 
     const decorated = {
       ...job,
+      subscriptionCanStart: !restricted || (job.status === "rework_requested" && continuation.allowed && executorAdmitted),
+      subscriptionCanContinue: continuation.allowed, subscriptionReviewRequired: !continuation.allowed,
       sharedWorkAccess: sharedAccess,
       property: property ?? null,
       cleaners: cleaners.filter(Boolean),

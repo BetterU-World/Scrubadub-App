@@ -1,3 +1,4 @@
+import { requireJobFinancialSettlement } from "./subscriptionOperations";
 import { requireSharedJobAccepted } from "./sharedJobAuthorization";
 import type { Infer } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -108,7 +109,10 @@ export async function buildTerms(
   }
   if (!job || job.companyId !== payerCompanyId)
     throw new Error("Cross-company source rejected");
-  if (source.type === "worker_job") await requireSharedJobAccepted(ctx, job);
+  if (source.type === "worker_job") {
+    await requireSharedJobAccepted(ctx, job);
+    await requireJobFinancialSettlement(ctx, job);
+  }
   const seen = new Set<string>();
   let total = 0;
   const lines: Doc<"outgoingTerms">["lines"] = [];

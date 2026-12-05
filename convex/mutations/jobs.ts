@@ -1,3 +1,4 @@
+import { admitJobExecution, requireExistingWork, requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { recordClientSchedulingEvent } from "../lib/clientSchedulingEvents";
 import { operationalWorkerAvailable } from "../lib/operationalWorkerEligibility";
 import { notifyJobScheduleChange } from "../lib/jobScheduleNotifications";
@@ -62,6 +63,7 @@ export const confirmClientRequestSchedule = mutation({
       args.sessionToken,
       args.userId,
     );
+    await requireSubscriptionOperation(ctx, actor.companyId, "new_operational_work");
     if (actor.role === "manager" && actor.canManageSchedule !== true)
       throw new Error("Schedule management permission required");
     const request = await ctx.db.get(args.requestId);
@@ -355,6 +357,7 @@ export const update = mutation({
     if (!job) throw new Error("Job not found");
     if (job.companyId !== owner.companyId) throw new Error("Not your company");
     await requireSharedJobAccepted(ctx, job);
+    await requireSubscriptionOperation(ctx, job.companyId, "operational_configuration");
     if (args.customerChargeCents !== undefined) {
       throw new Error("Use the pricing workflow to change the customer charge");
     }
@@ -515,6 +518,7 @@ export const acceptJob = mutation({
   },
   handler: async (ctx, args) => {
     const { user, job } = await requireAssignedJobExecutor(ctx, args.sessionToken, args.jobId, args.userId);
+    await requireSubscriptionOperation(ctx, job.companyId, "new_operational_work");
     if (job.status !== "scheduled")
       throw new Error("Job cannot be accepted in current status");
 
@@ -703,6 +707,7 @@ export const arriveJob = mutation({
   },
   handler: async (ctx, args) => {
     const { user, job } = await requireAssignedJobExecutor(ctx, args.sessionToken, args.jobId, args.userId);
+    await requireSubscriptionOperation(ctx, job.companyId, "new_operational_work");
     if (job.status !== "confirmed" && job.status !== "scheduled")
       throw new Error("Cannot mark arrived in current status");
 
@@ -718,6 +723,7 @@ export const startJob = mutation({
   },
   handler: async (ctx, args) => {
     const { user, job } = await requireAssignedJobExecutor(ctx, args.sessionToken, args.jobId, args.userId);
+    const subscriptionExecutionAdmission = await admitJobExecution(ctx, job, user._id, true);
     if (job.status !== "confirmed" && job.status !== "rework_requested")
       throw new Error("Job cannot be started in current status");
 
@@ -728,6 +734,7 @@ export const startJob = mutation({
     // Snapshot property inventory onto job as checklist
     const updates: Record<string, unknown> = {
       status: "in_progress",
+      subscriptionExecutionAdmission,
       startedAt: Date.now(),
     };
     if (job.propertyId) {
@@ -781,6 +788,7 @@ export const pauseJob = mutation({
   },
   handler: async (ctx, args) => {
     const { user, job } = await requireAssignedJobExecutor(ctx, args.sessionToken, args.jobId, args.userId);
+    await requireExistingWork(ctx, job, user._id);
     if (job.status !== "in_progress")
       throw new Error("Only an in-progress job can be paused");
     if (job.timerStoppedAt !== undefined)
@@ -818,6 +826,7 @@ export const resumeJob = mutation({
   },
   handler: async (ctx, args) => {
     const { user, job } = await requireAssignedJobExecutor(ctx, args.sessionToken, args.jobId, args.userId);
+    const subscriptionExecutionAdmission = await admitJobExecution(ctx, job, user._id);
     if (job.status !== "in_progress")
       throw new Error("Only an in-progress job can be resumed");
     if (job.timerStoppedAt !== undefined)
@@ -835,6 +844,7 @@ export const resumeJob = mutation({
       resumedByUserId: user._id,
     };
     await ctx.db.patch(args.jobId, {
+      subscriptionExecutionAdmission,
       currentPauseStartedAt: undefined,
       pauseHistory: history,
     });
@@ -900,7 +910,9 @@ export const ownerStartJob = mutation({
     )
       throw new Error("Job cannot be started in current status");
 
+    const subscriptionExecutionAdmission = await admitJobExecution(ctx, job, owner._id, true);
     await ctx.db.patch(args.jobId, {
+      subscriptionExecutionAdmission,
       status: "in_progress",
       startedAt: Date.now(),
     });
@@ -933,6 +945,7 @@ export const ownerPauseJob = mutation({
     if (!job || job.companyId !== owner.companyId)
       throw new Error("Job not found");
     await requireSharedJobAccepted(ctx, job);
+    await requireExistingWork(ctx, job, owner._id);
     if (job.assignedManagerId !== owner._id)
       throw new Error("You are not self-assigned to this job");
     if (job.status !== "in_progress")
@@ -998,7 +1011,9 @@ export const ownerResumeJob = mutation({
       durationMs: Math.max(0, now - history[openIndex].pausedAt),
       resumedByUserId: owner._id,
     };
+    const subscriptionExecutionAdmission = await admitJobExecution(ctx, job, owner._id);
     await ctx.db.patch(args.jobId, {
+      subscriptionExecutionAdmission,
       currentPauseStartedAt: undefined,
       pauseHistory: history,
     });
@@ -1034,6 +1049,7 @@ export const ownerCompleteJob = mutation({
     if (!job) throw new Error("Job not found");
     if (job.companyId !== owner.companyId) throw new Error("Not your company");
     await requireSharedJobAccepted(ctx, job);
+    await requireExistingWork(ctx, job, owner._id);
     if (job.assignedManagerId !== owner._id)
       throw new Error("You are not self-assigned to this job");
     if (job.status !== "in_progress") throw new Error("Job not in progress");
@@ -1108,6 +1124,7 @@ export const ownerSubmitInspection = mutation({
     if (!job) throw new Error("Job not found");
     if (job.companyId !== owner.companyId) throw new Error("Not your company");
     await requireSharedJobAccepted(ctx, job);
+    await requireExistingWork(ctx, job);
     if (job.assignedManagerId !== owner._id)
       throw new Error("You are not self-assigned to this job");
 
@@ -1197,6 +1214,7 @@ export const updateInventoryChecklistItem = mutation({
   },
   handler: async (ctx, args) => {
     const { user, job } = await requireAssignedJobExecutor(ctx, args.sessionToken, args.jobId, args.userId);
+    await requireExistingWork(ctx, job, user._id);
     if (job.status !== "in_progress" && job.status !== "rework_requested")
       throw new Error("Job is not in progress");
     if (!job.inventoryChecklist)

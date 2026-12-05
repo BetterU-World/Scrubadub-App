@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
 import { requireWorkerSession } from "../lib/sessionAuth";
@@ -18,6 +19,7 @@ export const setWeeklyAvailability = mutation({
   },
   handler: async (ctx, args) => {
     const user = await requireWorkerSession(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
     if (user.role !== "cleaner" && user.role !== "maintenance") {
       throw new Error("Only cleaners can set availability");
     }
@@ -74,6 +76,7 @@ export const setAvailabilityOverride = mutation({
   },
   handler: async (ctx, args) => {
     const user = await requireWorkerSession(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
     if (user.role !== "cleaner" && user.role !== "maintenance") {
       throw new Error("Only cleaners can set availability overrides");
     }

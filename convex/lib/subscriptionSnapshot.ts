@@ -31,6 +31,7 @@ export function stripeBillingSnapshot(subscription: Stripe.Subscription): Billin
     anchor: subscription.billing_cycle_anchor * 1000,
     trialEnd: subscription.trial_end ? subscription.trial_end * 1000 : undefined,
     awardedUntil: Number.isFinite(awardedUntil) && awardedUntil > 0 ? awardedUntil * 1000 : undefined,
+    ...(subscription.cancel_at ? { scheduledEnd: subscription.cancel_at * 1000 } : subscription.cancel_at_period_end && item.current_period_end ? { scheduledEnd: item.current_period_end * 1000 } : {}),
     discounts,
   };
 }

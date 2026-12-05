@@ -10,7 +10,7 @@ import { DialogShell } from "@/components/ui/DialogShell";
 
 type PauseReason = "break" | "waiting_for_access" | "supplies" | "client_interruption" | "travel_between_service_areas" | "equipment_issue" | "other";
 type PauseRecord = { pausedAt: number; resumedAt?: number; durationMs?: number; reason: PauseReason; note?: string; pausedByUserId: Id<"users">; resumedByUserId?: Id<"users"> };
-type TimingJob = { _id: Id<"jobs">; status: string; startedAt?: number; completedAt?: number; cancelledAt?: number; timerStoppedAt?: number; currentPauseStartedAt?: number; pauseHistory?: PauseRecord[]; cleaners?: Array<{ _id: Id<"users">; name: string }>; assignedTeamMembers?: Array<{ _id: Id<"users">; name: string }>; assignedManagerName?: string | null };
+type TimingJob = { subscriptionCanContinue?: boolean; _id: Id<"jobs">; status: string; startedAt?: number; completedAt?: number; cancelledAt?: number; timerStoppedAt?: number; currentPauseStartedAt?: number; pauseHistory?: PauseRecord[]; cleaners?: Array<{ _id: Id<"users">; name: string }>; assignedTeamMembers?: Array<{ _id: Id<"users">; name: string }>; assignedManagerName?: string | null };
 
 const reasons: PauseReason[] = ["break", "waiting_for_access", "supplies", "client_interruption", "travel_between_service_areas", "equipment_issue", "other"];
 
@@ -52,7 +52,7 @@ export function JobTimingPanel({ job, userId, controls = false, ownerMode = fals
   const actorNames = useMemo(() => new Map([...(job.cleaners ?? []), ...(job.assignedTeamMembers ?? [])].map((u) => [String(u._id), u.name])), [job.cleaners, job.assignedTeamMembers]);
   if (!job.startedAt) return null;
   const paused = job.currentPauseStartedAt !== undefined;
-  const canControl = controls && !!userId && job.status === "in_progress" && !job.timerStoppedAt;
+  const canControl = job.subscriptionCanContinue !== false && controls && !!userId && job.status === "in_progress" && !job.timerStoppedAt;
 
   const handlePause = async () => {
     if (!userId) return;

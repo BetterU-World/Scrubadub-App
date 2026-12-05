@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
 import { logAudit } from "../lib/helpers";
@@ -83,6 +84,7 @@ export const update = mutation({
     const owner = await requireOwnerSession(ctx, args.sessionToken, args.userId);
     if (owner.companyId !== connection.companyId) throw new Error("Not your company");
 
+    await requireSubscriptionOperation(ctx, connection.companyId, "operational_configuration");
     const updates: Record<string, unknown> = {};
     if (args.icalUrl !== undefined) updates.icalUrl = args.icalUrl;
     if (args.label !== undefined) updates.label = args.label;
@@ -120,6 +122,7 @@ export const setEnabled = mutation({
     const owner = await requireOwnerSession(ctx, args.sessionToken, args.userId);
     if (owner.companyId !== connection.companyId) throw new Error("Not your company");
 
+    if (args.enabled) await requireSubscriptionOperation(ctx, connection.companyId, "operational_configuration");
     if (!args.enabled || !connection.enabled) await cancelPendingCalendarSync(ctx, connection);
     await ctx.db.patch(args.connectionId, {
       enabled: args.enabled,

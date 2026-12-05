@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation, type MutationCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
 import { v } from "convex/values";
@@ -344,6 +345,7 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerCompany(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, owner.companyId, "new_operational_work");
     const companyId = owner.companyId!;
     await assertLinkedRecords(ctx, companyId, args);
     assertScheduledFields(args);
@@ -386,6 +388,7 @@ type WalkthroughSchedule = {
 
 async function createRequestWalkthrough(ctx: MutationCtx, args: RequestWalkthroughAuth, schedule?: WalkthroughSchedule) {
   const owner = await requireOwnerCompany(ctx, args.sessionToken, args.userId);
+  await requireSubscriptionOperation(ctx, owner.companyId, "new_operational_work");
   const request = await ctx.db.get(args.clientRequestId);
   if (!request) throw new Error("Lead not found");
   if (request.companyId !== owner.companyId) throw new Error("Access denied");
@@ -495,6 +498,7 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     const { owner, walkthrough } = await getOwnedWalkthrough(ctx, args.sessionToken, args.userId, args.walkthroughId);
+    await requireSubscriptionOperation(ctx, owner.companyId, "operational_configuration");
     if (walkthrough.status === "archived") throw new Error("Archived walkthroughs cannot be edited");
     await assertLinkedRecords(ctx, owner.companyId, args);
     assertScheduledFields(args);
@@ -528,11 +532,12 @@ export const complete = mutation({
     walkthroughId: v.id("walkthroughs"),
   },
   handler: async (ctx, args) => {
-    const { walkthrough } = await getOwnedWalkthrough(ctx, args.sessionToken, args.userId, args.walkthroughId);
+    const { owner, walkthrough } = await getOwnedWalkthrough(ctx, args.sessionToken, args.userId, args.walkthroughId);
     if (walkthrough.status === "completed" || walkthrough.status === "proposal_created") return;
     if (walkthrough.status === "archived" || walkthrough.appointmentStatus === "cancelled") {
       throw new Error("Archived or cancelled walkthroughs cannot be completed");
     }
+    await requireSubscriptionOperation(ctx, owner.companyId, "operational_configuration");
     const now = Date.now();
     await ctx.db.patch(args.walkthroughId, {
       status: "completed",

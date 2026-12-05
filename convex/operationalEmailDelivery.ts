@@ -1,3 +1,4 @@
+import { restrictedOperations } from "./lib/subscriptionOperations";
 import { internalMutation, query } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
@@ -75,6 +76,11 @@ export const beginSend = internalMutation({
     const row = await ctx.db.get(args.deliveryId);
     if (!row || row.state !== "claimed" || row.attemptCount !== args.attemptNumber || row.sendStartedAt !== undefined) return false;
     const now = Date.now();
+    if (row.event.kind === "assignment" && await restrictedOperations(ctx, row.companyId)) {
+      await ctx.db.patch(row._id, { state: "skipped", category: "ineligible", updatedAt: now, claimExpiresAt: undefined,
+        attempts: row.attempts.map(attempt => attempt.number === row.attemptCount ? { ...attempt, state: "skipped" as const, category: "ineligible" as const, finishedAt: now } : attempt) });
+      return false;
+    }
     if (row.claimExpiresAt === undefined || row.claimExpiresAt <= now) { await expire(ctx, row, now); return false; }
     await ctx.db.patch(row._id, { sendStartedAt: now, updatedAt: now });
     return true;

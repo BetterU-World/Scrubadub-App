@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { v } from "convex/values";
 import { internalMutation, mutation } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
@@ -24,6 +25,7 @@ export const change = internalMutation({
   handler: async (ctx, { userId, sessionToken, operation }) => {
     const actor = await requireOwnerManagerSession(ctx, sessionToken, userId);
     if (!canManageBusinessConfiguration(actor)) throw new Error("Business configuration permission required");
+    await requireSubscriptionOperation(ctx, actor.companyId, "operational_configuration");
     const existing = operation.kind === "create" ? null : await ctx.db.get(operation.profileId);
     const revision = existing?.currentRevisionId ? await ctx.db.get(existing.currentRevisionId) : null;
     if (operation.kind !== "create" &&
