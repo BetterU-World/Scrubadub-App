@@ -22,7 +22,10 @@ beforeEach(() => {
   vi.spyOn(Date, "now").mockReturnValue(NOW);
   vi.stubEnv("SCRUB_ENABLE_LEGAL_PUBLICATION", "true"); vi.stubEnv("SCRUB_ENABLE_PROSPECTIVE_LEGAL_ACCEPTANCE", "true");
   control.documents.splice(0); control.history.splice(0); documents("test-v2");
-  control.current = { version: "test-v2", recurringTermsVersion: "recurring-test-v2", publishedAt: NOW - 1000, effectiveAt: NOW + 86400000, postalAddressVerified: true, legalReviewApproved: true, companyTermsAcceptance: true };
+  control.current = { version: "test-v2", recurringTermsVersion: "recurring-test-v2", publishedAt: NOW - 1000, effectiveAt: NOW + 86400000,
+    publicationReadiness: { scope: "Synthetic test scope", evidenceRef: "synthetic:founder-disposition", decidedAt: NOW - 2000,
+      contact: "email_sufficient_for_scope", mandatoryRequirements: "satisfied", review: "founder_risk_accepted_without_attorney_review", unresolvedMaterialQuestions: [] },
+    companyTermsAcceptance: true };
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 async function fixture(role: "owner" | "manager" | "cleaner" | "maintenance" | "affiliate" = "owner") {
@@ -65,13 +68,18 @@ it("rejects a client session and an expired or disabled owner without altering h
   await expect(f.t.mutation(accept, f.args)).rejects.toThrow();
   expect((await f.t.run(ctx => ctx.db.get(f.old)))?.termsVersion).toBe("scrub-recurring-2026-11-11-v1");
 });
-it("requires both explicit flags, reviewed complete bilingual final payloads and the configured acceptance purpose", async () => {
+it("requires both flags, resolved release dispositions, complete bilingual final payloads and the configured acceptance purpose", async () => {
   const f = await fixture();
   for (const flag of ["SCRUB_ENABLE_LEGAL_PUBLICATION", "SCRUB_ENABLE_PROSPECTIVE_LEGAL_ACCEPTANCE"]) {
     vi.stubEnv(flag, "false"); await expect(f.t.mutation(accept, f.args)).rejects.toThrow(/not available/); vi.stubEnv(flag, "true");
   }
-  for (const patch of [{ postalAddressVerified: false }, { legalReviewApproved: false }, { companyTermsAcceptance: false }, { publishedAt: NOW + 1 }]) {
+  for (const patch of [{ publicationReadiness: null }, { companyTermsAcceptance: false }, { publishedAt: NOW + 1 }]) {
     const old = control.current; control.current = { ...old, ...patch }; await expect(f.t.mutation(accept, f.args)).rejects.toThrow(/not available/); control.current = old;
+  }
+  for (const patch of [{ contact: "unresolved" }, { mandatoryRequirements: "unresolved" }, { review: "pending" }, { unresolvedMaterialQuestions: ["Required notice applicability unresolved"] }]) {
+    const old = control.current; control.current = { ...old, publicationReadiness: { ...old.publicationReadiness, ...patch } };
+    expect(await f.t.query(current, { kind: "terms", locale: "es" })).toBeNull();
+    await expect(f.t.mutation(accept, f.args)).rejects.toThrow(/not available/); control.current = old;
   }
   control.documents.find(d => d.kind === "privacy" && d.locale === "en").stage = "candidate";
   expect(await f.t.query(current, { kind: "terms", locale: "es" })).toBeNull(); await expect(f.t.mutation(accept, f.args)).rejects.toThrow(/not available/);

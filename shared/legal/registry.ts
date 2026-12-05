@@ -10,7 +10,15 @@ export type LegalDocument = {
 export type LegalRelease = {
   version: string; publishedAt: number; effectiveAt: number;
   recurringTermsVersion: string;
-  postalAddressVerified: boolean; legalReviewApproved: boolean;
+  publicationReadiness: {
+    scope: string;
+    evidenceRef: string;
+    decidedAt: number;
+    contact: "email_sufficient_for_scope" | "required_postal_verified" | "unresolved";
+    mandatoryRequirements: "satisfied" | "unresolved";
+    review: "attorney_reviewed" | "founder_risk_accepted_without_attorney_review" | "pending";
+    unresolvedMaterialQuestions: readonly string[];
+  };
   companyTermsAcceptance: boolean;
 };
 export const legalDocuments: readonly LegalDocument[] = legalDocumentPayloads;
@@ -22,7 +30,17 @@ export function findLegalDocument(kind: LegalKind, version: string, locale: Lega
 }
 /** A flag cannot publish review text. A reviewed final bilingual payload and explicit release are also required. */
 export function readyLegalRelease(release: LegalRelease | null, documents = legalDocuments, now = Date.now()) {
-  if (!release || !release.postalAddressVerified || !release.legalReviewApproved ||
+  const readiness = release?.publicationReadiness;
+  // These are recorded release decisions, not an automated determination of applicable law.
+  // Risk acceptance concerns absent attorney review; it cannot resolve a mandatory obligation.
+  if (!release || !readiness ||
+      typeof readiness.scope !== "string" || !readiness.scope.trim() ||
+      typeof readiness.evidenceRef !== "string" || !readiness.evidenceRef.trim() ||
+      !Number.isSafeInteger(readiness.decidedAt) || readiness.decidedAt <= 0 || readiness.decidedAt > release.publishedAt ||
+      !["email_sufficient_for_scope", "required_postal_verified"].includes(readiness.contact) ||
+      readiness.mandatoryRequirements !== "satisfied" ||
+      !["attorney_reviewed", "founder_risk_accepted_without_attorney_review"].includes(readiness.review) ||
+      !Array.isArray(readiness.unresolvedMaterialQuestions) || readiness.unresolvedMaterialQuestions.length !== 0 ||
       !/^[a-zA-Z0-9._-]{1,100}$/.test(release.version) ||
       !release.recurringTermsVersion || release.recurringTermsVersion === "scrub-recurring-2026-11-11-v1" || release.recurringTermsVersion.length > 100 ||
       !Number.isSafeInteger(release.publishedAt) || !Number.isSafeInteger(release.effectiveAt) ||
