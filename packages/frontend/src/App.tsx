@@ -1,5 +1,5 @@
 import { WorkspaceRestrictionProvider, RestrictedOperationPage, blocksRestrictedRoute } from "@/components/shared/RestrictedWorkspace";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Route, Switch, Redirect, useLocation } from "wouter";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
@@ -140,10 +140,18 @@ import { HouseCleaningBusinessSoftwarePage } from "@/pages/seo/HouseCleaningBusi
 
 import { Footer } from "@/components/layout/Footer";
 import { isOperationsAssessmentEnabled } from "@/lib/assessmentFeature";
+import { isLegalRoute } from "@/lib/legalRoutes";
+const LegalRouter = lazy(() => import("@/components/legal/LegalRouter").then(module => ({ default: module.LegalRouter })));
 
 function SubscriptionInactive() { return <RestrictedOperationPage />; }
 
 export default function App() {
+  const [pathname] = useLocation();
+  if (isLegalRoute(pathname)) return <Suspense fallback={<PageLoader />}><LegalRouter /></Suspense>;
+  return <StaffAuthApp />;
+}
+
+function StaffAuthApp() {
   const { user, sessionToken, isLoading, isAuthenticated } = useAuth();
   const [pathname] = useLocation();
   const [subscriptionRefreshKey, setSubscriptionRefreshKey] = useState(() => crypto.getRandomValues(new Uint32Array(1))[0]);

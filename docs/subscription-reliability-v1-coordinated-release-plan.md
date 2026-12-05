@@ -63,3 +63,11 @@ Keep the original unpaid isolated episode unchanged. T0 is December 4, 2026 **21
 4. After blockers close, approve exact release/legal publication and actual effective/notice dates, then reconciliation, global strict and customer-mail gates as distinct actions in the order above. No same-day assumption or automatic activation.
 
 **NO-GO for production execution remains.** No material discrepancy with approved directions was found. This plan is documentation-only and does not repeat the previously passing 2,979-test certification gate.
+
+## Final closure sprint — dormant implementation
+
+The separately stacked legal infrastructure implements the approved narrow plan without publishing candidates or changing current text/consents. See [implementation and validation](scrub-legal-infrastructure-closure.md) and the **[single remaining founder action package](scrub-final-founder-action-package.md)**. Those documents supersede earlier implementation-pending and scattered action-list statements; historical evidence above remains intact. D01–D08 / L01–L05 stay approved.
+
+Stage separation is explicit: backup/hosting/recovery evidence and deployment authorization hold passive production release; final address/text/versions/notice/assent hold legal publication and applicable activation; actual Dec 6/7 observations and individual account dispositions hold strict mode; lifecycle mail requires separate configuration/ownership/activation. Merchant readiness and the verified pre-authorization fee-disclosure gap hold only the separate live invoice collection feature. They do not universally block dormant subscription/legal deployment or permitted historical settlements.
+
+Original unpaid timestamps and actual Dec 6/7 4:22:40 PM Eastern observations are preserved, with no fabricated future result or automatic job claimed. Isolated external activity remains quiesced; 28/30 email attempts consumed, final key absent/revoked, no new key/sends. No production mutation, export, paid provisioning, merge, deployment, publication, notice or gate activation occurred. Current recommendation: GO for nonproduction draft review on passing final checks; HOLD/NO-GO for production stages until their named evidence and separate approvals.

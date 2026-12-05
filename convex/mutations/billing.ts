@@ -389,6 +389,7 @@ export const recordAttribution = internalMutation({
 /** Only signature-verified platform Checkout events may record acceptance. */
 export const recordCheckoutConsent = internalMutation({
   args: {
+    checkoutAttemptId: v.optional(v.string()),
     stripeCheckoutSessionId: v.string(), stripeCustomerId: v.string(), stripeSubscriptionId: v.string(),
     termsVersion: v.string(), disclosure: v.string(), consentText: v.string(), stripeEventId: v.string(), completedEventAt: v.number(),
   },
@@ -396,7 +397,16 @@ export const recordCheckoutConsent = internalMutation({
   handler: async (ctx, args) => {
     const existing = await ctx.db.query("subscriptionCheckoutConsents")
       .withIndex("by_session", q => q.eq("stripeCheckoutSessionId", args.stripeCheckoutSessionId)).unique();
-    if (!existing) await ctx.db.insert("subscriptionCheckoutConsents", { ...args, recordedAt: Date.now() });
+    if (!existing) {
+      const { checkoutAttemptId, ...evidence } = args;
+      const id = checkoutAttemptId ? ctx.db.normalizeId("subscriptionCheckoutAttempts", checkoutAttemptId) : null;
+      const attempt = id ? await ctx.db.get(id) : null;
+      if (attempt?.legalReferences && (attempt.customerId !== args.stripeCustomerId || attempt.termsVersion !== args.termsVersion ||
+          attempt.disclosure !== args.disclosure || attempt.consentText !== args.consentText ||
+          attempt.sessionId && attempt.sessionId !== args.stripeCheckoutSessionId)) throw new Error("Frozen legal consent mismatch");
+      await ctx.db.insert("subscriptionCheckoutConsents", { ...evidence,
+        ...(attempt?.legalReferences ? { legalReferences: attempt.legalReferences } : {}), recordedAt: Date.now() });
+    }
     return null;
   },
 });
