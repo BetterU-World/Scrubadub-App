@@ -184,7 +184,7 @@ describe("verified winner billing mechanics (deterministic, not a Stripe Test Cl
     expect((sub.discounts[0] as Stripe.Discount).end! * 1000).toBeLessThan(end * 1000);
     for (const now of [start + DAY, trialEnd + 35 * DAY]) {
       vi.mocked(Date.now).mockReturnValue(now);
-      expect(cancellationParameters(sub, end)).toMatchObject({ cancel_at: end, cancel_at_period_end: false, proration_behavior: "none" });
+      expect(cancellationParameters(sub, end)).toEqual({ cancel_at: end, proration_behavior: "none" });
     }
   });
   it("does not guess dates from an invalid coupon and preserves a recorded award after expiry", () => {

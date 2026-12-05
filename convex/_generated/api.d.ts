@@ -13,6 +13,7 @@ import type * as actions_affiliateStripeConnect from "../actions/affiliateStripe
 import type * as actions_billing from "../actions/billing.js";
 import type * as actions_subscriptionRecovery from "../actions/subscriptionRecovery.js";
 import type * as subscriptionRecovery from "../subscriptionRecovery.js";
+import type * as legalDocuments from "../legalDocuments.js";
 import type * as actions_calendarSync from "../actions/calendarSync.js";
 import type * as actions_cleanerPayments from "../actions/cleanerPayments.js";
 import type * as actions_cleanerStripeConnect from "../actions/cleanerStripeConnect.js";
@@ -347,6 +348,7 @@ declare const fullApi: ApiFromModules<{
   "actions/billing": typeof actions_billing;
   "actions/subscriptionRecovery": typeof actions_subscriptionRecovery;
   subscriptionRecovery: typeof subscriptionRecovery;
+  legalDocuments: typeof legalDocuments;
   "actions/calendarSync": typeof actions_calendarSync;
   "actions/cleanerPayments": typeof actions_cleanerPayments;
   "actions/cleanerStripeConnect": typeof actions_cleanerStripeConnect;

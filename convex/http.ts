@@ -305,6 +305,7 @@ const stripeWebhook = httpAction(async (ctx, request) => {
             throw new Error("Subscription Checkout consent evidence is incomplete");
           }
           await ctx.runMutation(internal.mutations.billing.recordCheckoutConsent, {
+            ...(meta.scrubCheckoutAttempt ? { checkoutAttemptId: meta.scrubCheckoutAttempt } : {}),
             stripeCheckoutSessionId: session.id, stripeCustomerId: customerId, stripeSubscriptionId: subscriptionId,
             termsVersion: meta.subscriptionTermsVersion, disclosure: session.custom_text?.submit?.message, consentText: session.custom_text?.terms_of_service_acceptance?.message,
             stripeEventId: verifiedEvent.id, completedEventAt: verifiedEvent.created * 1000,

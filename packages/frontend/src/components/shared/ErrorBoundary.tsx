@@ -2,6 +2,22 @@ import { Component, ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import * as Sentry from "@sentry/react";
 import { isStaffSessionError } from "@/lib/staffSessionError";
+import { useTranslation } from "react-i18next";
+
+function DefaultErrorFallback() {
+  const { t } = useTranslation();
+  return (
+    <div role="alert" className="flex flex-col items-center justify-center min-h-[50vh] text-center p-6">
+      <AlertTriangle className="w-12 h-12 text-red-400 mb-4" aria-hidden="true" />
+      <h2 className="text-lg font-semibold text-gray-900 mb-2">{t("common.somethingWentWrong")}</h2>
+      <p className="text-sm text-gray-500 mb-4">{t("common.unexpectedError")}</p>
+      <div className="flex flex-col sm:flex-row gap-3">
+        <button onClick={() => window.location.reload()} className="btn-primary touch-target">{t("common.reloadPage")}</button>
+        <a href="/" className="btn-secondary touch-target">{t("common.returnToWorkspace")}</a>
+      </div>
+    </div>
+  );
+}
 
 interface Props {
   children: ReactNode;
@@ -33,23 +49,7 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.state.hasError) {
       if (this.props.recoverStaffSession && isStaffSessionError(this.state.error)) throw this.state.error;
       if (this.props.fallback) return this.props.fallback;
-      return (
-        <div className="flex flex-col items-center justify-center min-h-[50vh] text-center p-6">
-          <AlertTriangle className="w-12 h-12 text-red-400 mb-4" />
-          <h2 className="text-lg font-semibold text-gray-900 mb-2">
-            Something went wrong
-          </h2>
-          <p className="text-sm text-gray-500 mb-4">
-            {this.state.error?.message || "An unexpected error occurred"}
-          </p>
-          <button
-            onClick={() => window.location.reload()}
-            className="btn-primary"
-          >
-            Reload Page
-          </button>
-        </div>
-      );
+      return <DefaultErrorFallback />;
     }
 
     return this.props.children;
