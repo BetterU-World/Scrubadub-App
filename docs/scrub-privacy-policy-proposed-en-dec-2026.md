@@ -1,8 +1,8 @@
-# SCRUB Privacy Policy — proposed English draft
+# SCRUB Privacy Policy — publication candidate for final review
 
-> **REVIEW ONLY — NOT EFFECTIVE OR APPROVED FOR PUBLICATION.** Prepared December 5, 2026. No production legal version or effective date is assigned. Founder/counsel must confirm the contracting entity, territories, provider arrangements and rights procedures identified in the accompanying review. The future-effective addendum below is not current production functionality. Spanish companion: [proposed Spanish policy](scrub-privacy-policy-proposed-es-dec-2026.md).
+> **REVIEW ONLY — NOT EFFECTIVE; PUBLICATION IS NOT AUTHORIZED.** Updated December 5, 2026. Founder directions L01–L05 are approved: Scrubadub Solutions LLC / SCRUB brand, initial US customer focus, case-by-case discretionary subscription refunds with mandatory rights, qualified indefinite inactive-company retention, equivalent EN/ES publication and coordinated legal/technical activation. Final review still must settle the legal-notice postal address, applicable jurisdiction/notice/acceptance, fee disclosures and contractual requirements. No production version or effective date has been assigned. The future-effective addendum remains inactive. Spanish companion: [publication candidate in Spanish](scrub-privacy-policy-proposed-es-dec-2026.md).
 
-SCRUB (powered by Scrubadub Solutions) ("SCRUB," "we," "us") provides websites and software for cleaning-business operations (the "Service"). This policy explains information handled through the Service. It does not replace a cleaning company's own privacy information or Stripe's notices for its services.
+Scrubadub Solutions LLC, operating the SCRUB software brand ("SCRUB," "we," "us"), provides websites and software for cleaning-business operations (the "Service"). Our initial customer focus is the United States. This policy explains information handled through the Service. It does not replace a cleaning company's own privacy information or Stripe's notices for its services.
 
 ## 1. Information we collect
 
@@ -70,11 +70,11 @@ The Service is intended for adults operating or participating in business workfl
 
 ## 8. Changes to this policy
 
-Approved updates will identify their version and effective date. Material changes will be communicated in an appropriate way, with additional notice or permission where applicable law requires it. A new policy does not retroactively rewrite historical consent or authorize unrelated new uses. Review the current notice when using a new feature or integration.
+Updates identify their version and effective date. We will provide applicable advance notice and obtain any required permission before applying material changes. A new policy does not retroactively rewrite historical consent or authorize unrelated new uses. Review the current notice when using a new feature or integration.
 
 ## 9. Contact
 
-SCRUB (powered by Scrubadub Solutions): **scrubadubsolutionsllc@gmail.com**. The founder is the accountable privacy responder through this channel. The final publication must identify any additional legally required operator, address or regional contact information approved in the accompanying review.
+SCRUB (powered by Scrubadub Solutions LLC): **scrubadubsolutionsllc@gmail.com**. The founder is the accountable privacy responder through this channel. Postal legal-notice address: **[CONFIRM CURRENT APPROPRIATE ADDRESS BEFORE PUBLICATION]**. Any additional legally required regional contact information will be included before the relevant notice takes effect.
 
 ## Future-effective Subscription Reliability addendum — not active today
 

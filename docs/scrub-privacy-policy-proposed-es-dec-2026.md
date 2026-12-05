@@ -1,8 +1,8 @@
-# Política de Privacidad de SCRUB — borrador propuesto en español
+# Política de Privacidad de SCRUB — propuesta de publicación para revisión final
 
-> **SOLO PARA REVISIÓN — NO VIGENTE NI APROBADO PARA PUBLICACIÓN.** Preparado el 5 de diciembre de 2026. No se asigna una versión legal ni fecha de entrada en vigor de producción. El fundador y el asesor jurídico deben confirmar la entidad contratante, los territorios, los acuerdos con proveedores y los procedimientos de derechos señalados en el informe. La adenda futura que aparece abajo no describe funciones actualmente activadas en producción. Versión complementaria: [política propuesta en inglés](scrub-privacy-policy-proposed-en-dec-2026.md).
+> **SOLO PARA REVISIÓN — NO VIGENTE; PUBLICACIÓN NO AUTORIZADA.** Actualizado el 5 de diciembre de 2026. Las direcciones L01–L05 están aprobadas: Scrubadub Solutions LLC / marca SCRUB, enfoque inicial en clientes de EE. UU., reembolsos discrecionales de suscripción caso por caso con derechos obligatorios, conservación indefinida cualificada de empresas inactivas, publicación EN/ES equivalente y activación jurídica/técnica coordinada. La revisión final debe resolver dirección postal de avisos, jurisdicción/avisos/aceptación aplicables, comisiones y requisitos contractuales. No se ha asignado versión ni fecha de vigencia de producción. La adenda futura sigue inactiva. Versión complementaria: [propuesta en inglés](scrub-privacy-policy-proposed-en-dec-2026.md).
 
-SCRUB (powered by Scrubadub Solutions) («SCRUB», «nosotros») ofrece sitios web y software para las operaciones de empresas de limpieza (el «Servicio»). Esta política explica el tratamiento de información mediante el Servicio. No sustituye los avisos propios de una empresa de limpieza ni los de Stripe para sus servicios.
+Scrubadub Solutions LLC, que opera la marca de software SCRUB («SCRUB», «nosotros»), ofrece sitios web y software para las operaciones de empresas de limpieza (el «Servicio»). Nuestro enfoque inicial de clientes es Estados Unidos. Esta política explica el tratamiento de información mediante el Servicio. No sustituye los avisos propios de una empresa de limpieza ni los de Stripe para sus servicios.
 
 ## 1. Información que recopilamos
 
@@ -70,11 +70,11 @@ El Servicio está dirigido a adultos que gestionan o participan en procesos empr
 
 ## 8. Cambios de esta política
 
-Las actualizaciones aprobadas identificarán su versión y fecha de entrada en vigor. Los cambios sustanciales se comunicarán de forma adecuada, con avisos o permisos adicionales cuando la ley lo exija. Una política nueva no reescribe retroactivamente aceptaciones históricas ni autoriza usos nuevos ajenos. Revisa el aviso vigente al usar una función o integración nueva.
+Las actualizaciones identifican su versión y fecha de entrada en vigor. Daremos los avisos previos aplicables y obtendremos los permisos necesarios antes de aplicar cambios sustanciales. Una política nueva no reescribe retroactivamente aceptaciones históricas ni autoriza usos nuevos ajenos. Revisa el aviso vigente al usar una función o integración nueva.
 
 ## 9. Contacto
 
-SCRUB (powered by Scrubadub Solutions): **scrubadubsolutionsllc@gmail.com**. El fundador es el responsable de privacidad por este canal. La publicación final debe identificar los datos adicionales de operador, dirección o contacto regional legalmente necesarios y aprobados en el informe.
+SCRUB (powered by Scrubadub Solutions LLC): **scrubadubsolutionsllc@gmail.com**. El fundador es el responsable de privacidad por este canal. Dirección postal de avisos legales: **[CONFIRMAR DIRECCIÓN ACTUAL ADECUADA ANTES DE PUBLICAR]**. Los contactos regionales adicionales legalmente necesarios se incluirán antes de que entre en vigor el aviso correspondiente.
 
 ## Adenda de vigencia futura de Subscription Reliability — no activa hoy
 

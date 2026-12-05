@@ -1,8 +1,8 @@
-# SCRUB Terms of Service — proposed English draft
+# SCRUB Terms of Service — publication candidate for final review
 
-> **REVIEW ONLY — NOT EFFECTIVE OR APPROVED FOR PUBLICATION.** Prepared December 5, 2026. No production legal version/effective date is assigned. Founder/counsel must confirm operator identity, customer territories, refunds/fees, liability, contractual data responsibilities and prospective assent/notice. No arbitration, exclusive forum, liability dollar cap, commercial refund policy or English-precedence rule is silently selected. The separately labeled future addendum is not active functionality. Spanish companion: [proposed Spanish Terms](scrub-terms-of-service-proposed-es-dec-2026.md).
+> **REVIEW ONLY — NOT EFFECTIVE; PUBLICATION IS NOT AUTHORIZED.** Updated December 5, 2026. Founder directions L01–L05 are approved: Scrubadub Solutions LLC / SCRUB brand, initial US customer focus, case-by-case discretionary subscription refunds with mandatory rights, qualified indefinite inactive-company retention, equivalent EN/ES publication and coordinated legal/technical activation. Final review still must settle the legal-notice postal address, applicable jurisdiction/notice/acceptance, fee disclosures and contractual requirements. No production version or effective date has been assigned. The future-effective addendum remains inactive. Spanish companion: [publication candidate in Spanish](scrub-terms-of-service-proposed-es-dec-2026.md).
 
-These Terms govern SCRUB (powered by Scrubadub Solutions) ("SCRUB," "we," "us"), including its websites and operations software (the "Service"). You must have authority to accept applicable terms for yourself or the business you represent. The final published version and required acceptance process will identify when these Terms apply; this review draft does not bind anyone or replace historical agreements.
+These Terms govern services provided by Scrubadub Solutions LLC under the SCRUB software brand ("SCRUB," "we," "us"), including its websites and operations software (the "Service"). You must have authority to accept applicable terms for yourself or the business you represent. The published version and applicable acceptance process identify when these Terms apply; this review candidate is not effective and does not replace historical agreements. Our initial customer focus is businesses in the United States; this does not remove mandatory applicable rights.
 
 SCRUB provides software, not the cleaning services offered by businesses using it. Cleaning companies remain responsible for their services, staffing, client relationships, property access and obligations to workers, clients and partners. SCRUB does not become a party to every agreement, employer relationship or financial obligation recorded in the software.
 
@@ -32,7 +32,7 @@ A SCRUB subscription pays for eligible use of software. Cleaning-company client 
 
 Stripe processes relevant payments. Connected merchants must complete Stripe's required business/identity verification and meet its capability and account conditions. Payment providers have their own applicable terms, fees and dispute/refund processes, including [Stripe's terms](https://stripe.com/legal). In the intended Stripe flows, full card credentials are entered with Stripe, not stored as SCRUB application records. Do not place payment credentials into ordinary application fields.
 
-Applicable platform/processing fees must be reviewed in the relevant transaction flow before authorization. These Terms do not create a universal $2 fee or a new fee schedule. Payment availability can depend on provider verification, account configuration and enabled features. A subscription change, restriction or closure does not by itself forgive legitimate existing invoices, compensation or other financial obligations.
+Applicable platform/processing fees must be reviewed in the relevant transaction flow before authorization. Where the supported SCRUB online client-invoice direct-charge function is separately enabled, the current platform application fee is $0 for invoice totals below $30 USD and $2 USD for totals of $30 USD or more. It is retained from the company merchant's proceeds rather than added as a separate customer surcharge in that flow; Stripe processing fees are separate and depend on the merchant's actual agreement. This is not a universal settlement-payment fee or a new fee schedule. Payment availability can depend on provider verification, account configuration and enabled features. A subscription change, restriction or closure does not by itself forgive legitimate existing invoices, compensation or other financial obligations.
 
 ### Subscription billing, current offers and cancellation
 
@@ -48,13 +48,13 @@ Stripe manages collection and any configured retries. We do not promise a partic
 
 Plan features and capacity limits apply to supported actions. A downgrade is not promised as a self-service portal option, and changing plans does not automatically delete records, deactivate workers, backfill missed work or create proration/refund rights. Review capacity, available change controls and confirmed provider terms before a change; contact support where a supported path is unavailable.
 
-**Canceling renewal does not by itself promise a refund of an existing charge.** Contact support about billing errors or a refund request. Applicable mandatory consumer rights and any expressly approved offer remain unaffected. This draft neither creates a discretionary refund guarantee nor adopts a blanket no-refund policy; any commercial refund terms must be approved and clearly presented before publication/purchase where required.
+**Discretionary subscription refund requests are considered case by case.** Contact support about billing errors or a refund request. Cancellation does not automatically guarantee a refund, and we do not apply a blanket no-refund policy. Mandatory consumer rights and any expressly approved offer remain unaffected. This subscription policy does not decide refunds of cleaning-company client payments, which are a separate relationship subject to applicable rights.
 
 Stripe handles collection/retries/payment receipts for its billing flows. SCRUB provides application-specific account and transactional communications where enabled; marketing is separate. Delivery is not guaranteed. A missing, delayed or duplicate message does not independently change the actual payment status, authorize another charge or extend an eligibility deadline. Do not rely solely on email to manage cancellation or check upcoming charges.
 
 ## 5. Intellectual property and customer content
 
-SCRUB's technology, branding and materials are owned by or licensed to Scrubadub Solutions; these Terms do not transfer their ownership. Except for authorized use or applicable legal rights, do not copy, distribute or exploit them without permission.
+SCRUB's technology, branding and materials are owned by or licensed to Scrubadub Solutions LLC; these Terms do not transfer their ownership. Except for authorized use or applicable legal rights, do not copy, distribute or exploit them without permission.
 
 You retain your rights in content you provide and must have authority to provide it. You grant SCRUB only the permission needed to host, process, transmit and display that content to provide and support the Service, follow authorized sharing/publication instructions and meet applicable preservation obligations. This is not a blanket license for unrelated advertising or AI training. Permission to retain/process lawfully preserved information can continue as needed for those purposes after subscription inactivity, subject to the Privacy Policy and applicable law.
 
@@ -66,11 +66,11 @@ The Service relies on network access, hosting, payment, email, calendar and othe
 
 To the extent permitted by applicable law, the Service is supplied on an "as is" and "as available" basis without a promise of uninterrupted availability, fitness for a particular purpose, perfect accuracy, cleaning results or business/financial outcomes. No customer recovery-time, backup coverage or maximum-data-loss guarantee is made. Internal recovery targets are not a contractual service-level commitment.
 
-To the maximum extent allowed by applicable law, SCRUB and its officers, employees and affiliates are not liable for indirect, incidental, special, consequential or punitive damages or lost profits/revenues arising from use of the Service. Nothing here excludes liability or remedies that cannot lawfully be excluded, or overrides mandatory consumer protections. No aggregate dollar cap is proposed by this draft; counsel must review the enforceability and appropriate scope of this section.
+To the maximum extent allowed by applicable law, SCRUB and its officers, employees and affiliates are not liable for indirect, incidental, special, consequential or punitive damages or lost profits/revenues arising from use of the Service. Nothing here excludes liability or remedies that cannot lawfully be excluded, or overrides mandatory consumer protections. No aggregate dollar cap is established by these Terms.
 
 ## 7. Third-party claims and indemnification
 
-To the extent permitted by law, you agree to indemnify Scrubadub Solutions for third-party claims arising from your unlawful use, unauthorized content/sharing or violation of these Terms, to the extent attributable to you. This does not require indemnifying SCRUB for its own liability where that would be unlawful. The final scope, defense procedure and application to company versus individual users require counsel approval before publication.
+To the extent permitted by law, you agree to indemnify Scrubadub Solutions LLC for third-party claims arising from your unlawful use, unauthorized content/sharing or violation of these Terms, to the extent attributable to you. This does not require indemnifying SCRUB for its own liability where that would be unlawful. Applicable mandatory protections remain unaffected.
 
 ## 8. Suspension, termination and retained records
 
@@ -82,17 +82,17 @@ Subscription inactivity alone does not automatically delete company records. App
 
 ## 9. Changes to terms and prices
 
-Approved updates will identify their version and effective date. We will use appropriate notice for material changes and obtain additional acceptance or authorization where required. A price change must be disclosed through an appropriate process before it applies; this review does not specify an unapproved notice period or authorize silent changes to accepted charges.
+Updates identify their version and effective date. We will not apply material changes before applicable advance-notice and acceptance or authorization requirements are satisfied. A price change must be disclosed through an appropriate process before it applies; we do not silently change accepted charges.
 
 Historical consents and the text they reference remain historical evidence. Continued use is not a substitute for affirmative recurring-payment consent or other assent where required by law. Language versions should communicate equivalent rights and obligations; no language automatically prevails unless a separately reviewed provision states so.
 
 ## 10. Governing law and disputes
 
-Subject to mandatory applicable protections, these Terms retain the existing choice of Florida, United States law, without its conflict-of-laws rules. This choice does not remove rights that cannot lawfully be waived. Contact support to raise a concern; doing so is not a mandatory waiver, arbitration agreement or condition on exercising legal rights. No exclusive venue or mandatory arbitration is introduced; counsel must review cross-border and customer-state application.
+Subject to mandatory applicable protections, these Terms retain the existing choice of Florida, United States law, without its conflict-of-laws rules. This choice does not remove rights that cannot lawfully be waived. Contact support to raise a concern; doing so is not a mandatory waiver, arbitration agreement or condition on exercising legal rights. These Terms introduce no exclusive venue or mandatory arbitration.
 
 ## 11. Contact
 
-SCRUB (powered by Scrubadub Solutions): **scrubadubsolutionsllc@gmail.com**. The final approved publication must confirm the contracting legal entity and any required notice address/contact details. Do not send passwords, payment credentials or unnecessary sensitive information to this mailbox.
+SCRUB (powered by Scrubadub Solutions LLC): **scrubadubsolutionsllc@gmail.com**. Postal legal-notice address: **[CONFIRM CURRENT APPROPRIATE ADDRESS BEFORE PUBLICATION]**. Any additional required notice/contact details must be verified before publication. Do not send passwords, payment credentials or unnecessary sensitive information to this mailbox.
 
 ## Future-effective Subscription Reliability V1 addendum — not active today
 

@@ -1,8 +1,8 @@
-# Términos de Servicio de SCRUB — borrador propuesto en español
+# Términos de Servicio de SCRUB — propuesta de publicación para revisión final
 
-> **SOLO PARA REVISIÓN — NO VIGENTES NI APROBADOS PARA PUBLICACIÓN.** Preparados el 5 de diciembre de 2026. No se asigna versión legal ni fecha de entrada en vigor de producción. El fundador y el asesor jurídico deben confirmar identidad del operador, territorios, reembolsos/comisiones, responsabilidad, obligaciones contractuales sobre datos y aceptación/avisos futuros. No se eligen implícitamente arbitraje, foro exclusivo, límite monetario de responsabilidad, política comercial de reembolsos ni prioridad del inglés. La adenda futura identificada por separado no está activa. Versión complementaria: [Términos propuestos en inglés](scrub-terms-of-service-proposed-en-dec-2026.md).
+> **SOLO PARA REVISIÓN — NO VIGENTE; PUBLICACIÓN NO AUTORIZADA.** Actualizado el 5 de diciembre de 2026. Las direcciones L01–L05 están aprobadas: Scrubadub Solutions LLC / marca SCRUB, enfoque inicial en clientes de EE. UU., reembolsos discrecionales de suscripción caso por caso con derechos obligatorios, conservación indefinida cualificada de empresas inactivas, publicación EN/ES equivalente y activación jurídica/técnica coordinada. La revisión final debe resolver dirección postal de avisos, jurisdicción/avisos/aceptación aplicables, comisiones y requisitos contractuales. No se ha asignado versión ni fecha de vigencia de producción. La adenda futura sigue inactiva. Versión complementaria: [propuesta en inglés](scrub-terms-of-service-proposed-en-dec-2026.md).
 
-Estos Términos rigen SCRUB (powered by Scrubadub Solutions) («SCRUB», «nosotros»), incluidos sus sitios web y software operativo (el «Servicio»). Debes tener autoridad para aceptar las condiciones aplicables por ti o la empresa que representas. La versión publicada definitiva y el proceso de aceptación necesario identificarán cuándo se aplican; este borrador no obliga a nadie ni sustituye acuerdos históricos.
+Estos Términos rigen los servicios prestados por Scrubadub Solutions LLC bajo la marca de software SCRUB («SCRUB», «nosotros»), incluidos sus sitios web y software operativo (el «Servicio»). Debes tener autoridad para aceptar las condiciones aplicables por ti o la empresa que representas. La versión publicada y el proceso de aceptación aplicable identifican cuándo se aplican; esta propuesta no está vigente ni sustituye acuerdos históricos. Nuestro enfoque inicial son empresas en Estados Unidos; esto no elimina derechos obligatorios aplicables.
 
 SCRUB ofrece software, no los servicios de limpieza de las empresas que lo usan. Las empresas de limpieza siguen siendo responsables de sus servicios, personal, relaciones con clientes, acceso a propiedades y obligaciones con trabajadores, clientes y socios. SCRUB no se convierte en parte de cada acuerdo, relación laboral u obligación financiera registrada en el software.
 
@@ -32,7 +32,7 @@ Una suscripción a SCRUB paga el uso elegible del software. Las facturas de clie
 
 Stripe procesa los pagos correspondientes. Los comerciantes conectados deben completar la verificación comercial/de identidad requerida y cumplir las condiciones de capacidad y cuenta de Stripe. Los proveedores tienen sus propios términos, comisiones y procesos de disputas/reembolsos, incluidos los [términos de Stripe](https://stripe.com/legal). En los flujos previstos, las credenciales completas de tarjeta se introducen ante Stripe, no se almacenan como registros de la aplicación SCRUB. No introduzcas credenciales de pago en campos ordinarios.
 
-Las comisiones de plataforma/procesamiento aplicables deben revisarse en el flujo de transacción correspondiente antes de autorizar. Estos Términos no crean una comisión universal de $2 ni una tabla nueva de comisiones. La disponibilidad de pagos puede depender de verificación, configuración y funciones habilitadas. Cambiar, restringir o cerrar una suscripción no condona por sí solo facturas, compensaciones u otras obligaciones legítimas existentes.
+Las comisiones de plataforma/procesamiento aplicables deben revisarse en el flujo de transacción correspondiente antes de autorizar. Cuando se habilite por separado la función compatible de cobro directo de facturas de clientes en línea de SCRUB, la comisión de aplicación de plataforma actual es $0 para totales inferiores a $30 USD y $2 USD para totales de $30 USD o más. Se retiene de los ingresos del comerciante de la empresa, sin añadirse como recargo separado al cliente en ese flujo; las comisiones de procesamiento de Stripe son independientes y dependen del acuerdo real del comerciante. No es una comisión universal de liquidaciones ni una tabla nueva. La disponibilidad de pagos puede depender de verificación, configuración y funciones habilitadas. Cambiar, restringir o cerrar una suscripción no condona por sí solo facturas, compensaciones u otras obligaciones legítimas existentes.
 
 ### Facturación, ofertas actuales y cancelación
 
@@ -48,13 +48,13 @@ Stripe gestiona el cobro y los reintentos configurados. No prometemos una cantid
 
 Los límites de funciones y capacidad se aplican a las acciones compatibles. No se promete bajar de plan como opción autónoma del portal; cambiar de plan no elimina registros, desactiva trabajadores, crea trabajo pendiente ni concede derechos de prorrateo/reembolso automáticamente. Revisa capacidad, controles disponibles y condiciones confirmadas del proveedor antes de cambiar; contacta a soporte si no existe una vía compatible.
 
-**Cancelar la renovación no promete por sí solo reembolsar un cobro existente.** Contacta a soporte por errores de facturación o solicitudes de reembolso. No se afectan los derechos obligatorios aplicables ni ofertas expresamente aprobadas. Este borrador no crea una garantía discrecional de reembolso ni adopta una prohibición general de reembolsos; las condiciones comerciales deben aprobarse y presentarse claramente antes de publicación/compra cuando corresponda.
+**Las solicitudes discrecionales de reembolso de suscripción se consideran caso por caso.** Contacta a soporte por errores de facturación o solicitudes de reembolso. Cancelar no garantiza automáticamente un reembolso y no aplicamos una prohibición general de reembolsos. No se afectan los derechos obligatorios ni las ofertas expresamente aprobadas. Esta política de suscripción no decide reembolsos de pagos de clientes a la empresa de limpieza, relación independiente sujeta a derechos aplicables.
 
 Stripe gestiona cobros/reintentos/recibos en sus flujos. SCRUB proporciona comunicaciones específicas de cuenta y transacciones donde estén habilitadas; el marketing es independiente. No se garantiza entrega. Un mensaje ausente, tardío o duplicado no modifica por sí solo el pago real, autoriza otro cobro ni amplía un plazo de elegibilidad. No dependas solo del correo para cancelar o revisar próximos cobros.
 
 ## 5. Propiedad intelectual y contenido del cliente
 
-La tecnología, marca y materiales de SCRUB pertenecen o están licenciados a Scrubadub Solutions; estos Términos no transfieren su propiedad. Salvo uso autorizado o derechos legales aplicables, no los copies, distribuyas ni explotes sin permiso.
+La tecnología, marca y materiales de SCRUB pertenecen o están licenciados a Scrubadub Solutions LLC; estos Términos no transfieren su propiedad. Salvo uso autorizado o derechos legales aplicables, no los copies, distribuyas ni explotes sin permiso.
 
 Conservas tus derechos sobre el contenido que proporciones y debes tener autoridad para hacerlo. Concedes a SCRUB solo el permiso necesario para alojarlo, procesarlo, transmitirlo y mostrarlo al prestar y apoyar el Servicio, seguir instrucciones autorizadas de publicación/intercambio y cumplir obligaciones de conservación. No es una licencia general de publicidad ajena ni entrenamiento de IA. El permiso de conservar/tratar información preservada lícitamente puede continuar mientras sea necesario para esos fines después de la inactividad, sujeto a la Política de Privacidad y la ley.
 
@@ -66,11 +66,11 @@ El Servicio depende de acceso a red, alojamiento, pagos, correo, calendarios y o
 
 En la medida permitida por la ley, el Servicio se proporciona «tal cual» y «según disponibilidad», sin prometer disponibilidad ininterrumpida, idoneidad particular, exactitud perfecta, resultados de limpieza ni resultados comerciales/financieros. No se garantiza contractualmente al cliente tiempo de recuperación, cobertura de copias o pérdida máxima de datos. Los objetivos internos de recuperación no son compromisos de nivel de servicio.
 
-Hasta el máximo permitido por ley, SCRUB, sus directivos, empleados y afiliados no responden por daños indirectos, incidentales, especiales, consecuentes o punitivos ni pérdida de beneficios/ingresos por uso del Servicio. Nada excluye responsabilidades o remedios irrenunciables ni anula protecciones obligatorias del consumidor. No se propone un límite monetario total en este borrador; el asesor jurídico debe revisar exigibilidad y alcance apropiado.
+Hasta el máximo permitido por ley, SCRUB, sus directivos, empleados y afiliados no responden por daños indirectos, incidentales, especiales, consecuentes o punitivos ni pérdida de beneficios/ingresos por uso del Servicio. Nada excluye responsabilidades o remedios irrenunciables ni anula protecciones obligatorias del consumidor. Estos Términos no establecen un límite monetario total.
 
 ## 7. Reclamaciones de terceros e indemnización
 
-En la medida permitida por la ley, aceptas indemnizar a Scrubadub Solutions por reclamaciones de terceros derivadas de tu uso ilícito, contenido/intercambio no autorizado o infracción de estos Términos, en la medida atribuible a ti. No exige indemnizar la propia responsabilidad de SCRUB cuando sea ilícito. El alcance definitivo, procedimiento de defensa y aplicación a empresas frente a usuarios individuales requieren aprobación jurídica antes de publicación.
+En la medida permitida por la ley, aceptas indemnizar a Scrubadub Solutions LLC por reclamaciones de terceros derivadas de tu uso ilícito, contenido/intercambio no autorizado o infracción de estos Términos, en la medida atribuible a ti. No exige indemnizar la propia responsabilidad de SCRUB cuando sea ilícito. No se afectan las protecciones obligatorias aplicables.
 
 ## 8. Suspensión, terminación y registros conservados
 
@@ -82,17 +82,17 @@ La inactividad por sí sola no elimina registros de la empresa. La política apr
 
 ## 9. Cambios de términos y precios
 
-Las actualizaciones aprobadas identificarán versión y fecha de vigencia. Usaremos avisos adecuados para cambios sustanciales y aceptación/autorización adicional donde se exija. Un cambio de precio debe informarse mediante un proceso apropiado antes de aplicarse; esta revisión no establece un plazo no aprobado ni autoriza cambios silenciosos a cobros aceptados.
+Las actualizaciones identifican versión y fecha de vigencia. No aplicaremos cambios sustanciales antes de cumplir los requisitos aplicables de aviso previo y aceptación o autorización. Un cambio de precio debe informarse mediante un proceso apropiado antes de aplicarse; no cambiamos silenciosamente cobros aceptados.
 
 Las aceptaciones históricas y el texto al que remiten siguen siendo evidencia histórica. Continuar usando el Servicio no sustituye el consentimiento afirmativo de cobros recurrentes ni otra aceptación exigida por ley. Las versiones lingüísticas deben comunicar derechos y obligaciones equivalentes; ningún idioma prevalece automáticamente salvo disposición revisada por separado.
 
 ## 10. Ley aplicable y disputas
 
-Sujeto a protecciones obligatorias, estos Términos conservan la elección existente de la ley de Florida, Estados Unidos, sin sus reglas de conflicto de leyes. No elimina derechos irrenunciables. Contacta a soporte para plantear una inquietud; hacerlo no es renuncia obligatoria, acuerdo de arbitraje ni condición para ejercer derechos. No se introduce foro exclusivo ni arbitraje obligatorio; el asesor jurídico debe revisar aplicación transfronteriza y por estado del cliente.
+Sujeto a protecciones obligatorias, estos Términos conservan la elección existente de la ley de Florida, Estados Unidos, sin sus reglas de conflicto de leyes. No elimina derechos irrenunciables. Contacta a soporte para plantear una inquietud; hacerlo no es renuncia obligatoria, acuerdo de arbitraje ni condición para ejercer derechos. Estos Términos no introducen foro exclusivo ni arbitraje obligatorio.
 
 ## 11. Contacto
 
-SCRUB (powered by Scrubadub Solutions): **scrubadubsolutionsllc@gmail.com**. La publicación final debe confirmar entidad legal contratante y dirección/datos de avisos necesarios. No envíes contraseñas, credenciales de pago ni información sensible innecesaria a este correo.
+SCRUB (powered by Scrubadub Solutions LLC): **scrubadubsolutionsllc@gmail.com**. Dirección postal de avisos legales: **[CONFIRMAR DIRECCIÓN ACTUAL ADECUADA ANTES DE PUBLICAR]**. Deben verificarse los datos adicionales necesarios antes de publicar. No envíes contraseñas, credenciales de pago ni información sensible innecesaria a este correo.
 
 ## Adenda de vigencia futura de Subscription Reliability V1 — no activa hoy
 
