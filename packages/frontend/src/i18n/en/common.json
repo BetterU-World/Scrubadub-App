@@ -12,7 +12,7 @@
     "jobs": "Review jobs",
     "deadline": "Verified date:",
     "gracePolicy": "New operational work remains available during verified grace. If eligibility has not recovered by this deadline, new work becomes unavailable; retained history, eligible existing work and legitimate financial obligations remain supported.",
-    "shadowPolicy": "Strict subscription restrictions are not currently enabled. This notice describes verified billing evidence and does not claim that operational access has been suspended.",
+    "shadowPolicy": "Review billing for payment and recovery options.",
     "scheduledComplimentary": "Automatic paid renewal is scheduled to end. Your current complimentary access remains available; this cancellation does not end that entitlement.",
     "states": {
       "grace": {
@@ -36,8 +36,8 @@
         "body": "New operations and public microsites are unavailable. Your saved business records and configuration remain associated with your account. Authorized history, eligible existing work and legitimate financial obligations remain supported."
       },
       "unresolved": {
-        "title": "Billing verification is needed",
-        "body": "We cannot confirm the subscription evidence yet. Verify billing or contact support. Verification does not grant new access or remove your existing record permissions."
+        "title": "Review your billing status",
+        "body": "We couldn’t confirm your billing status. Review billing or contact SCRUB support for help."
       },
       "unavailable": {
         "title": "Review your account access",

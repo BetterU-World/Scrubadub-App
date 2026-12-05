@@ -43,7 +43,6 @@ export function OwnerSubscriptionNotice({ guidance, recoveryPage = false }: { gu
     {date && <p className="mt-2 font-medium">{t("subscriptionGuidance.deadline")} <time dateTime={new Date(guidance.deadlineAt!).toISOString()}>{date} ({zone})</time></p>}
     {["grace", "approaching"].includes(guidance.kind) && <p className="mt-2">{t(guidance.enforced ? "subscriptionGuidance.gracePolicy" : "subscriptionGuidance.shadowPolicy")}</p>}
     {guidance.kind === "unresolved" && guidance.enforced && <p className="mt-2">{t("subscriptionGuidance.unresolvedRestricted")}</p>}
-    {guidance.kind === "unresolved" && !guidance.enforced && <p className="mt-2">{t("subscriptionGuidance.shadowPolicy")}</p>}
     {!recoveryPage && <Link href="/billing/recovery" className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-primary-700 px-4 font-medium text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{t("restrictedWorkspace.billing")}</Link>}
   </aside>;
 }

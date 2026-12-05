@@ -13,8 +13,23 @@ export type OwnerGuidance = Infer<typeof ownerGuidance>;
 export function subscriptionGuidance(company: Doc<"companies">, eligibility: Awaited<ReturnType<typeof companySubscriptionEligibility>>): OwnerGuidance {
   const now = eligibility.serverNow;
   const end = company.subscriptionCancelAt ?? (company.cancelAtPeriodEnd ? storedSubscriptionPeriodEndMs(company.currentPeriodEnd) : undefined);
+  const trialEnd = company.subscriptionStatus === "trialing"
+    ? company.subscriptionTrialEnd ?? storedSubscriptionPeriodEndMs(company.currentPeriodEnd) : undefined;
+  // Missing rollout verification is an admin concern, not a request to purchase again.
+  // Keep canonical eligibility unchanged and retain every established action/review condition.
+  const legacyVerificationOnly = eligibility.state === "unresolved" && eligibility.reason === "billing_evidence_required" &&
+    company.subscriptionIdentityState === undefined && !!company.stripeCustomerId && !!company.stripeSubscriptionId &&
+    ["active", "trialing"].includes(company.subscriptionStatus ?? "") && !eligibility.enforced &&
+    eligibility.effectiveAllowsOperations && eligibility.workspaceAccessAllowed &&
+    eligibility.delinquencyStartedAt === null && !company.subscriptionDelinquencyUncertain &&
+    eligibility.restrictionAt === null && !eligibility.cancellationScheduled &&
+    (trialEnd === undefined || trialEnd > now);
   let kind: OwnerGuidance["kind"] = "none", deadlineAt: number | null = null, nextEvaluationAt = eligibility.nextEvaluationAt;
-  if (eligibility.state === "unresolved") kind = "unresolved";
+  if (eligibility.state === "unresolved") {
+    kind = legacyVerificationOnly ? "none" : "unresolved";
+    // Reuse the existing deadline refresh; quiet presentation must not outlive a known trial boundary.
+    if (legacyVerificationOnly && trialEnd !== undefined) nextEvaluationAt = Math.min(nextEvaluationAt ?? Infinity, trialEnd);
+  }
   else if (eligibility.enforced && !eligibility.allowsOperations) {
     kind = eligibility.restrictionAt !== null && ["scheduled_subscription_ended", "stripe_canceled"].includes(eligibility.reason) ? "ended" : "restricted";
     deadlineAt = eligibility.restrictionAt;

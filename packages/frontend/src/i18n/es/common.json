@@ -12,7 +12,7 @@
     "jobs": "Revisar trabajos",
     "deadline": "Fecha verificada:",
     "gracePolicy": "Las nuevas operaciones siguen disponibles durante el período de gracia verificado. Si no se recupera la elegibilidad antes de esta fecha, no se podrán iniciar nuevas operaciones; se mantienen el historial autorizado, el trabajo existente elegible y las obligaciones financieras legítimas.",
-    "shadowPolicy": "Las restricciones estrictas de suscripción no están habilitadas actualmente. Este aviso describe evidencia de facturación verificada y no afirma que el acceso operativo esté suspendido.",
+    "shadowPolicy": "Revisa la facturación para ver las opciones de pago y recuperación.",
     "scheduledComplimentary": "La renovación de pago automática está programada para terminar. Tu acceso de cortesía actual sigue disponible; esta cancelación no termina ese beneficio.",
     "states": {
       "grace": {
@@ -36,8 +36,8 @@
         "body": "Las nuevas operaciones y los micrositios públicos no están disponibles. Los registros y la configuración guardada de tu empresa siguen asociados a tu cuenta. Se mantienen el historial autorizado, el trabajo existente elegible y las obligaciones financieras legítimas."
       },
       "unresolved": {
-        "title": "Se necesita verificar la facturación",
-        "body": "Aún no podemos confirmar la evidencia de la suscripción. Verifica la facturación o contacta a soporte. La verificación no concede acceso nuevo ni elimina tus permisos sobre registros existentes."
+        "title": "Revisa el estado de tu facturación",
+        "body": "No pudimos confirmar el estado de tu facturación. Revísala o contacta al soporte de SCRUB para recibir ayuda."
       },
       "unavailable": {
         "title": "Revisa el acceso a tu cuenta",
