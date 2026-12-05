@@ -236,10 +236,11 @@ describe("real App staff-auth boundary wiring", () => {
     expect(getStaffSessionToken()).toBe("synthetic-new-session");
   });
 
-  it("keeps unrelated billing errors visible and does not expire a valid session", async () => {
+  it("shows neutral billing failures without exposing details or expiring a valid session", async () => {
     setStaffSessionToken("synthetic-session"); failure = new Error("Billing unavailable");
     await mount("/jobs");
-    expect(host.textContent).toContain("Billing unavailable");
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("An unexpected error occurred");
+    expect(host.textContent).not.toContain("Billing unavailable");
     expect(host.querySelector('[data-testid="staff-sign-in"]')).toBeNull();
     expect(getStaffSessionToken()).toBe("synthetic-session");
   });

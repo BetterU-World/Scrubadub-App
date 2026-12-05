@@ -204,7 +204,8 @@ describe("real client routes and entry forms", () => {
   it("does not classify relationship authorization failures as expired sessions", async () => {
     setClientSessionToken("synthetic-client"); accountError = new Error("Client relationship access required");
     await mount("/client/account");
-    expect(host.textContent).toContain("Client relationship access required");
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+    expect(host.textContent).not.toContain("Client relationship access required");
     expect(getClientSessionToken()).toBe("synthetic-client");
     expect(getStaffSessionToken()).toBe("synthetic-staff");
   });

@@ -1,5 +1,5 @@
 {
-  "recordedAt": "2026-12-04T22:20:32.940Z",
+  "recordedAt": "2026-12-05T08:24:07.100Z",
   "scope": "Synthetic isolated certification; not production release approval",
   "base": "6b59a992d31548899f95260ca0423649c8a80204",
   "recommendation": "NO-GO",
@@ -206,12 +206,14 @@
     }
   ],
   "mail": {
-    "approvedAttemptCap": 30,
-    "actualAttempts": 21,
-    "uniqueAccepted": 20,
-    "providerReportedDelivered": 20,
-    "manualInboxInspection": false,
-    "fullLifecycleDispatchCertified": false
+    "cumulativeAttempts": 28,
+    "authorizedCap": 30,
+    "remaining": 2,
+    "uniqueProviderDelivered": 26,
+    "originalUniqueFounderReceiptConfirmed": 20,
+    "newUniqueHumanReviewPending": 6,
+    "replacementCredentialRemovedAndRevoked": true,
+    "noFurtherSendsPlanned": true
   },
   "restore": {
     "observedAt": "2026-12-04T22:13:13.275Z",
@@ -384,6 +386,300 @@
     }
   ],
   "limits": [
+    "actual elapsed observation",
+    "production backup coverage/retention/access and RPO/RTO verification",
+    "live retry/email/portal/winner and hosting configuration verification",
+    "fresh account classification and separately approved persistence",
+    "exact reviewed coordinated release approval"
+  ],
+  "validation": {
+    "fullLocal": {
+      "passed": 2979,
+      "skipped": 1,
+      "passingFiles": 280,
+      "skippedFiles": 1,
+      "seconds": 461.83,
+      "workers": 2
+    },
+    "bothTypechecks": "passed",
+    "safeFrontendBuild": "passed",
+    "whitespace": "passed",
+    "githubCi": "Exact final head run to be verified and recorded in PR 354; not assumed from older runs",
+    "sourceFrozenAfterLocalGate": true
+  },
+  "quiesced": {
+    "observedAt": "2026-12-05T08:23:33.246Z",
+    "deployment": "hushed-ant-607",
+    "externalKill": true,
+    "previewCronOptOut": true,
+    "subscriptionGatesOff": true,
+    "mailDisabled": true,
+    "providerCredentialsRemoved": true,
+    "onlyNewIsolatedTestEndpointsDisabled": 1,
+    "syntheticRecordsRetained": true,
+    "actualMailAttempts": 28,
+    "verifiedAfterPush": "2026-12-05T08:25:02.398Z",
+    "verifiedGates": {
+      "externalKill": true,
+      "previewCronOptOut": true,
+      "strictOff": true,
+      "reconcileOff": true,
+      "mailOff": true,
+      "credentialsAbsent": true
+    }
+  },
+  "historicalRecordedAt": "2026-12-04T22:20:32.940Z",
+  "currentSection": "Phase 6 ledger §10; previous top-level scenario/validation/quiescence fields are historical snapshots",
+  "finalCertification": {
+    "recordedAt": "2026-12-05T08:24:07.100Z",
+    "founderDecisions": {
+      "approved": [
+        "D01",
+        "D02",
+        "D03",
+        "D04",
+        "D05",
+        "D06",
+        "D07",
+        "D08"
+      ],
+      "D06TargetsOnly": {
+        "rpoHours": 24,
+        "criticalRtoHours": 24
+      },
+      "productionActivationAuthorized": false
+    },
+    "corrections": {
+      "reactivationHandoff": "Fresh signed replacement intent retained before reconciliation; canonical identity and restriction evidence remain mandatory",
+      "neutralFallback": "EN/ES accessible shared alert omits raw exceptions; Sentry and session protections preserved"
+    },
+    "focused": {
+      "reactivationAndRecoveryAndNotices": 92,
+      "authAndFallback": 90
+    },
+    "mail": {
+      "cumulativeAttempts": 28,
+      "authorizedCap": 30,
+      "remaining": 2,
+      "uniqueProviderDelivered": 26,
+      "originalUniqueFounderReceiptConfirmed": 20,
+      "newUniqueHumanReviewPending": 6,
+      "replacementCredentialRemovedAndRevoked": true,
+      "noFurtherSendsPlanned": true
+    },
+    "connect": {
+      "observedAt": "2026-12-05T08:21:34.154Z",
+      "testOnly": true,
+      "existingMerchantReused": true,
+      "agreementAccepted": true,
+      "refreshed": true,
+      "pendingActivated": true,
+      "merchantArchitecture": "merchant_direct_v2",
+      "testCheckoutCreated": true,
+      "checkoutPaid": true,
+      "amountMinor": 100,
+      "currency": "usd",
+      "directMerchantCharge": true,
+      "refundSucceeded": true,
+      "fullyRefunded": true,
+      "subscriptionProjection": {
+        "storedStatus": "active",
+        "providerSubscriptionPresent": true
+      },
+      "noResendAttempt": true,
+      "existingRestoredPlatformIdentityPreserved": true,
+      "identityComparison": "Compared with previously recorded restored subscription, not an assumption that the company has no subscription"
+    },
+    "production": {
+      "rawRowsPersisted": false,
+      "companies": 13,
+      "jobs": 41,
+      "walkthroughs": 9,
+      "explicitComplimentaryCompanies": 1,
+      "inFlightJobs": 4,
+      "allInFlightExplicitlyComplimentary": true,
+      "inFlightNonComplimentary": 0,
+      "linkedCustomersInspected": 11,
+      "nonterminalActive": 4,
+      "nonterminalTrial": 1,
+      "linkedWithoutNonterminal": 6,
+      "unlinkedCompanies": 2,
+      "trialHistories": 7,
+      "canonicalPersistenceAuthorized": false
+    },
+    "elapsed": {
+      "originalT0": 1796419360000,
+      "originalGraceDeadline": 1796678560000,
+      "real48hObserved": false,
+      "real72hObserved": false,
+      "originalUnpaidEpisodeRetained": true
+    },
+    "quiesced": {
+      "observedAt": "2026-12-05T08:23:33.246Z",
+      "deployment": "hushed-ant-607",
+      "externalKill": true,
+      "previewCronOptOut": true,
+      "subscriptionGatesOff": true,
+      "mailDisabled": true,
+      "providerCredentialsRemoved": true,
+      "onlyNewIsolatedTestEndpointsDisabled": 1,
+      "syntheticRecordsRetained": true,
+      "actualMailAttempts": 28,
+      "verifiedAfterPush": "2026-12-05T08:25:02.398Z",
+      "verifiedGates": {
+        "externalKill": true,
+        "previewCronOptOut": true,
+        "strictOff": true,
+        "reconcileOff": true,
+        "mailOff": true,
+        "credentialsAbsent": true
+      }
+    },
+    "recommendation": "NO-GO",
+    "remainingGates": [
+      "actual elapsed observation",
+      "production backup coverage/retention/access and RPO/RTO verification",
+      "live retry/email/portal/winner and hosting configuration verification",
+      "fresh account classification and separately approved persistence",
+      "exact reviewed coordinated release approval"
+    ],
+    "artifacts": [
+      {
+        "localPath": "tmp/phase6-final-hosted-checkout-results.json",
+        "sha256": "b110b982d8758652ab77ad8f9b777d55cbfe024d23c5084baabf7ca6f271dc74"
+      },
+      {
+        "localPath": "tmp/phase6-final-lifecycle-results.json",
+        "sha256": "c8113332c60a4fc9dbcfe111b9788933d30e407caf1b1cbd051da2d50a6727e4"
+      },
+      {
+        "localPath": "tmp/phase6-final-uncertainty-results.json",
+        "sha256": "0db7fa8dfdf20fdb99f67162e5de5cf73d40d96d121d81538ba98caf9791d64a"
+      },
+      {
+        "localPath": "tmp/phase6-final-provider-recovery-results.json",
+        "sha256": "de41c6bbe693e4732c36385a11e0fd2ac81bc0e07679356a2930b9af4d016211"
+      },
+      {
+        "localPath": "tmp/phase6-final-connect-results.json",
+        "sha256": "6ebaf054c91c720af397dd9e54967a394c5252a3bc04b46fb8f964e2df34c265"
+      },
+      {
+        "localPath": "tmp/phase6-final-mail-attempts.json",
+        "sha256": "f20ba2b24453d60338fe90665bfc52adb99152ac892c8a7b6a55468e48e35e46"
+      },
+      {
+        "localPath": "tmp/phase6-final-mail-delivery.json",
+        "sha256": "84bdeb903f996a2a226fa33c215749a72a503bfdff2eb48af560fb369db9a7a6"
+      },
+      {
+        "localPath": "tmp/phase6-final-production-work-disposition.json",
+        "sha256": "460e32b1290807584530491b7d4d2878992bc7488bbf9162f224b05b045d6f42"
+      },
+      {
+        "localPath": "tmp/phase6-production-classification-summary.json",
+        "sha256": "29cfa38bd8602b7d29bd0b31d802c1b286668cc9d395158f444cf356758b9494"
+      },
+      {
+        "localPath": "tmp/phase6-production-provider-classification.json",
+        "sha256": "95e4bcac5fff82dc9a9cb8df3c00c0e11381d0f14dcc86a266f4fc7b5b95a847"
+      },
+      {
+        "localPath": "tmp/phase6-production-backup-readiness.json",
+        "sha256": "e79fca55fa8fb6bd21f211ce869bb99034b8fac03f233bf28641004a90bd93b9"
+      },
+      {
+        "localPath": "tmp/phase6-final-resend-key-metadata.json",
+        "sha256": "2278f6abd753bd3348128f80a3eab0a0dd588743ff1d2741150d8919189b07ad"
+      },
+      {
+        "localPath": "tmp/phase6-quiesced.json",
+        "sha256": "0cc6ce492a14c2219fcb07d060466a7f3f876b1a8660655b927441e380a65376"
+      },
+      {
+        "localPath": "tmp/phase6-resumed-auth-focused.log",
+        "sha256": "0bd084d6ac724b0034e42465c5b499a05a5093eea801743fbe3c03ab739c172b"
+      },
+      {
+        "localPath": "tmp/phase6-resumed-final-regression.log",
+        "sha256": "38bd23250678a5f2ac1490c74cc7e32792c8f646b83420208ea38a9734a4d9e8"
+      },
+      {
+        "localPath": "tmp/phase6-resumed-final-typecheck.log",
+        "sha256": "005e42f1cf15f7a5b9d2d329850cffe65ebacd68eeec56604277909d34a19300"
+      },
+      {
+        "localPath": "tmp/phase6-resumed-final-build.log",
+        "sha256": "bb4c91d05463fbf98fb878ea2dabed886331b26677116aa470cfb8286813f778"
+      },
+      {
+        "localPath": "tmp/phase6-final-browser-results.json",
+        "sha256": "033b093d80cadf6e2aed1f2696168b3f03481b16bf1c31efcd595841d8638736"
+      }
+    ],
+    "sourceFiles": [
+      {
+        "path": "convex/lib/subscriptionCommunications.ts",
+        "sha256": "07c361bd9eabc4833cf493a68c33ac69e8e134b645b72aaa870e959efa30d66e"
+      },
+      {
+        "path": "convex/mutations/billing.ts",
+        "sha256": "9a7254992a59cec40939909708c28c63eb829d875674a73c650729da5bd3dd55"
+      },
+      {
+        "path": "convex/subscriptionNotices.ts",
+        "sha256": "be4939da79c8117895649940765245b95ffa37ed41cc3f1e97d5d4afbde9e5f5"
+      },
+      {
+        "path": "convex/lib/__tests__/subscriptionReactivationRace.test.ts",
+        "sha256": "4015a56d2d3d1b00cbf014ec46e9942d73138fdba7207e636a37a2c4c35734d1"
+      },
+      {
+        "path": "packages/frontend/src/components/shared/ErrorBoundary.tsx",
+        "sha256": "1b4b8c6f879188988226a647a2c9e609ffbfddd0c91e067d430706826127c095"
+      },
+      {
+        "path": "packages/frontend/src/components/shared/ErrorBoundary.test.ts",
+        "sha256": "eeb9480225ef57f68d72fed5a12c18cd0d2458b67167d22f83ab904826abf90f"
+      },
+      {
+        "path": "packages/frontend/src/StaffAuthApp.test.ts",
+        "sha256": "1360808f4dcc99d5c5462783e495f7f281b9037437b542196a9bed6e3659c71d"
+      },
+      {
+        "path": "packages/frontend/src/ClientAuthApp.test.ts",
+        "sha256": "4685d9c85accbd5260effa0f44ef8c00c675e8418c8f1cab2fa8a5e131d2d39b"
+      },
+      {
+        "path": "packages/frontend/src/hooks/staffSessionRecovery.test.ts",
+        "sha256": "62861ffb15b3266083cfb6986f17223439176a44ff4da4d69d5e82edf523021b"
+      },
+      {
+        "path": "packages/frontend/src/hooks/clientSessionRecovery.test.ts",
+        "sha256": "42c2a8ac886522f50eff57bbd27848646f465b895ae02a2956355b295ec620a6"
+      },
+      {
+        "path": "packages/frontend/src/i18n/en/common.json",
+        "sha256": "ff40faaad78d44439c31af984c2be85c928a17181253561e5c7a89cfb55e0986"
+      },
+      {
+        "path": "packages/frontend/src/i18n/es/common.json",
+        "sha256": "9e7c54bf84d6a86055232320e509d971b3f234a2b90bf523b698a0f1ef5d6123"
+      }
+    ]
+  },
+  "historicalMail": {
+    "approvedAttemptCap": 30,
+    "actualAttempts": 21,
+    "uniqueAccepted": 20,
+    "providerReportedDelivered": 20,
+    "manualInboxInspection": false,
+    "fullLifecycleDispatchCertified": false,
+    "founderConfirmedInboxReceipt": 20,
+    "detailedContentLocalizationLinkInspection": false,
+    "remainingAuthorizedAttempts": 9
+  },
+  "historicalLimits": [
     "Controlled-clock projection tests are not real elapsed-time or scheduler proof",
     "Browser/mobile and hosted Checkout/portal completion not certified",
     "No actual lifecycle outbox rows delivered; mail used production renderer/transport with isolated guard",
@@ -391,7 +687,7 @@
     "Connect financial collection/refund/dispute and production backup coverage remain unverified",
     "Founder decisions D01-D08 remain unapproved"
   ],
-  "validation": {
+  "historicalValidation": {
     "runtimeCommit": "d289ade6a26387d82f42c97e514d28aa0c79bfdb",
     "focusedPassed": 84,
     "fullLocal": {
@@ -422,7 +718,7 @@
       "safeFrontendBuild": "passed"
     }
   },
-  "quiesced": {
+  "historicalQuiescence": {
     "observedAt": "2026-12-04T22:17:27.120Z",
     "deployment": "hushed-ant-607",
     "externalKill": true,

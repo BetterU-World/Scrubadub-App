@@ -63,7 +63,9 @@ export const reconcile = internalMutation({
       else if (existing.status === "pending" && existing.attempts === 0) await ctx.db.patch(existing._id, { fingerprint, updatedAt: now });
     }
     if (company?.pendingSubscriptionNoticeSignals?.length) {
-      const remaining = company.pendingSubscriptionNoticeSignals.filter(item => !handledSignals.has(item.semanticKey) && item.semanticKey.startsWith(company._id + ":" + snapshot.subscriptionId + ":") && lifecyclePlans(item).some(plan => plan.expiresAt > now));
+      // A refresh already queued for the old identity must not consume a live replacement handoff.
+      // Generation above still requires the canonical company/subscription prefix and applicability.
+      const remaining = company.pendingSubscriptionNoticeSignals.filter(item => !handledSignals.has(item.semanticKey) && lifecyclePlans(item).some(plan => plan.expiresAt > now));
       if (remaining.length !== company.pendingSubscriptionNoticeSignals.length) await ctx.db.patch(company._id, { pendingSubscriptionNoticeSignals: remaining.length ? remaining : undefined });
     }
     return null;

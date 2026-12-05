@@ -198,7 +198,8 @@ describe("mounted Client Portal session recovery", () => {
     setClientSessionToken("synthetic-client"); protectedError = new Error("Document service unavailable"); await render();
     expect(getClientSessionToken()).toBe("synthetic-client");
     expect(getStaffSessionToken()).toBe("synthetic-staff");
-    expect(host.textContent).toContain("Document service unavailable");
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+    expect(host.textContent).not.toContain("Document service unavailable");
     expect(mocks.navigate).not.toHaveBeenCalled();
     expect(mocks.capture).toHaveBeenCalled();
   });
