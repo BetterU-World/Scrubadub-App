@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { checkoutDocument, checkoutPlan, LEASE_MS, trialHistory } from "./lib/subscriptionRecoveryModel";
 import { companySubscriptionEligibility } from "./lib/subscriptionGating";
 import { hasComplimentarySubscription } from "./lib/platformEntitlements";
+import { checkoutLegalReferences } from "./lib/legalModel";
 
 async function ownerCompany(ctx: Parameters<typeof companySubscriptionEligibility>[0], ownerId: import("./_generated/dataModel").Id<"users">) {
   const owner = await ctx.db.get(ownerId);
@@ -34,6 +35,7 @@ export const context = internalQuery({
 
 export const reserve = internalMutation({
   args: { ownerId: v.id("users"), plan: checkoutPlan, priceId: v.string(), fingerprint: v.string(), termsVersion: v.string(), token: v.string(),
+    legalReferences: v.optional(checkoutLegalReferences),
     verifiedCompletedAttemptId: v.optional(v.id("subscriptionCheckoutAttempts")), verifiedRevision: v.optional(v.number()) },
   returns: v.object({ attempt: checkoutDocument, claimed: v.boolean() }),
   handler: async (ctx, args) => {
@@ -54,6 +56,7 @@ export const reserve = internalMutation({
     }
     const id = await ctx.db.insert("subscriptionCheckoutAttempts", { companyId: company._id, ownerId: args.ownerId, ownerEmail: owner.email,
       plan: args.plan, priceId: args.priceId, fingerprint: args.fingerprint, termsVersion: args.termsVersion,
+      ...(args.legalReferences ? { legalReferences: args.legalReferences } : {}),
       status: "reserved", createdAt: now, leaseToken: args.token, leaseUntil: now + LEASE_MS, customerId: company.stripeCustomerId });
     await ctx.db.patch(company._id, { subscriptionCheckoutAttemptId: id, billingRevision: (company.billingRevision ?? 0) + 1 });
     return { attempt: (await ctx.db.get(id))!, claimed: true };
