@@ -24,6 +24,56 @@ async function setup(fields: any = {}) {
   return { t, ...ids, view: (sessionToken = ids.owner.sessionToken) => t.query(api.queries.billing.getCompanySubscription, { companyId: ids.companyId, sessionToken, refreshKey: Date.now() }) };
 }
 describe("Phase 4B server-derived owner guidance and stakeholder privacy", () => {
+  it.each(["active", "trialing"])("keeps missing legacy verification out of the dashboard for permitted %s access, without changing diagnostics", async status => {
+    vi.stubEnv("SCRUB_ENABLE_SUBSCRIPTION_RELIABILITY_V1", "false");
+    const s = await setup({ subscriptionStatus: status, subscriptionIdentityState: undefined, currentPeriodEnd: (T + DAY) / 1000 });
+    await s.t.run(ctx => ctx.db.insert("platformAdmins", { userId: s.owner.userId, active: true, revision: 0, updatedAt: T }));
+    const before = await s.t.run(ctx => ctx.db.get(s.companyId));
+    const view = await s.view();
+    expect(view.eligibility).toMatchObject({ state: "unresolved", reason: "billing_evidence_required", enforced: false,
+      allowsOperations: false, effectiveAllowsOperations: true, workspaceAccessAllowed: true });
+    expect(view.ownerGuidance).toMatchObject({ kind: "none", verifiedAvailable: false, operationsAvailable: true });
+    const diagnostic = await s.t.query(api.adminSubscriptionHealthData.diagnostics, { ...s.owner, companyId: s.companyId });
+    expect(diagnostic?.health).toMatchObject({ state: "unresolved", identity: null, reason: "billing_evidence_required" });
+    expect(await s.t.run(ctx => ctx.db.get(s.companyId))).toEqual(before);
+    await expect(s.view(s.foreign.sessionToken)).rejects.toThrow("Access denied");
+    expect((await s.view(s.manager.sessionToken)).ownerGuidance).toBeNull();
+    vi.stubEnv("SCRUB_ENABLE_SUBSCRIPTION_RELIABILITY_V1", "true");
+    expect((await s.view()).ownerGuidance?.kind).toBe("unresolved");
+  });
+  it("refreshes quiet legacy trial guidance at the known stored boundary, without changing access", async () => {
+    vi.stubEnv("SCRUB_ENABLE_SUBSCRIPTION_RELIABILITY_V1", "false");
+    const s = await setup({ subscriptionStatus: "trialing", subscriptionIdentityState: undefined, currentPeriodEnd: (T + 1000) / 1000 });
+    expect((await s.view()).ownerGuidance).toMatchObject({ kind: "none", nextEvaluationAt: T + 1000, verifiedAvailable: false });
+    vi.setSystemTime(T + 1000);
+    const expired = await s.view();
+    expect(expired.ownerGuidance?.kind).toBe("unresolved");
+    expect(expired.eligibility).toMatchObject({ state: "unresolved", effectiveAllowsOperations: true, workspaceAccessAllowed: true });
+  });
+  it.each([
+    { subscriptionIdentityState: "conflict" },
+    { subscriptionIdentityState: "unresolved" },
+    { stripeCustomerId: undefined },
+    { stripeSubscriptionId: undefined },
+    { subscriptionDelinquencyStartedAt: T - DAY },
+    { subscriptionDelinquencyUncertain: true },
+    { subscriptionRestrictionAt: T - DAY },
+    { cancelAtPeriodEnd: true },
+    { subscriptionCancelAt: T + DAY },
+    { subscriptionStatus: "trialing", subscriptionTrialEnd: T },
+    { subscriptionStatus: "trialing", currentPeriodEnd: T / 1000 },
+    { subscriptionStatus: "past_due", currentPeriodEnd: (T + DAY) / 1000 },
+    { subscriptionStatus: "canceled" },
+  ])("retains billing review for a legacy account with an established action/review condition %j", async fields => {
+    vi.stubEnv("SCRUB_ENABLE_SUBSCRIPTION_RELIABILITY_V1", "false");
+    const s = await setup({ subscriptionIdentityState: undefined, ...fields });
+    expect((await s.view()).ownerGuidance?.kind).toBe("unresolved");
+  });
+  it("keeps genuine verified grace warnings in shadow mode", async () => {
+    vi.stubEnv("SCRUB_ENABLE_SUBSCRIPTION_RELIABILITY_V1", "false");
+    const s = await setup({ subscriptionStatus: "past_due", currentPeriodEnd: (T + DAY) / 1000, subscriptionDelinquencyStartedAt: T - DAY });
+    expect((await s.view()).ownerGuidance).toMatchObject({ kind: "grace", deadlineAt: T + 2 * DAY, enforced: false });
+  });
   it("uses one canonical deadline for grace, approaching and exact restriction transitions", async () => {
     const failed = T - DAY, deadline = failed + 3 * DAY;
     const s = await setup({ subscriptionStatus: "past_due", subscriptionDelinquencyStartedAt: failed });

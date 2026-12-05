@@ -28,6 +28,34 @@ const base: OwnerGuidance = { kind: "none", deadlineAt: null, nextEvaluationAt: 
 async function mount(child: any, restricted = false) {
   await act(async () => root.render(createElement(Router, { hook: memoryLocation({ path: "/jobs" }).hook, children: createElement(WorkspaceRestrictionProvider, { value: { restricted, refreshKey: 7 }, children: child }) })));
 }
+it.each(["en", "es"])("renders concise unresolved review copy without rollout jargon in %s", async language => {
+  await i18n.changeLanguage(language); vi.stubGlobal("innerWidth", 390);
+  await mount(createElement(OwnerSubscriptionNotice, { guidance: { ...base, kind: "unresolved", enforced: false, verifiedAvailable: false } }));
+  expect(host.textContent).toContain(i18n.t("subscriptionGuidance.states.unresolved.body"));
+  expect(host.querySelectorAll("p")).toHaveLength(1);
+  for (const phrase of ["subscription evidence", "record permissions", "Strict subscription", "evidencia de", "restricciones estrictas", "permisos sobre registros"]) expect(host.textContent).not.toContain(phrase);
+  const link = host.querySelector<HTMLAnchorElement>('a[href="/billing/recovery"]')!;
+  link.focus(); expect(document.activeElement).toBe(link); expect(link.className).toContain("min-h-11");
+});
+it.each(["en", "es"])("uses actual legacy projections without a warning, recovery CTA or false restoration in %s", async language => {
+  await i18n.changeLanguage(language); vi.stubGlobal("innerWidth", 390); vi.stubGlobal("crypto", webcrypto);
+  vi.stubEnv("TOKEN_PEPPER", "shadow-browser"); vi.stubEnv("SCRUB_ENABLE_SUBSCRIPTION_RELIABILITY_V1", "false");
+  const now = Date.now(), t = convexTest(schema, modules);
+  const companyId = await t.run(async ctx => {
+    const id = await ctx.db.insert("companies", { name: "Synthetic legacy trial", timezone: "UTC", stripeCustomerId: "cus_fixture", stripeSubscriptionId: "sub_fixture", subscriptionStatus: "trialing", currentPeriodEnd: Math.floor((now + 86400000) / 1000) });
+    const userId = await ctx.db.insert("users", { companyId: id, name: "Owner", email: "", role: "owner", status: "active", passwordHash: "unused" });
+    state.user = { _id: userId, companyId: id, role: "owner" };
+    await ctx.db.insert("authSessions", { principalType: "staff", userId, version: 1, tokenHash: await hashTokenForLookup("verified"), createdAt: now, lastUsedAt: now, expiresAt: now + 86400000, idleExpiresAt: now + 86400000 }); return id;
+  });
+  const view = await t.query(api.queries.billing.getCompanySubscription, { companyId, sessionToken: "verified" });
+  expect(view.eligibility?.state).toBe("unresolved"); expect(view.ownerGuidance).toMatchObject({ kind: "none", verifiedAvailable: false });
+  await mount(createElement(OwnerSubscriptionNotice, { guidance: { ...base, kind: "unresolved", verifiedAvailable: false } }));
+  await mount(createElement(OwnerSubscriptionNotice, { guidance: view.ownerGuidance }));
+  expect(host.textContent).toBe(""); expect(host.querySelector('a[href="/billing/recovery"]')).toBeNull();
+  expect(host.querySelector('[role="status"]')).toBeNull();
+  await mount(createElement(OwnerSubscriptionNotice, { guidance: { ...base } }));
+  expect(host.textContent).toBe("");
+});
 it.each(["grace", "approaching", "restricted", "scheduled", "ended", "unresolved", "unavailable"] as const)("renders actionable owner %s guidance with a verified date and keyboard-accessible recovery", async kind => {
   const deadline = Date.parse("2026-12-07T12:00:00Z");
   await mount(createElement(OwnerSubscriptionNotice, { guidance: { ...base, kind, deadlineAt: deadline, verifiedAvailable: false } }));
