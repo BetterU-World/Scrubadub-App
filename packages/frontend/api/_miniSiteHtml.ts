@@ -15,7 +15,7 @@ const fallbackHeadings = {
   highlights: "Why choose us",
   howItWorks: "How it works",
   addOns: "Optional add-ons",
-  reviews: "What our clients say",
+  reviews: "Selected customer testimonials",
   businessHours: "Business hours",
   socialProfiles: "Social profiles",
   policies: "Service policies",

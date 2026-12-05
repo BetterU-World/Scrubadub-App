@@ -1,3 +1,4 @@
+import { FEEDBACK_CONSENT_VERSION, FEEDBACK_PUBLICATION_SCOPE, hasPublicationConsent, validPublicDisplayName } from "../lib/feedbackConsent";
 import { restrictedOperations, requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { publicText, publicEmail } from "../lib/publicIntakeValidation";
 import { mutation } from "../_generated/server";
@@ -861,31 +862,17 @@ export const generateClientPortalLink = mutation({
 });
 
 /**
- * Public mutation: update client notes via portal token.
- * No auth required — token scopes access.
+ * Compatibility endpoint for the retired public notes editor. Never writes.
  */
 export const updateClientNotesByToken = mutation({
+  returns: v.object({ ok: v.literal(false), reason: v.literal("client_note_editing_disabled") }),
   args: {
     token: v.string(),
     clientNotes: v.string(),
   },
   handler: async (ctx, args) => {
-    const request = await ctx.db
-      .query("clientRequests")
-      .withIndex("by_portalToken", (q) => q.eq("portalToken", args.token))
-      .first();
-
-    if (!request || !request.portalEnabled) {
-      throw new Error("Invalid or expired link");
-    }
-
-    await requireSubscriptionOperation(ctx, request.companyId, "operational_configuration");
-    await ctx.db.patch(request._id, {
-      clientNotes: args.clientNotes.trim().slice(0, 2000),
-      updatedByClientAt: Date.now(),
-    });
-
-    return { ok: true };
+    // Retired public editor: keep a no-write compatibility response for old callers.
+    return { ok: false as const, reason: "client_note_editing_disabled" as const };
   },
 });
 
@@ -896,12 +883,23 @@ export const updateClientNotesByToken = mutation({
 export const submitClientFeedbackByToken = mutation({
   args: {
     token: v.string(),
+    publicationConsent: v.optional(v.boolean()),
+    publicDisplayName: v.optional(v.string()),
     rating: v.number(),
     comment: v.optional(v.string()),
     contactName: v.optional(v.string()),
     contactEmail: v.optional(v.string()),
   },
+  returns: v.object({ ok: v.boolean() }),
   handler: async (ctx, args) => {
+    if (!/^[a-f0-9]{40}$/.test(args.token)) throw new Error("Invalid or expired link");
+    for (const [value, max] of [[args.comment, 1000], [args.contactName, 200], [args.contactEmail, 200]] as const) {
+      if (value !== undefined && (value.length > max || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value))) throw new Error("Invalid feedback input");
+    }
+    if (args.contactEmail?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(args.contactEmail.trim())) throw new Error("Invalid email");
+    const publicDisplayName = args.publicDisplayName?.trim();
+    if (args.publicDisplayName !== undefined && (!publicDisplayName || !validPublicDisplayName(publicDisplayName))) throw new Error("Invalid public display name");
+    if (args.publicationConsent === true && !publicDisplayName) throw new Error("Public display name required");
     // Rate limit: 3 public form submissions per 10 min per token
     await checkRateLimit(ctx, {
       key: `t:${args.token}:submitClientFeedback`,
@@ -923,6 +921,11 @@ export const submitClientFeedbackByToken = mutation({
     }
 
     await ctx.db.insert("clientFeedback", {
+      publicationConsent: args.publicationConsent === true,
+      ...(args.publicationConsent === true ? {
+        publicationConsentAt: Date.now(), publicationConsentVersion: FEEDBACK_CONSENT_VERSION,
+        publicationScope: FEEDBACK_PUBLICATION_SCOPE, publicDisplayName,
+      } : {}),
       clientRequestId: request._id,
       createdAt: Date.now(),
       rating: args.rating,
@@ -972,6 +975,7 @@ export const markFeedbackReviewed = mutation({
  * Owner-only; verifies feedback belongs to caller's company.
  */
 export const toggleFeedbackFeaturedOnSite = mutation({
+  returns: v.object({ ok: v.boolean() }),
   args: {
     userId: v.id("users"),
     sessionToken: v.string(),
@@ -989,6 +993,8 @@ export const toggleFeedbackFeaturedOnSite = mutation({
     if (!request || request.companyId !== user.companyId) {
       throw new Error("Access denied");
     }
+
+    if (args.featured && !hasPublicationConsent(feedback)) throw new Error("Customer publication consent required");
 
     const patch: Record<string, unknown> = { featuredOnSite: args.featured };
     // Featuring on site implicitly means the owner has reviewed this feedback;

@@ -1,3 +1,4 @@
+import { Link } from "wouter";
 import { useState, useEffect, FormEvent } from "react";
 import { useQuery, useMutation } from "convex/react";
 import { ConvexError } from "convex/values";
@@ -550,6 +551,7 @@ export function SiteSetupPage() {
             </>,
             reviews: <>
               <p className="text-sm text-gray-600">{t("miniSiteSections.sources.reviews")}</p>
+              <Link href="/feedback" className="btn-secondary touch-target inline-flex">{t("feedback.title")}</Link>
               <label className="flex min-h-11 items-center gap-2 text-sm text-gray-700">
                 <input type="checkbox" checked={presentation.externalReviewsEnabled ?? false}
                   onChange={(event) => updatePresentation({ externalReviewsEnabled: event.target.checked })} />

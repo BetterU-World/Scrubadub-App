@@ -93,7 +93,8 @@ describe("public microsite generated copy", () => {
     expect(page.querySelector("footer")?.textContent).toContain(brandName + ". Todos los derechos reservados.");
     expect(page.querySelector("footer")?.textContent).toContain("Con tecnología de SCRUB.");
     expect(page.querySelectorAll('a[href^="tel:"]')).toHaveLength(0);
-    expect(page.body.textContent).toContain("Promedio de 4,0 a partir de 1 reseña");
+    expect(page.body.textContent).toContain("Testimonios seleccionados de clientes");
+    expect(page.body.textContent).not.toContain("Promedio");
     expect(page.body.textContent).toContain("Cliente");
     expect(page.body.textContent).toContain("ene");
     expect(page.body.textContent).toContain("Owner-approved literal <quote>.");

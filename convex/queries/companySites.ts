@@ -1,3 +1,4 @@
+import { isPublicTestimonial } from "../lib/feedbackConsent";
 import { restrictedOperations } from "../lib/subscriptionOperations";
 import { companySubscriptionEligibility } from "../lib/subscriptionGating";
 import { reliabilityEnforced } from "../lib/subscriptionEligibility";
@@ -207,7 +208,7 @@ async function listFeaturedReviews(ctx: QueryCtx, companyId: Id<"companies">, ca
   // Company ownership lives on the request. Check every company request to
   // preserve exact top-N selection; never cap requests before finding reviews.
   // Retain at most N winners and read at most N eligible reviews per request.
-  let candidates: Array<{ feedback: Doc<"clientFeedback">; requesterName: string }> = [];
+  let candidates: Array<{ feedback: Doc<"clientFeedback"> }> = [];
   const requests = ctx.db
     .query("clientRequests")
     .withIndex("by_companyId", (q) => q.eq("companyId", companyId));
@@ -215,25 +216,24 @@ async function listFeaturedReviews(ctx: QueryCtx, companyId: Id<"companies">, ca
     const oldestWinner = candidates.length === cap ? candidates[cap - 1].feedback.createdAt : undefined;
     const feedback = await ctx.db
       .query("clientFeedback")
-      .withIndex("by_clientRequestId_status_featuredOnSite_createdAt", (q) => {
-        const range = q.eq("clientRequestId", request._id).eq("status", "reviewed").eq("featuredOnSite", true);
+      .withIndex("by_request_status_featured_consent_createdAt", (q) => {
+        const range = q.eq("clientRequestId", request._id).eq("status", "reviewed").eq("featuredOnSite", true).eq("publicationConsent", true);
         // Keep timestamp ties for the global creation-time/ID tie breakers.
         return oldestWinner === undefined ? range : range.gte("createdAt", oldestWinner);
       })
-      .order("desc")
-      .take(cap);
-    candidates.push(...feedback.map((entry) => ({ feedback: entry, requesterName: request.requesterName })));
+      .order("desc");
+    const eligible: Doc<"clientFeedback">[] = [];
+    for await (const entry of feedback) {
+      if (isPublicTestimonial(entry)) eligible.push(entry);
+      if (eligible.length === cap) break;
+    }
+    candidates.push(...eligible.map((entry) => ({ feedback: entry })));
     candidates.sort((a, b) => newestFeedbackFirst(a.feedback, b.feedback));
     candidates = candidates.slice(0, cap);
   }
 
-  return candidates.map(({ feedback: f, requesterName }) => {
-    // Only expose first name or initial — never full email/phone
-    const displayName = f.contactName
-      ? f.contactName.split(" ")[0]
-      : requesterName
-        ? requesterName.split(" ")[0]
-        : null;
+  return candidates.map(({ feedback: f }) => {
+    const displayName = f.publicDisplayName ?? null;
 
     return {
       id: f._id,

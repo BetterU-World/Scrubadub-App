@@ -1,3 +1,5 @@
+import { Link } from "wouter";
+import { hasPublicationConsent } from "../../../../../convex/lib/feedbackConsent";
 import { useFeedbackState } from "@/components/ui/FeedbackProvider";
 import { useState } from "react";
 import { useQuery, useMutation } from "convex/react";
@@ -106,6 +108,12 @@ export function FeedbackInboxPage() {
         description={t("feedback.description")}
       />
 
+      <div className="card mb-4 space-y-3">
+        <h2 className="font-semibold">{t("feedback.collectTitle")}</h2>
+        <p className="text-sm text-gray-600">{t("feedback.collectHelp")}</p>
+        <div className="flex flex-wrap gap-3"><Link href="/requests" className="btn-primary touch-target">{t("feedback.openRequests")}</Link><Link href="/site" className="btn-secondary touch-target">{t("feedback.siteSettings")}</Link></div>
+        <p className="text-sm text-gray-600">{t("feedback.publicationHelp")}</p>
+      </div>
       {/* Filters */}
       <div className="flex gap-2 mb-4">
         {statusOptions.map((opt) => (
@@ -155,6 +163,9 @@ export function FeedbackInboxPage() {
                     </span>
                   </div>
 
+                  <p className="text-sm font-medium">{fb.publicationConsent === undefined ? t("feedback.legacyConsent") : hasPublicationConsent(fb) ? t(fb.featuredOnSite ? "feedback.published" : "feedback.consented") : t("feedback.private")}</p>
+                  {fb.publicationConsent === undefined && <p className="text-sm text-amber-800">{t("feedback.legacyHelp")}</p>}
+                  {hasPublicationConsent(fb) && <p className="text-xs text-gray-500">{t("feedback.publicName", { name: fb.publicDisplayName })}</p>}
                   {fb.comment && (
                     <p className="text-sm text-gray-700 line-clamp-2">
                       {fb.comment}
@@ -181,15 +192,15 @@ export function FeedbackInboxPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs text-gray-400 whitespace-nowrap">
                     {timeAgo(fb.createdAt)}
                   </span>
                   <button
-                    onClick={() => handleToggleFeatured(fb._id, !!(fb as any).featuredOnSite)}
-                    disabled={togglingFeatured === fb._id}
+                    onClick={() => handleToggleFeatured(fb._id, !!fb.featuredOnSite)}
+                    disabled={togglingFeatured === fb._id || (!fb.featuredOnSite && !hasPublicationConsent(fb))}
                     className={`text-xs flex items-center gap-1 px-2 py-1 rounded border transition-colors ${
-                      (fb as any).featuredOnSite
+                      fb.featuredOnSite && hasPublicationConsent(fb)
                         ? "bg-green-50 text-green-700 border-green-200 hover:bg-green-100"
                         : "bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100"
                     }`}
@@ -197,8 +208,8 @@ export function FeedbackInboxPage() {
                     <Globe className="w-3.5 h-3.5" />
                     {togglingFeatured === fb._id
                       ? "..."
-                      : (fb as any).featuredOnSite
-                        ? t("feedback.onMiniSite")
+                      : fb.featuredOnSite
+                        ? t(hasPublicationConsent(fb) ? "feedback.onMiniSite" : "feedback.clearSelection")
                         : t("feedback.showOnSite")}
                   </button>
                   {fb.status === "new" && (

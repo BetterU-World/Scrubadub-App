@@ -873,7 +873,6 @@ function ReviewsSection({
   isDark: boolean;
 }) {
   const { t, i18n } = useTranslation();
-  const avgRating = reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length;
   const locale = i18n.resolvedLanguage ?? i18n.language;
 
   return (
@@ -887,17 +886,9 @@ function ReviewsSection({
           >
             {heading}
           </h2>
-          {!!reviews.length && <div className="flex items-center justify-center gap-2">
-            <StarRating rating={Math.round(avgRating)} />
-            <span className={`text-sm ${isDark ? "text-gray-400" : "text-gray-500"}`}>
-              {t("publicSite.reviewAverage", {
-                count: reviews.length,
-                rating: avgRating.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
-              })}
-            </span>
-          </div>}
         </div>
 
+        {reviews.length > 0 && heading !== t("publicSite.selectedTestimonials") && <p className="mb-6 text-center text-sm">{t("publicSite.selectedTestimonials")}</p>}
         {reviews.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {reviews.map((review) => (

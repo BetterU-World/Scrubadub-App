@@ -1,3 +1,4 @@
+import { publicBrandingUrl } from "../lib/micrositeMedia";
 import { restrictedOperations } from "../lib/subscriptionOperations";
 import { query } from "../_generated/server";
 import { v } from "convex/values";
@@ -590,6 +591,7 @@ export const listFollowUps = query({
  * No auth required; token scopes access.  Returns null for invalid/disabled.
  */
 export const getClientPortalByToken = query({
+  returns: v.union(v.null(), v.object({ companyName: v.string(), companyLogoUrl: v.union(v.string(), v.null()) })),
   args: { token: v.string() },
   handler: async (ctx, args) => {
     const request = await ctx.db
@@ -608,20 +610,9 @@ export const getClientPortalByToken = query({
     const company = await ctx.db.get(request.companyId);
 
     return {
-      requestId: request._id,
-      requesterName: request.requesterName,
-      propertyName: request.propertySnapshot?.name ?? null,
-      propertyAddress: request.propertySnapshot?.address ?? null,
-      requestedDate: request.requestedDate ?? null,
-      timeWindow: request.timeWindow ?? null,
-      status: request.status,
-      clientNotes: request.clientNotes ?? "",
-      notes: request.notes ?? null,
-      // Company branding
       companyName: site?.brandName ?? company?.name ?? "Your Cleaning Company",
-      companyLogoUrl: site?.logoUrl ?? null,
-      companyPhone: site?.publicPhone ?? null,
-      companyEmail: site?.publicEmail ?? null,
+      companyLogoUrl: site?.media?.branding?.logo && isMiniSitePublished(site)
+        ? await publicBrandingUrl(ctx, site, "logo") : site?.logoUrl ?? null,
     };
   },
 });

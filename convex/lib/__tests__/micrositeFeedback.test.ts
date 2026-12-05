@@ -1,3 +1,4 @@
+import { FEEDBACK_CONSENT_VERSION, FEEDBACK_PUBLICATION_SCOPE, isPublicTestimonial } from "../feedbackConsent";
 import { describe, expect, it } from "vitest";
 import { convexTest } from "convex-test";
 import type { Doc, Id } from "../../_generated/dataModel";
@@ -26,7 +27,7 @@ function request(companyId: Id<"companies">, requesterName = "Client PrivateSurn
 }
 
 function feedback(clientRequestId: Id<"clientRequests">, createdAt: number, overrides: Partial<Doc<"clientFeedback">> = {}) {
-  return { clientRequestId, createdAt, rating: 5, comment: `Review ${createdAt}`, contactName: "Alex PrivateSurname", contactEmail: "reviewer@private.test", status: "reviewed" as const, featuredOnSite: true, ...overrides };
+  return { clientRequestId, createdAt, publicationConsent: true, publicationConsentAt: 1, publicationConsentVersion: FEEDBACK_CONSENT_VERSION, publicationScope: FEEDBACK_PUBLICATION_SCOPE, publicDisplayName: "Alex", rating: 5, comment: `Review ${createdAt}`, contactName: "Alex PrivateSurname", contactEmail: "reviewer@private.test", status: "reviewed" as const, featuredOnSite: true, ...overrides };
 }
 
 // Oracle for existing eligibility/order. A global collect is intentionally used
@@ -36,9 +37,9 @@ async function expected(t: Backend, companyId: Id<"companies">, limit = 6) {
     const requests = await ctx.db.query("clientRequests").withIndex("by_companyId", q => q.eq("companyId", companyId)).collect();
     const names = new Map(requests.map(row => [row._id, row.requesterName]));
     const all = await ctx.db.query("clientFeedback").withIndex("by_status_createdAt", q => q.eq("status", "reviewed")).order("desc").collect();
-    return all.filter(row => names.has(row.clientRequestId) && row.featuredOnSite === true).slice(0, limit).map(row => ({
+    return all.filter(row => names.has(row.clientRequestId) && isPublicTestimonial(row)).slice(0, limit).map(row => ({
       id: row._id, rating: row.rating, comment: row.comment ?? null,
-      displayName: (row.contactName || names.get(row.clientRequestId))?.split(" ")[0] ?? null,
+      displayName: row.publicDisplayName ?? null,
       createdAt: row.createdAt,
     }));
   });
@@ -132,8 +133,8 @@ describe("public microsite featured feedback", () => {
     expect(after.feedbackRows.map(row => row._id)).toEqual(before.feedbackRows.map(row => row._id));
     expect(after.requestRows.map(row => row._id)).toEqual([s.requestA]);
     expect(after.feedbackRows.every(row => row.clientRequestId === s.requestA)).toBe(true);
-    expect(after.indexes.filter(row => row.table === "clientFeedback")).toEqual([{ table: "clientFeedback", index: "by_clientRequestId_status_featuredOnSite_createdAt" }]);
-    expect(after.takes).toEqual([6]);
+    expect(after.indexes.filter(row => row.table === "clientFeedback")).toEqual([{ table: "clientFeedback", index: "by_request_status_featured_consent_createdAt" }]);
+    expect(after.feedbackRows).toHaveLength(6);
   });
 
   it("does not read long ineligible or eligible feedback histories to select six reviews", async () => {
@@ -174,7 +175,7 @@ describe("public microsite featured feedback", () => {
     const s = await seed(t);
     await t.run(async ctx => { for (let i = 0; i < 60; i++) await ctx.db.insert("clientFeedback", feedback(s.requestA, i)); });
     expect(await t.query(query, { slug: "company-a", limit: 1_000_000 })).toEqual(await expected(t, s.companyA, 24));
-    expect((await traced(t, "company-a", 1_000_000)).takes).toEqual([24]);
+    expect((await traced(t, "company-a", 1_000_000)).feedbackRows).toHaveLength(24);
     expect(await t.query(query, { slug: "company-a", limit: 2.9 })).toEqual(await expected(t, s.companyA, 2));
     for (const limit of [0, -1, -100]) {
       const reads = await traced(t, "company-a", limit);
@@ -194,7 +195,7 @@ describe("public microsite featured feedback", () => {
       await ctx.db.insert("clientFeedback", feedback(blank, 1, { contactName: undefined }));
     });
     const result = await t.query(query, { slug: "company-a" });
-    expect(result.map(row => row.displayName)).toEqual(["Alex", "Morgan", null]);
+    expect(result.map(row => row.displayName)).toEqual(["Alex", "Alex", "Alex"]);
     expect(result[1].comment).toBeNull();
     for (const row of result) expect(Object.keys(row).sort()).toEqual(["comment", "createdAt", "displayName", "id", "rating"]);
     expect(JSON.stringify(result)).not.toMatch(/PrivateSurname|private\.test|555-PRIVATE|Private residence|Private access|clientRequestId|companyId/);
