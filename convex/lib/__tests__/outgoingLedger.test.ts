@@ -2394,3 +2394,22 @@ describe("PR E partner workflow", () => {
     ).rejects.toThrow("proposal workflow");
   });
 });
+
+describe("Phase 3 retained financial obligations", () => {
+  it("settles, corrects and reverses existing obligations with the strict gate active", async () => {
+    const s = await setup(); const id = await s.obligation(10000);
+    const previous = process.env.SCRUB_ENABLE_SUBSCRIPTION_RELIABILITY_V1;
+    process.env.SCRUB_ENABLE_SUBSCRIPTION_RELIABILITY_V1 = "true";
+    try {
+      await s.t.run(ctx => ctx.db.patch(s.company, { subscriptionStatus: "canceled", subscriptionIdentityState: "verified", subscriptionRestrictionAt: Date.now() - 1000 }));
+      const settlementId = await s.record(10000, "restricted-payment");
+      expect((await s.state(id)).collectibleOutstandingCents).toBe(0);
+      await s.t.mutation(m.adjustObligation, { ...s.owner, obligationId: id, deltaCents: 2000, reason: "Correction of existing earned compensation", expectedVersion: 2, idempotencyKey: "restricted-adjustment" });
+      expect((await s.state(id)).collectibleOutstandingCents).toBe(2000);
+      await s.t.mutation(m.reverseOutsideSettlement, { ...s.owner, settlementId, reason: "Incorrect payment declaration; external payment unchanged", idempotencyKey: "restricted-reversal" });
+      expect((await s.state(id)).collectibleOutstandingCents).toBe(12000);
+      await expect(s.t.query(q.getObligationDetail, { ...s.foreign, obligationId: id })).rejects.toThrow();
+      await s.assertEvidence();
+    } finally { if (previous === undefined) delete process.env.SCRUB_ENABLE_SUBSCRIPTION_RELIABILITY_V1; else process.env.SCRUB_ENABLE_SUBSCRIPTION_RELIABILITY_V1 = previous; }
+  });
+});

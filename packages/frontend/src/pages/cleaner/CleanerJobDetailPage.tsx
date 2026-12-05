@@ -1,3 +1,4 @@
+import { ExistingWorkReview, useWorkspaceRestriction } from "@/components/shared/RestrictedWorkspace";
 import { useWorkerDeclineState, WorkerDeclineStatus } from "@/components/WorkerDeclineReviews";
 import { SharedWorkNotice } from "@/components/SharedWorkNotice";
 import { useFeedbackState } from "@/components/ui/FeedbackProvider";
@@ -26,11 +27,12 @@ import {
 } from "../../../../../convex/lib/constants";
 
 export function CleanerJobDetailPage() {
+  const { refreshKey } = useWorkspaceRestriction();
   const params = useParams<{ id: string }>();
   const { user } = useAuth();
   const { t } = useTranslation();
   const job = useQuery(api.queries.jobs.get,
-    user ? { jobId: params.id as Id<"jobs">, userId: user._id, sessionToken: getStaffSessionToken() } : "skip"
+    user ? { refreshKey, jobId: params.id as Id<"jobs">, userId: user._id, sessionToken: getStaffSessionToken() } : "skip"
   );
   const declineState = useWorkerDeclineState(job);
   const acceptJob = useMutation(api.mutations.jobs.acceptJob);
@@ -63,27 +65,13 @@ export function CleanerJobDetailPage() {
 
   if (job === undefined) return <PageLoader />;
   if (job === null) return <div className="text-center py-12 text-gray-500">{t("jobs.jobNotFound")}</div>;
-  if (!job.canCurrentUserExecute) {
-    return (
-      <div className="max-w-2xl mx-auto">
-        <PageHeader
-          title={t("jobs.executionUnavailable")}
-          back={{ href: "/jobs", label: t("navigation.backToJobs") }}
-        />
-        <div className="card text-sm text-gray-600">
-          {job.sharedWorkAccess?.allowed === false ? <SharedWorkNotice access={job.sharedWorkAccess} /> : t("jobs.notAssignedToPerform")}
-        </div>
-      </div>
-    );
-  }
-
   const acceptance = job.acceptanceStatus ?? "pending";
-  const canAccept = job.status === "scheduled" && acceptance === "pending";
-  const canArrive = (job.status === "confirmed" || job.status === "scheduled") && !job.arrivedAt;
+  const canAccept = job.canCurrentUserExecute && job.subscriptionCanStart !== false && job.status === "scheduled" && acceptance === "pending";
+  const canArrive = job.canCurrentUserExecute && job.subscriptionCanStart !== false && (job.status === "confirmed" || job.status === "scheduled") && !job.arrivedAt;
   const hasArrived = !!job.arrivedAt;
-  const canStart = (job.status === "confirmed" || job.status === "rework_requested");
+  const canStart = job.canCurrentUserExecute && job.subscriptionCanStart !== false && (job.status === "confirmed" || job.status === "rework_requested");
   const canCleanerCancel = job.status === "confirmed" && acceptance === "accepted" && !job.startedAt;
-  const isInProgress = job.status === "in_progress";
+  const isInProgress = job.canCurrentUserExecute && job.status === "in_progress";
   const hasForm = !!job.form;
 
   // Check if required inventory items are all reported
@@ -99,7 +87,7 @@ export function CleanerJobDetailPage() {
   const cleaningCompleted = formItems?.filter((i: any) => i.completed).length ?? 0;
   const remainingCleaning = cleaningTotal - cleaningCompleted;
   const showWorkspaceProgress = isInProgress || job.status === "rework_requested";
-  const showStickyCTA = isInProgress || canStart || job.status === "rework_requested";
+  const showStickyCTA = isInProgress || canStart;
 
   const handleStartJob = async () => {
     if (!user) return;
@@ -121,6 +109,7 @@ export function CleanerJobDetailPage() {
 
   return (
     <div className="max-w-2xl mx-auto">
+      <ExistingWorkReview jobId={job._id} required={job.subscriptionReviewRequired === true} />
       <PageHeader
         title={job.property?.name ?? (job as any).propertySnapshot?.name ?? t("jobs.jobDetails")}
         back={{ href: "/jobs", label: t("navigation.backToJobs") }}
@@ -299,7 +288,7 @@ export function CleanerJobDetailPage() {
             jobId={job._id}
             userId={user!._id}
             updateItem={updateChecklistItem}
-            editable={isInProgress || job.status === "rework_requested"}
+            editable={job.canCurrentUserExecute && (isInProgress || job.status === "rework_requested")}
           />
         )}
 

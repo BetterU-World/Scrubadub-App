@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { internalMutation, mutation } from "../_generated/server";
 import { v } from "convex/values";
 import { logAudit } from "../lib/helpers";
@@ -280,6 +281,7 @@ export const changeOperationalRole = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerSession(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     const db: any = ctx.db;
     const target = await db.get(args.workerUserId);
     if (!target || target.companyId !== owner.companyId) throw new Error("Worker user not found");
@@ -359,6 +361,7 @@ export const upsertWorkerProfile = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerSession(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     const db: any = ctx.db;
     const target = await requireCompanyWorkerUser({ ...ctx, db }, owner, args.workerUserId);
     const existing = await getExistingProfileForUser({ ...ctx, db }, target._id);
@@ -438,6 +441,7 @@ export const updateWorkerProfile = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerSession(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     const db: any = ctx.db;
     const profile = await requireOwnedProfile({ ...ctx, db }, owner, args.workerProfileId);
 
@@ -465,6 +469,7 @@ export const setWorkerStatus = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerSession(ctx, args.sessionToken, args.userId);
+    if (args.workerStatus === "active") await requireSubscriptionOperation(ctx, owner.companyId, "operational_configuration");
     const db: any = ctx.db;
     const profile = await requireOwnedProfile({ ...ctx, db }, owner, args.workerProfileId);
     const worker = await db.get(profile.userId);
@@ -498,6 +503,7 @@ export const updateWorkerEligibility = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerSession(ctx, args.sessionToken, args.userId);
+    if (args.eligibleRoles?.length || args.jobEligibilityStatus === "eligible") await requireSubscriptionOperation(ctx, owner.companyId, "operational_configuration");
     const db: any = ctx.db;
     await requireOwnedProfile({ ...ctx, db }, owner, args.workerProfileId);
     await db.patch(args.workerProfileId, {
@@ -519,6 +525,7 @@ export const setFastModeEligibility = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const actor = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageTeam");
+    if (args.eligible) await requireSubscriptionOperation(ctx, actor.companyId, "operational_configuration");
     const target = await ctx.db.get(args.workerUserId);
     if (!target || target.companyId !== actor.companyId || target.role !== "cleaner" || target.status !== "active") {
       throw new Error("Active company cleaner required");
@@ -558,6 +565,7 @@ export const upsertWorkerDocumentStatus = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerSession(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     const db: any = ctx.db;
     const profile = await requireOwnedProfile({ ...ctx, db }, owner, args.workerProfileId);
     const now = Date.now();
@@ -609,6 +617,7 @@ export const upsertWorkerOnboardingItem = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerSession(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     const db: any = ctx.db;
     const profile = await requireOwnedProfile({ ...ctx, db }, owner, args.workerProfileId);
     const now = Date.now();
@@ -659,6 +668,7 @@ export const completeWorkerOnboardingItem = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerSession(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     const db: any = ctx.db;
     const item = await db.get(args.onboardingItemId);
     if (!item || item.companyId !== owner.companyId) {
@@ -684,6 +694,7 @@ export const completeMyOnboardingItem = mutation({
   },
   handler: async (ctx, args) => {
     const { user: sessionUser } = await requireActiveWorkerProfile(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, sessionUser.companyId!, "operational_configuration");
     const db: any = ctx.db;
     const item = await db.get(args.onboardingItemId);
     if (!item || item.userId !== sessionUser._id) {

@@ -1,5 +1,7 @@
+import type { OwnerGuidance } from "../../../../../convex/lib/subscriptionGuidance";
+import { OwnerSubscriptionNotice, RestorationGuidance } from "@/components/shared/SubscriptionGuidance";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
 import { useAction } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useTranslation } from "react-i18next";
@@ -14,10 +16,9 @@ import { SubscriptionIncludedFeatures } from "@/components/shared/SubscriptionPl
 import { cleanerLimit, planDisplayName, type ScrubPlan } from "../../../../../convex/lib/plans";
 
 type Recovery = FunctionReturnType<typeof api.actions.subscriptionRecovery.getBillingRecovery>;
-export function SubscriptionRecoveryPage({ verifyReturn = false, canceled = false }: { verifyReturn?: boolean; canceled?: boolean }) {
+export function SubscriptionRecoveryPage({ verifyReturn = false, canceled = false, guidance }: { verifyReturn?: boolean; canceled?: boolean; guidance?: OwnerGuidance | null }) {
   const { user, sessionToken, signOut } = useAuth();
   const { t, i18n } = useTranslation();
-  const [, navigate] = useLocation();
   const getRecovery = useAction(api.actions.subscriptionRecovery.getBillingRecovery);
   const checkout = useAction(api.actions.billing.createCheckoutSession);
   const portal = useAction(api.actions.billing.createBillingPortalSession);
@@ -44,13 +45,13 @@ export function SubscriptionRecoveryPage({ verifyReturn = false, canceled = fals
         setData(next);
         const preferred = next.plans.find(plan => plan.plan === selection.current && plan.allowed) ?? next.plans.find(plan => plan.allowed);
         if (next.pendingPlan) setSelected(next.pendingPlan); else if (preferred) setSelected(preferred.plan);
-        if (verifyReturn && next.restored) navigate("/");
+
       }
     } catch (failure) {
       if (isStaffSessionError(failure)) invalidateStaffSession(sessionToken);
       if (mounted.current && request === generation.current) setError(true);
     } finally { if (mounted.current && request === generation.current) setBusy(false); }
-  }, [ownerId, sessionToken, sessionId, getRecovery, navigate, verifyReturn]);
+  }, [ownerId, sessionToken, sessionId, getRecovery, verifyReturn]);
   useEffect(() => { mounted.current = true; setData(null); setPolls(0); void load(); return () => { mounted.current = false; generation.current++; }; }, [load]);
   useEffect(() => {
     if (!data || busy || data.restored || error || polls >= 4 || !(verifyReturn || data.kind === "pending" || data.kind === "incomplete")) return;
@@ -77,12 +78,14 @@ export function SubscriptionRecoveryPage({ verifyReturn = false, canceled = fals
     <section className="card p-5 sm:p-8" aria-busy={busy}>
       <div className="mb-5 inline-flex rounded-xl bg-primary-50 p-3 text-primary-700"><CreditCard aria-hidden="true" className="h-6 w-6" /></div>
       <p className="mb-2 text-sm font-medium text-primary-700">{data?.companyName ?? user?.companyName}</p>
-      <h1 aria-live="polite" className="text-2xl font-semibold text-gray-900">{t(`billingRecovery.states.${data?.kind ?? "verify"}.title`)}</h1>
-      <p className="mt-3 text-sm leading-6 text-gray-600">{t(`billingRecovery.states.${data?.kind ?? "verify"}.body`)}</p>
-      {data?.restricted && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{t("billingRecovery.restricted")}</p>}
+      <h1 aria-live="polite" className="text-2xl font-semibold text-gray-900">{t(guidance && guidance.kind !== "none" ? `subscriptionGuidance.states.${guidance.kind}.title` : `billingRecovery.states.${data?.kind ?? "verify"}.title`)}</h1>
+      {(!guidance || guidance.kind === "none") && <p className="mt-3 text-sm leading-6 text-gray-600">{t(`billingRecovery.states.${data?.kind ?? "verify"}.body`)}</p>}
+      {guidance && <div className="mt-4"><OwnerSubscriptionNotice guidance={guidance} recoveryPage /></div>}
+      {data?.restored && (!guidance || guidance.verifiedAvailable) && <div className="mt-5"><RestorationGuidance /></div>}
+      {!guidance && data?.restricted && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{t("billingRecovery.restricted")}</p>}
       {canceled && <p className="mt-4 rounded-lg bg-gray-50 p-3 text-sm text-gray-700">{t("billingRecovery.checkoutCanceled")}</p>}
-      {data?.graceExpiresAt && <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t("billingRecovery.grace", { date: date(data.graceExpiresAt) })}</p>}
-      {data?.endsAt && <p className="mt-3 text-sm font-medium">{t("billingRecovery.ends", { date: date(data.endsAt) })}</p>}
+      {!guidance && data?.graceExpiresAt && <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t("billingRecovery.grace", { date: date(data.graceExpiresAt) })}</p>}
+      {!guidance && data?.endsAt && <p className="mt-3 text-sm font-medium">{t("billingRecovery.ends", { date: date(data.endsAt) })}</p>}
       {error && <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{t("billingRecovery.error")}</div>}
       {!data && busy && <div role="status" className="mt-6 flex items-center gap-2 text-sm"><LoadingSpinner size="sm" />{t("billingRecovery.checking")}</div>}
       {data?.canCheckout && <div className="mt-7">

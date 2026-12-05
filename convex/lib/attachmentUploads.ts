@@ -1,8 +1,9 @@
+import { requireExistingWork, requireSubscriptionOperation } from "./subscriptionOperations";
 import { requireSharedJobAccepted } from "./sharedJobAuthorization";
 import { v, type Infer } from "convex/values";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
-import { requireAssignedJobExecutor } from "./jobExecutionAuth";
+import { requireAdmittedJobExecutor } from "./jobExecutionAuth";
 import { requireOwnerManagerSession, requireOwnerOrManagerCapability, requireWorkerSession } from "./sessionAuth";
 import { hasManagerPermission } from "./auth";
 import { isUserAssignedToJob } from "./teams";
@@ -31,14 +32,16 @@ export function attachmentTargetKey(target: AttachmentTarget): string {
 export async function authorizeAttachment(ctx: Ctx, sessionToken: string, target: AttachmentTarget) {
   if (target.kind === "onboardingPdf") {
     attachmentTargetKey(target);
-    return requireOwnerOrManagerCapability(ctx, sessionToken, undefined, "canManageDocuments");
+    const user = await requireOwnerOrManagerCapability(ctx, sessionToken, undefined, "canManageDocuments");
+    await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
+    return user;
   }
   if (target.kind === "formPhoto" || target.kind === "formItemPhoto") {
     const item = target.kind === "formItemPhoto" ? await ctx.db.get(target.itemId) : null;
     const formId = target.kind === "formPhoto" ? target.formId : item?.formId;
     const form = formId ? await ctx.db.get(formId) : null;
     if (!form || form.status === "submitted" || form.status === "approved") throw new Error("Editable form required");
-    const { user } = await requireAssignedJobExecutor(ctx, sessionToken, form.jobId);
+    const { user } = await requireAdmittedJobExecutor(ctx, sessionToken, form.jobId);
     if (form.companyId !== user.companyId) throw new Error("Access denied");
     return user;
   }
@@ -49,6 +52,7 @@ export async function authorizeAttachment(ctx: Ctx, sessionToken: string, target
   if (!job || job.companyId !== user.companyId) throw new Error("Access denied");
   await requireSharedJobAccepted(ctx, job);
   if (target.kind === "inspectionPhoto") {
+    await requireExistingWork(ctx, job);
     if (user.role !== "manager") throw new Error("Manager access required");
     if (!hasManagerPermission(user, "canSeeAllJobs") && job.assignedManagerId !== user._id && !await isUserAssignedToJob(ctx, job, user._id)) throw new Error("Access denied");
     if (job.inspectionCycleOpen === false) throw new Error("Inspection cycle is closed");

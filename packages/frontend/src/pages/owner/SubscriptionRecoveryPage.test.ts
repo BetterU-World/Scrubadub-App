@@ -34,8 +34,8 @@ it("bounds return polling, never treats a success URL as proof, and creates no C
   for (let i = 0; i < 6; i++) await act(async () => { await vi.advanceTimersByTimeAsync(15000); });
   expect(mocks.get).toHaveBeenCalledTimes(5); expect(mocks.get).toHaveBeenCalledWith({ userId: "owner", sessionToken: "verified-session", sessionId: "untrusted" }); expect(location.history).not.toContain("/"); expect(mocks.checkout).not.toHaveBeenCalled();
 });
-it("navigates back only after server-verification restores canonical eligibility", async () => {
-  mocks.get.mockResolvedValue({ ...initial(), kind: "manage", restored: true, canCheckout: false, plans: [] }); const location = await mount({ verifyReturn: true }); expect(location.history.at(-1)).toBe("/");
+it("shows verified restoration guidance before the owner chooses to return to the workspace", async () => {
+  mocks.get.mockResolvedValue({ ...initial(), kind: "manage", restored: true, canCheckout: false, plans: [] }); const location = await mount({ verifyReturn: true }); expect(location.history.at(-1)).toBe("/billing/recovery"); expect(host.textContent).toContain(i18n.t("subscriptionGuidance.restoredTitle")); expect(host.querySelector('a[href="/"]')).not.toBeNull();
 });
 it("does not expire an abandoned Checkout from cancel navigation; closing it requires the explicit owner action", async () => {
   mocks.get.mockResolvedValue({ ...initial(), kind: "pending", canCheckout: false, plans: [], pendingPlan: "solo", canCloseCheckout: true }); await mount({ canceled: true });
@@ -51,4 +51,11 @@ it("uses existing session invalidation and an understandable retry state on expi
 });
 it.each(["manager", "cleaner", "affiliate", "client"])("never queries recovery or offers management to a %s", async role => {
   mocks.user = { _id: "other", role }; await mount(); expect(mocks.get).not.toHaveBeenCalled(); expect(host.querySelector('[role="alert"]')).not.toBeNull(); expect(button("manage")).toBeUndefined();
+});
+
+it("uses current server guidance after access changes instead of retaining an old restored result", async () => {
+  mocks.get.mockResolvedValue({ ...initial(), kind: "manage", restored: true, canCheckout: false, plans: [] });
+  const guidance = { kind: "restricted", deadlineAt: Date.parse("2026-12-04T12:00:00Z"), nextEvaluationAt: null, timezone: "UTC", enforced: true, operationsAvailable: false, verifiedAvailable: false, complimentary: false };
+  await mount({ guidance }); expect(host.querySelector("h1")?.textContent).toBe(i18n.t("subscriptionGuidance.states.restricted.title"));
+  expect(host.textContent).not.toContain(i18n.t("subscriptionGuidance.restoredTitle")); expect(host.textContent).toContain(i18n.t("subscriptionGuidance.states.restricted.body"));
 });

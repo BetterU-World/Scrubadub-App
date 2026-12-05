@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "./subscriptionOperations";
 import { Id } from "../_generated/dataModel";
 
 function cleanOptional(value: string | undefined, max = 500) {
@@ -99,6 +100,7 @@ export async function ensureClientRelationshipForLead(
   }
 
   const now = Date.now();
+  await requireSubscriptionOperation(ctx, request.companyId, "new_operational_work");
   const relationshipId = await ctx.db.insert("clientRelationships", {
     companyId: request.companyId,
     displayName: businessName || cleanRequired(request.requesterName, "Client", 200),

@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { internalMutation, mutation } from "../_generated/server";
 import { v } from "convex/values";
 import { requireOwnerOrManagerCapability } from "../lib/sessionAuth";
@@ -23,6 +24,7 @@ export const finalizeUpload = internalMutation({
   },
   handler: async (ctx, args) => {
     const user = await requireOwnerOrManagerCapability(ctx, args.sessionToken, undefined, "canManageDocuments");
+    await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
     const intent = await ctx.db.get(args.intentId);
     if (!intent || intent.companyId !== user.companyId || intent.userId !== user._id || intent.requestId !== args.requestId || intent.resourceId !== args.resourceId || intent.expectedStorageId !== args.expectedStorageId || intent.candidateStorageId !== args.storageId) throw new Error("Upload intent mismatch");
     if (intent.status === "completed" && intent.completedResourceId) return { resourceId: intent.completedResourceId, reused: true };
@@ -73,6 +75,7 @@ export const updateDetails = mutation({
   args: { sessionToken: v.string(), resourceId: v.id("companyResources"), title: v.string(), description: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const { user, resource } = await ownedResource(ctx, args.sessionToken, args.resourceId);
+    await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
     await ctx.db.patch(resource._id, {
       title: cleanResourceTitle(args.title), description: cleanResourceDescription(args.description),
       updatedAt: Date.now(), updatedByUserId: user._id,
@@ -95,6 +98,7 @@ export const restore = mutation({
   args: { sessionToken: v.string(), resourceId: v.id("companyResources") },
   handler: async (ctx, args) => {
     const { user, resource } = await ownedResource(ctx, args.sessionToken, args.resourceId);
+    await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
     if (resource.status !== "archived") throw new Error("Resource is already active");
     await ctx.db.patch(resource._id, { status: "active", updatedAt: Date.now(), updatedByUserId: user._id });
     return resource._id;
@@ -104,7 +108,8 @@ export const restore = mutation({
 export const deleteArchived = mutation({
   args: { sessionToken: v.string(), resourceId: v.id("companyResources") },
   handler: async (ctx, args) => {
-    const { resource } = await ownedResource(ctx, args.sessionToken, args.resourceId);
+    const { user, resource } = await ownedResource(ctx, args.sessionToken, args.resourceId);
+    await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
     if (resource.status !== "archived") throw new Error("Archive this resource before deleting it permanently");
     const assignment = await ctx.db.query("clientResourceAssignments")
       .withIndex("by_company_resource_relationship", (q) => q.eq("companyId", resource.companyId).eq("resourceId", resource._id))

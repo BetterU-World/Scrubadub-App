@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
 import { requireOwnerOrManagerCapability } from "../lib/sessionAuth";
@@ -48,6 +49,7 @@ export const upsertMetadata = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageDocuments");
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     const db: any = ctx.db;
     const now = Date.now();
     const documentKey = cleanString(args.documentKey, 120);
@@ -94,6 +96,7 @@ export const attachPdf = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageDocuments");
+    await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
     const db: any = ctx.db;
     const now = Date.now();
     const documentKey = cleanString(args.documentKey, 120);

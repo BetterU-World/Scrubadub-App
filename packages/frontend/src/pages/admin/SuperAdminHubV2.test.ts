@@ -164,11 +164,15 @@ it("shows distinct populations, coverage, unverified billing and existing tools"
       ),
     ).not.toBeNull();
     for (const href of [
+      "/admin/subscription-health",
       "/admin/assessments",
       "/admin/giveaways",
       "/admin/affiliates",
     ])
       expect(view.element.querySelector(`a[href="${href}"]`)).not.toBeNull();
+    const healthLink = view.element.querySelector('a[href="/admin/subscription-health"]')!;
+    expect(healthLink.className).toContain("min-h-11");
+    expect(healthLink.closest("nav")?.className).toContain("flex-wrap");
     // Optional local, synthetic-only visual artifact. Never served by the application.
     if (process.env.SCRUB_HUB_PREVIEW_DIR) {
       const folder = resolve(process.env.SCRUB_HUB_PREVIEW_DIR);

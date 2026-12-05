@@ -1,3 +1,4 @@
+import { requireExistingWork, requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { requireSharedJobAccepted } from "../lib/sharedJobAuthorization";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
@@ -42,6 +43,7 @@ export const create = mutation({
     const job = await ctx.db.get(args.jobId);
     if (!job || job.companyId !== user.companyId) throw new Error("Access denied");
     await requireSharedJobAccepted(ctx, job);
+    if (args.category !== "safety") await requireExistingWork(ctx, job, user._id);
     if (!job.propertyId || job.propertyId !== args.propertyId) throw new Error("Job property does not match red flag property");
     if (!(await isUserAssignedToJob(ctx, job, user._id))) {
       throw new Error("Not assigned to perform this job");
@@ -218,6 +220,7 @@ export const createMaintenanceJob = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerSession(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, owner.companyId, "new_operational_work");
     const flag = await ctx.db.get(args.flagId);
     if (!flag) throw new Error("Red flag not found");
     if (flag.companyId !== owner.companyId) throw new Error("Access denied");

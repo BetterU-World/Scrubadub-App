@@ -1,3 +1,5 @@
+import { restrictedOperations } from "../lib/subscriptionOperations";
+import { reliabilityEnforced } from "../lib/subscriptionEligibility";
 import { internalMutation, mutation } from "../_generated/server";
 import { areExternalSideEffectsDisabled } from "../lib/environment";
 import { internal } from "../_generated/api";
@@ -7,7 +9,7 @@ import { MutationCtx } from "../_generated/server";
 import { logAudit } from "../lib/helpers";
 import { requireOwnerSession } from "../lib/sessionAuth";
 import { resolvePropertyConditionRequirement } from "../lib/propertyConditionRequirements";
-import { CALENDAR_SYNC_COOLDOWN_MS, CALENDAR_SYNC_LEASE_MS, cancelPendingCalendarSync } from "../lib/calendarSyncAdmission";
+import { CALENDAR_SYNC_COOLDOWN_MS, CALENDAR_SYNC_LEASE_MS, cancelledCalendarSyncFields, cancelPendingCalendarSync } from "../lib/calendarSyncAdmission";
 import { calendarEventMetadata, classifyICalEvent } from "../lib/calendarClassification";
 
 /** Sync interval: connections are eligible for sync after this many ms. */
@@ -41,8 +43,26 @@ async function suspendConnection(ctx: MutationCtx, connection: Doc<"calendarConn
   });
 }
 
+/** Subscription suspension is separate from saved enabled state and provider failures. */
+async function subscriptionPaused(ctx: MutationCtx, connection: Doc<"calendarConnections">) {
+  if (!reliabilityEnforced()) return false;
+  if (await restrictedOperations(ctx, connection.companyId)) {
+    await cancelPendingCalendarSync(ctx, connection);
+    await ctx.db.patch(connection._id, { ...cancelledCalendarSyncFields(connection), subscriptionSuspendedAt: connection.subscriptionSuspendedAt ?? Date.now() });
+    return true;
+  }
+  if (connection.subscriptionSuspendedAt !== undefined) {
+    const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+    await ctx.db.patch(connection._id, { subscriptionSuspendedAt: undefined, subscriptionGenerationNotBefore: tomorrow });
+    connection.subscriptionGenerationNotBefore = tomorrow;
+    connection.subscriptionSuspendedAt = undefined;
+  }
+  return false;
+}
+
 /** Shared atomic admission for queued and legacy/direct work. */
 async function admissionStatus(ctx: MutationCtx, connection: Doc<"calendarConnections">, now: number) {
+  if (await subscriptionPaused(ctx, connection)) return "suspended" as const;
   if (hasActiveAttempt(connection, now)) return "busy" as const;
   if (connection.consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
     await suspendConnection(ctx, connection);
@@ -80,6 +100,7 @@ export const beginSyncAttempt = internalMutation({
   handler: async (ctx, args) => {
     const connection = await ctx.db.get(args.connectionId);
     if (!connection?.enabled) return null;
+    if (await subscriptionPaused(ctx, connection)) return null;
     const now = Date.now();
     if (args.scheduled) {
       const lease = connection.syncAttempt;
@@ -127,6 +148,7 @@ export const cronTick = internalMutation({
     let scheduled = 0;
 
     for (const connection of connections) {
+      if (await subscriptionPaused(ctx, connection)) continue;
       if (hasActiveAttempt(connection, now)) continue;
       if (connection.consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
         await suspendConnection(ctx, connection);
@@ -164,6 +186,18 @@ async function maybeCreateJobForReservation(
 ): Promise<Id<"jobs"> | null> {
   // ── Gate 1: reservation already has a linked job ──────────────────
   if (reservation.linkedJobId) return null;
+  if (await subscriptionPaused(ctx, connection)) {
+    await ctx.db.patch(reservationId, { jobCreationSkipped: true, skipReason: "operationally_unavailable" });
+    return null;
+  }
+  if (reliabilityEnforced()) {
+    const today = new Date().toISOString().slice(0, 10);
+    const lookahead = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
+    if (reservation.checkOut < (connection.subscriptionGenerationNotBefore ?? today) || reservation.checkOut > lookahead) {
+      await ctx.db.patch(reservationId, { jobCreationSkipped: true, skipReason: "outside_current_generation_window" });
+      return null;
+    }
+  }
 
   // The new owner-confirmation path must honor the cutoff even on legacy rows
   // whose old skip flags are absent. Existing linked work remains untouched.
@@ -393,6 +427,7 @@ export const processSyncResults = internalMutation({
     // A disabled/deleted connection, owner recovery, expired round or newer
     // attempt cancels this result. Never persist or cancel reservations for it.
     if (!connection || !isCurrentAttempt(connection, args.attemptId)) return "skipped" as const;
+    if (await subscriptionPaused(ctx, connection)) return "skipped" as const;
 
     if (args.snapshotStatus === "valid_empty") {
       if (args.totalEvents !== 0 || args.skipped !== 0 || args.reservations.length !== 0 ||

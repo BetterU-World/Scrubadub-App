@@ -1,4 +1,6 @@
 "use node";
+import { reliabilityEnforced } from "../lib/subscriptionEligibility";
+
 
 import { internalAction } from "../_generated/server";
 import { v } from "convex/values";
@@ -189,7 +191,8 @@ export const sendPartnerSharedJob = internalAction({
     language: v.optional(v.union(v.literal("en"), v.literal("es"))),
     replyTo: v.optional(v.string()),
   },
-  handler: async (_ctx, args) => {
+  handler: async (ctx, args) => {
+    if (reliabilityEnforced() && !await ctx.runQuery(internal.subscriptionOperationChecks.sharedAssignmentAvailable, { jobId: args.copiedJobId, checkedAt: Date.now() })) return;
     const sent = await sendPartnerSharedJobEmail(args);
     if (!sent) {
       console.error("[emailNotifications] Partner shared-job email failed for recipient");

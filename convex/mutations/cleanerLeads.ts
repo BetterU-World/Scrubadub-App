@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
 import { requireOwnerSession } from "../lib/sessionAuth";
@@ -74,6 +75,7 @@ export const updateCleanerLeadStatus = mutation({
   },
   handler: async (ctx, args) => {
     const owner = await requireOwnerSession(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, owner.companyId, "operational_configuration");
 
     const lead = await ctx.db.get(args.leadId);
     if (!lead) {

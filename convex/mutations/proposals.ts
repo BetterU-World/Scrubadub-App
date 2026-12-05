@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation, type MutationCtx } from "../_generated/server";
 import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -89,6 +90,7 @@ export const createProposalFromLead = mutation({
     const owner = await requireOwnerOrManagerCapability(
       ctx, args.sessionToken, args.userId, "canManageSalesAndCommercial"
     );
+    await requireSubscriptionOperation(ctx, owner.companyId, "new_operational_work");
 
     const request = await ctx.db.get(args.clientRequestId);
     if (!request) throw new Error("Request not found");
@@ -225,6 +227,7 @@ export const updateProposal = mutation({
   },
   handler: async (ctx, args) => {
     const { proposal } = await getOwnedProposal(ctx, args.sessionToken, args.userId, args.proposalId);
+    await requireSubscriptionOperation(ctx, proposal.companyId, "new_operational_work");
     requireDraft(proposal);
     let presentation = proposal.presentation;
     if (args.presentation) {
@@ -274,6 +277,7 @@ export const markProposalSent = mutation({
   args: { userId: v.id("users"), sessionToken: v.string(), proposalId: v.id("proposals") },
   handler: async (ctx, args) => {
     const { proposal } = await getOwnedProposal(ctx, args.sessionToken, args.userId, args.proposalId);
+    await requireSubscriptionOperation(ctx, proposal.companyId, "new_operational_work");
     if (proposal.status === "accepted" || proposal.status === "declined") throw new Error("Finalized proposals are immutable");
     if (proposal.pendingDeliveryAttemptId) throw new Error("A proposal delivery attempt is still pending");
     assertProposalReadyForDelivery(proposal);
@@ -318,6 +322,7 @@ export const markProposalAccepted = mutation({
   args: { userId: v.id("users"), sessionToken: v.string(), proposalId: v.id("proposals") },
   handler: async (ctx, args) => {
     const { proposal } = await getOwnedProposal(ctx, args.sessionToken, args.userId, args.proposalId);
+    await requireSubscriptionOperation(ctx, proposal.companyId, "new_operational_work");
     if (proposal.status === "accepted" || proposal.status === "declined") throw new Error("Finalized proposals are immutable");
     if (proposal.pendingDeliveryAttemptId) throw new Error("A proposal delivery attempt is still pending");
     assertProposalReadyForDelivery(proposal);
@@ -341,7 +346,8 @@ export const markProposalAccepted = mutation({
 export const addCatalogAddOnLine = mutation({
   args: { userId: v.id("users"), sessionToken: v.string(), proposalId: v.id("proposals"), companyAddOnId: v.id("companyAddOns"), billingCadence: v.union(v.literal("one_time"), v.literal("monthly")), ...pricingEditArgs },
   handler: async (ctx, args) => {
-    const { owner, proposal } = await getOwnedProposal(ctx, args.sessionToken, args.userId, args.proposalId); requireDraft(proposal);
+    const { owner, proposal } = await getOwnedProposal(ctx, args.sessionToken, args.userId, args.proposalId);
+    await requireSubscriptionOperation(ctx, proposal.companyId, "new_operational_work"); requireDraft(proposal);
     assertPricingEdit(proposal, args, true);
     const item = await ctx.db.get(args.companyAddOnId);
     if (!item || item.companyId !== owner.companyId || !item.isActive || item.archivedAt !== undefined) throw new Error("Catalog add-on is unavailable");
@@ -360,7 +366,8 @@ function manualPricingRevision(proposal: Doc<"proposals">) {
 export const addCustomAddOnLine = mutation({
   args: { userId: v.id("users"), sessionToken: v.string(), proposalId: v.id("proposals"), ...editableLineArgs, ...pricingEditArgs },
   handler: async (ctx, args) => {
-    const { proposal } = await getOwnedProposal(ctx, args.sessionToken, args.userId, args.proposalId); requireDraft(proposal);
+    const { proposal } = await getOwnedProposal(ctx, args.sessionToken, args.userId, args.proposalId);
+    await requireSubscriptionOperation(ctx, proposal.companyId, "new_operational_work"); requireDraft(proposal);
     assertPricingEdit(proposal, args, true);
     const line = normalizeProposalAddOnLine({ lineItemId: newProposalLineItemId(), sourceType: "custom", name: args.name, pricingMethod: args.pricingMethod, unitPriceCents: args.unitPriceCents, unitLabel: args.unitLabel, quantity: args.quantity, finalizedPriceCents: args.finalizedPriceCents, billingCadence: args.billingCadence });
     await ctx.db.patch(proposal._id, { addOnLineItems: validateProposalAddOnLines([...(proposal.addOnLineItems ?? []), line]), ...manualPricingRevision(proposal) });
@@ -371,7 +378,8 @@ export const addCustomAddOnLine = mutation({
 export const updateAddOnLine = mutation({
   args: { userId: v.id("users"), sessionToken: v.string(), proposalId: v.id("proposals"), lineItemId: v.string(), ...editableLineArgs, ...pricingEditArgs },
   handler: async (ctx, args) => {
-    const { proposal } = await getOwnedProposal(ctx, args.sessionToken, args.userId, args.proposalId); requireDraft(proposal);
+    const { proposal } = await getOwnedProposal(ctx, args.sessionToken, args.userId, args.proposalId);
+    await requireSubscriptionOperation(ctx, proposal.companyId, "new_operational_work"); requireDraft(proposal);
     const existing: any = (proposal.addOnLineItems ?? []).find((line: any) => line.lineItemId === args.lineItemId);
     if (!existing) throw new Error("Proposal add-on line not found");
     const updated = normalizeProposalAddOnLine({ ...existing, name: args.name, pricingMethod: args.pricingMethod, unitPriceCents: args.unitPriceCents, unitLabel: args.unitLabel, quantity: args.quantity, finalizedPriceCents: args.finalizedPriceCents, billingCadence: args.billingCadence });
@@ -386,7 +394,8 @@ export const updateAddOnLine = mutation({
 export const removeAddOnLine = mutation({
   args: { userId: v.id("users"), sessionToken: v.string(), proposalId: v.id("proposals"), lineItemId: v.string(), ...pricingEditArgs },
   handler: async (ctx, args) => {
-    const { proposal } = await getOwnedProposal(ctx, args.sessionToken, args.userId, args.proposalId); requireDraft(proposal);
+    const { proposal } = await getOwnedProposal(ctx, args.sessionToken, args.userId, args.proposalId);
+    await requireSubscriptionOperation(ctx, proposal.companyId, "new_operational_work"); requireDraft(proposal);
     assertPricingEdit(proposal, args, true);
     const lines = (proposal.addOnLineItems ?? []).filter((line: any) => line.lineItemId !== args.lineItemId);
     if (lines.length === (proposal.addOnLineItems ?? []).length) throw new Error("Proposal add-on line not found");
@@ -398,6 +407,7 @@ export const returnProposalToDraft = mutation({
   args: { userId: v.id("users"), sessionToken: v.string(), proposalId: v.id("proposals") },
   handler: async (ctx, args) => {
     const { proposal } = await getOwnedProposal(ctx, args.sessionToken, args.userId, args.proposalId);
+    await requireSubscriptionOperation(ctx, proposal.companyId, "new_operational_work");
     if (proposal.status !== "sent") throw new Error("Only sent proposals can return to draft");
     if (proposal.pendingDeliveryAttemptId) throw new Error("A proposal delivery attempt is still pending");
     const now = Date.now();

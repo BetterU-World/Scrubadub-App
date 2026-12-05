@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "./subscriptionOperations";
 import { recordClientSchedulingEvent } from "./clientSchedulingEvents";
 import { logAudit } from "./helpers";
 import { resolvePropertyConditionRequirement } from "./propertyConditionRequirements";
@@ -36,6 +37,7 @@ export async function validateClientRequestSchedule(
   request: any,
   schedule: any,
 ) {
+  await requireSubscriptionOperation(ctx, request.companyId, "new_operational_work");
   if (!request.clientRelationshipId)
     throw new Error("Active client relationship required");
   const relationship = await ctx.db.get(request.clientRelationshipId);

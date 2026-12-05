@@ -1,3 +1,4 @@
+import { usePublicRefresh } from "@/hooks/usePublicRefresh";
 import { Fragment, createContext, useContext, useEffect, useState, type FocusEvent, type ComponentPropsWithoutRef } from "react";
 import { useParams } from "wouter";
 import { useQuery } from "convex/react";
@@ -158,20 +159,30 @@ export function PublicSitePage() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug ?? "";
 
-  const site = useQuery(
+  const { refreshKey, refresh } = usePublicRefresh();
+  const [leaseExpired, setLeaseExpired] = useState(false);
+  const currentSite = useQuery(
     api.queries.companySites.getBySlug,
-    slug ? { slug } : "skip"
+    slug ? { slug, refreshKey } : "skip"
   );
 
   const reviews = useQuery(
     api.queries.companySites.getReviewedFeedbackBySlug,
-    slug ? { slug, limit: 6 } : "skip"
+    slug ? { slug, limit: 6, refreshKey } : "skip"
   );
 
   const addOns = useQuery(
     api.queries.companyAddOns.listPublic,
-    slug ? { slug } : "skip"
+    slug ? { slug, refreshKey } : "skip"
   );
+
+  useEffect(() => {
+    setLeaseExpired(false);
+    if (!currentSite?.refreshAt) return;
+    const timer = window.setTimeout(() => { setLeaseExpired(true); refresh(key => key + 1); }, Math.max(1, currentSite.refreshAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [currentSite, refresh]);
+  const site = leaseExpired ? undefined : currentSite;
 
   // Set SEO tags when site data loads
   usePageMeta(

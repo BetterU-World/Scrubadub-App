@@ -1,4 +1,6 @@
 "use node";
+import { createHash } from "node:crypto";
+import { lifecycleSignal } from "../lib/subscriptionNoticeModel";
 import { internalAction } from "../_generated/server";
 import type Stripe from "stripe";
 import { internal } from "../_generated/api";
@@ -25,21 +27,26 @@ async function loadSubscription(stripe: Stripe, id: string) {
 }
 
 export const refresh = internalAction({
-  args: { subscriptionId: v.string(), customerId: v.string(), confirmation: v.optional(v.boolean()) }, returns: v.null(),
+  args: { subscriptionId: v.string(), customerId: v.string(), confirmation: v.optional(v.boolean()), signal: v.optional(lifecycleSignal), attempt: v.optional(v.number()) }, returns: v.null(),
   handler: async (ctx, args) => {
     if (!enabled()) return null;
-    const stripe = getStripeClientOrNull();
-    const sub = await loadSubscription(stripe, args.subscriptionId);
-    const snapshot = stripeBillingSnapshot(sub);
-    const award = winnerAwardEnd(sub, process.env.SCRUB_WINNER_PROMOTION_CODE_ID);
-    if (award) snapshot.awardedUntil = award * 1000;
-    if (sub.livemode !== stripeExpectedLivemode() || snapshot.customerId !== args.customerId) throw new Error("Subscription billing identity mismatch");
-    if (award && !sub.metadata.scrub_awarded_until) {
-      await stripe.subscriptions.update(sub.id, { metadata: { scrub_offer: "giveaway-2026-002",
-        scrub_winner_promotion: process.env.SCRUB_WINNER_PROMOTION_CODE_ID!, scrub_initial_trial_end: String(sub.trial_end), scrub_initial_discount_end: String(Math.max(...sub.discounts.map(d => typeof d === "string" ? 0 : d.end ?? 0))), scrub_awarded_until: String(award) } },
-        { idempotencyKey: `scrub-winner-date:${sub.id}:${award}` });
+    try {
+      const stripe = getStripeClientOrNull();
+      const sub = await loadSubscription(stripe, args.subscriptionId);
+      const snapshot = stripeBillingSnapshot(sub);
+      const award = winnerAwardEnd(sub, process.env.SCRUB_WINNER_PROMOTION_CODE_ID);
+      if (award) snapshot.awardedUntil = award * 1000;
+      if (sub.livemode !== stripeExpectedLivemode() || snapshot.customerId !== args.customerId) throw new Error("Subscription billing identity mismatch");
+      if (award && !sub.metadata.scrub_awarded_until) {
+        await stripe.subscriptions.update(sub.id, { metadata: { scrub_offer: "giveaway-2026-002",
+          scrub_winner_promotion: process.env.SCRUB_WINNER_PROMOTION_CODE_ID!, scrub_initial_trial_end: String(sub.trial_end), scrub_initial_discount_end: String(Math.max(...sub.discounts.map(d => typeof d === "string" ? 0 : d.end ?? 0))), scrub_awarded_until: String(award) } },
+          { idempotencyKey: `scrub-winner-date:${sub.id}:${award}` });
+      }
+      await ctx.runMutation(internal.subscriptionNotices.reconcile, { snapshot, confirmation: args.confirmation ?? false, signal: args.signal });
+    } catch {
+      if (args.signal && (args.attempt ?? 0) < 3) await ctx.scheduler.runAfter([60000, 300000, 900000][args.attempt ?? 0], internal.actions.subscriptionNotices.refresh, { ...args, attempt: (args.attempt ?? 0) + 1 });
+      // The canonical transaction retains the signal until outbox reconciliation commits; scan recovers interrupted refreshes.
     }
-    await ctx.runMutation(internal.subscriptionNotices.reconcile, { snapshot, confirmation: args.confirmation ?? false });
     return null;
   },
 });
@@ -75,7 +82,7 @@ export const dispatch = internalAction({
     await ctx.runMutation(internal.subscriptionNotices.reconcile, { snapshot, confirmation: current.notice.kind === "confirmation" });
     const claim = await ctx.runMutation(internal.subscriptionNotices.claim, args);
     if (!claim) return null;
-    const finish = (result: "accepted" | "retry" | "unknown" | "superseded", providerId?: string) => ctx.runMutation(internal.subscriptionNotices.finish,
+    const finish = (result: "accepted" | "retry" | "unknown" | "superseded" | "rejected", providerId?: string) => ctx.runMutation(internal.subscriptionNotices.finish,
       { ...args, attempt: claim.attempts, result, providerId });
     try {
       const customer = await stripe.customers.retrieve(snapshot.customerId);
@@ -84,13 +91,17 @@ export const dispatch = internalAction({
       const latest = stripeBillingSnapshot(latestSub);
       const latestAward = winnerAwardEnd(latestSub, process.env.SCRUB_WINNER_PROMOTION_CODE_ID);
       if (latestAward) latest.awardedUntil = latestAward * 1000;
-      if (!enabled() || snapshotKey(latest) !== claim.fingerprint || customer.deleted || !customer.email) {
+      if (!enabled() || latestSub.livemode !== stripeExpectedLivemode() || snapshotKey(latest) !== claim.fingerprint || customer.deleted || !customer.email || customer.id !== snapshot.customerId || (customer.metadata?.companyId && binding.companyId && customer.metadata.companyId !== binding.companyId)) {
         await finish("superseded"); return null;
       }
-      const message = noticeText(claim.snapshot, claim.kind, claim.targetAt, requireAppUrl());
+      const language = /^es(?:-|$)/i.test(customer.preferred_locales?.find(locale => /^(?:en|es)(?:-|$)/i.test(locale)) ?? "en") ? "es" : "en";
+      const message = noticeText(claim.snapshot, claim.kind, claim.targetAt, requireAppUrl(), { ...claim.communication, language });
+      const deliveryFingerprint = createHash("sha256").update(JSON.stringify({ email: customer.email.trim().toLowerCase(), ...message })).digest("hex");
+      if (!await ctx.runMutation(internal.subscriptionNotices.authorizeSend, { ...args, attempt: claim.attempts, fingerprint: claim.fingerprint, deliveryFingerprint, communication: claim.communication })) return null;
       const result = await deliverSubscriptionNotice({ email: customer.email, ...message, idempotencyKey: `scrub-subscription-${claim._id}` });
       if (result.status === "provider_accepted") await finish("accepted", result.providerMessageId);
       else if (result.status === "unknown" || (result.status === "failed" && result.category === "rate_limited")) await finish("retry");
+      else if (result.status === "failed") await finish("rejected");
       else await finish("unknown");
     } catch {
       // Same request key and frozen content are retried only inside Resend's 24-hour idempotency lifetime.

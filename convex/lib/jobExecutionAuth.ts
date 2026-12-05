@@ -1,3 +1,4 @@
+import { requireExistingWork } from "./subscriptionOperations";
 import { requireSharedJobAccepted } from "./sharedJobAuthorization";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -54,4 +55,11 @@ export async function assertValidJobExecutionAssignees(
       throw new Error("Staff member cannot execute this job type");
     }
   }
+}
+
+/** Write-only continuation wrapper; read and safety/decline authorization remain unchanged. */
+export async function requireAdmittedJobExecutor(ctx: Ctx, sessionToken: string, jobId: Id<"jobs">, claimedUserId?: Id<"users">) {
+  const result = await requireAssignedJobExecutor(ctx, sessionToken, jobId, claimedUserId);
+  await requireExistingWork(ctx, result.job, result.user._id);
+  return result;
 }

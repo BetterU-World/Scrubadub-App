@@ -1,3 +1,4 @@
+import { restrictedOperations } from "../lib/subscriptionOperations";
 import { query } from "../_generated/server";
 import { v } from "convex/values";
 import { canManageBusinessConfiguration } from "../lib/auth";
@@ -35,7 +36,7 @@ export const listPresets = query({
 });
 
 export const listPublic = query({
-  args: { slug: v.optional(v.string()), publicRequestToken: v.optional(v.string()) },
+  args: { slug: v.optional(v.string()), publicRequestToken: v.optional(v.string()), refreshKey: v.optional(v.number()) },
   returns: v.array(publicCompanyAddOnValidator),
   handler: async (ctx, args) => {
     if ((args.slug ? 1 : 0) + (args.publicRequestToken ? 1 : 0) !== 1) throw new Error("Provide exactly one public company identifier");
@@ -48,6 +49,6 @@ export const listPublic = query({
       const company = await ctx.db.query("companies").withIndex("by_publicRequestToken", (q: any) => q.eq("publicRequestToken", args.publicRequestToken!)).first();
       companyId = company?._id;
     }
-    return companyId ? await listPublicCompanyAddOns(ctx, companyId) : [];
+    return companyId && !await restrictedOperations(ctx, companyId) ? await listPublicCompanyAddOns(ctx, companyId) : [];
   },
 });

@@ -1,3 +1,4 @@
+import { usePublicRefresh } from "@/hooks/usePublicRefresh";
 import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher";
 import { siteAppearanceScope } from "@/lib/siteAppearanceScope";
 import type { MiniSiteAppearance } from "../../../api/_miniSiteAppearance";
@@ -16,6 +17,7 @@ function validationMessageKey(field: HTMLInputElement) {
 }
 
 export function CleanerStubPage() {
+  const { refreshKey } = usePublicRefresh();
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const params = useParams<{ slug: string }>();
@@ -23,7 +25,7 @@ export function CleanerStubPage() {
 
   const site = useQuery(
     api.queries.companySites.getApplicationBySlug,
-    slug ? { slug } : "skip"
+    slug ? { slug, refreshKey } : "skip"
   );
 
   const createLead = useMutation(

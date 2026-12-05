@@ -21,7 +21,7 @@ export default async function handler(_req: IncomingMessage, res: ServerResponse
     let cursor: string | undefined;
     let complete = false;
     for (let pageNumber = 0; pageNumber < 25; pageNumber++) {
-      const page = await client.query(listPublishedSlugs, { cursor });
+      const page = await client.query(listPublishedSlugs, { cursor, refreshKey: Date.now() });
       slugs.push(...page.slugs);
       if (page.isDone) { complete = true; break; }
       cursor = page.continueCursor;

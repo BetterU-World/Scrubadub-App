@@ -1,3 +1,4 @@
+import { requireSubscriptionOperation } from "./subscriptionOperations";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
@@ -67,6 +68,7 @@ export async function applyJobAssignmentChange(ctx: MutationCtx, before: Doc<"jo
   const currentIds = new Set(before.cleanerIds);
   const directChanged = edit.cleanerIds !== undefined && (cleanerIds.length !== currentIds.size || cleanerIds.some(id => !currentIds.has(id)));
   if (!directChanged && assignedTeamId === before.assignedTeamId) return false;
+  await requireSubscriptionOperation(ctx, before.companyId, "new_operational_work");
   const after = { ...before, cleanerIds, assignedTeamId, type: edit.type ?? before.type,
     assignmentRevision: (before.assignmentRevision ?? 0) + 1 };
   const previousWorkers = await effectiveDeclineWorkers(ctx, before);

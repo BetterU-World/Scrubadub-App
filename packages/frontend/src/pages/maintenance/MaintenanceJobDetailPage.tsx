@@ -1,3 +1,4 @@
+import { ExistingWorkReview, useWorkspaceRestriction } from "@/components/shared/RestrictedWorkspace";
 import { useWorkerDeclineState, WorkerDeclineStatus } from "@/components/WorkerDeclineReviews";
 import { SharedWorkNotice } from "@/components/SharedWorkNotice";
 import { compensationError } from "@/components/payments/compensationErrors";
@@ -20,12 +21,13 @@ import { AddOnSnapshotList } from "@/components/AddOnSnapshotList";
 import { Calendar, Clock, MapPin, Key, CheckCircle, XCircle, Play, Wrench, MapPinCheck, Send } from "lucide-react";
 
 export function MaintenanceJobDetailPage() {
+  const { refreshKey } = useWorkspaceRestriction();
   const { t } = useTranslation();
   const params = useParams<{ id: string }>();
   const { user } = useAuth();
   const [, setLocation] = useLocation();
   const job = useQuery(api.queries.jobs.get,
-    user ? { jobId: params.id as Id<"jobs">, userId: user._id, sessionToken: getStaffSessionToken() } : "skip"
+    user ? { refreshKey, jobId: params.id as Id<"jobs">, userId: user._id, sessionToken: getStaffSessionToken() } : "skip"
   );
   const roster = usePerformedWorkers(params.id as Id<"jobs">, Boolean(job?.canCurrentUserExecute));
   const declineState = useWorkerDeclineState(job);
@@ -51,14 +53,15 @@ export function MaintenanceJobDetailPage() {
   if (job === undefined) return <PageLoader />;
   if (job === null) return <div className="text-center py-12 text-gray-500">Job not found</div>;
 
-  if (job?.sharedWorkAccess?.allowed === false) return <div className="max-w-2xl mx-auto"><SharedWorkNotice access={job.sharedWorkAccess} /><Link href="/jobs" className="btn-secondary">{t("navigation.backToJobs")}</Link></div>;
+  if (job?.sharedWorkAccess?.allowed === false) return <div className="max-w-2xl mx-auto"><SharedWorkNotice access={job.sharedWorkAccess} />
+      <ExistingWorkReview jobId={job._id} required={job.subscriptionReviewRequired === true} /><Link href="/jobs" className="btn-secondary">{t("navigation.backToJobs")}</Link></div>;
 
   const acceptance = job.acceptanceStatus ?? "pending";
-  const canAccept = job.status === "scheduled" && acceptance === "pending";
-  const canArrive = (job.status === "confirmed" || job.status === "scheduled") && !job.arrivedAt;
+  const canAccept = job.canCurrentUserExecute && job.subscriptionCanStart !== false && job.status === "scheduled" && acceptance === "pending";
+  const canArrive = job.canCurrentUserExecute && job.subscriptionCanStart !== false && (job.status === "confirmed" || job.status === "scheduled") && !job.arrivedAt;
   const hasArrived = !!job.arrivedAt;
-  const canStart = (job.status === "confirmed" || job.status === "rework_requested");
-  const isInProgress = job.status === "in_progress";
+  const canStart = job.canCurrentUserExecute && job.subscriptionCanStart !== false && (job.status === "confirmed" || job.status === "rework_requested");
+  const isInProgress = job.canCurrentUserExecute && job.status === "in_progress";
   const hasForm = !!job.form;
 
   const handleStartJob = async () => {
@@ -94,6 +97,7 @@ export function MaintenanceJobDetailPage() {
 
   return (
     <div className="max-w-2xl mx-auto">
+      <ExistingWorkReview jobId={job._id} required={job.subscriptionReviewRequired === true} />
       <PageHeader
         title={job.property?.name ?? (job as any).propertySnapshot?.name ?? "Job Details"}
         back={{ href: "/jobs", label: t("navigation.backToJobs") }}

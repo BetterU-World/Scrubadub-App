@@ -1,3 +1,4 @@
+import { requireExistingWork } from "../lib/subscriptionOperations";
 import { requireSharedJobAccepted } from "../lib/sharedJobAuthorization";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
@@ -34,6 +35,7 @@ export const submit = mutation({
     if (!job) throw new Error("Job not found");
     if (job.companyId !== user.companyId) throw new Error("Access denied");
     await requireSharedJobAccepted(ctx, job);
+    await requireExistingWork(ctx, job);
 
     // Enforce manager visibility scope
     if (!hasManagerPermission(user, "canSeeAllJobs")) {
@@ -138,6 +140,7 @@ export const reopenInspection = mutation({
     if (!job) throw new Error("Job not found");
     if (job.companyId !== owner.companyId) throw new Error("Access denied");
     await requireSharedJobAccepted(ctx, job);
+    await requireExistingWork(ctx, job);
 
     // Guard: cycle must be closed (false) — block if already open or never closed
     if (job.inspectionCycleOpen === true) {

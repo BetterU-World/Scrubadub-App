@@ -1,3 +1,4 @@
+import { restrictedOperations, requireSubscriptionOperation } from "./lib/subscriptionOperations";
 import { v } from "convex/values";
 import { internalMutation, internalQuery, mutation } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
@@ -41,6 +42,7 @@ export const begin = mutation({
   returns: v.object({ assetId, ready: v.union(v.null(), ready) }),
   handler: async (ctx, args) => {
     const owner = await requireOwnerSession(ctx, args.sessionToken);
+    await requireSubscriptionOperation(ctx, owner.companyId, "operational_configuration");
     if (!MEDIA_ENTRY_ID.test(args.requestId) || !validMediaBytes(args.bytes)) throw new Error("Invalid image size or upload request.");
     const prior = await ctx.db.query("micrositeMediaAssets")
       .withIndex("by_company_request", (q) => q.eq("companyId", owner.companyId).eq("requestId", args.requestId)).unique();
@@ -74,6 +76,7 @@ export const claim = internalMutation({
   returns: v.union(v.object({ ready }), v.object({ lease: v.string(), tag: v.string(), purpose: mediaPurpose, mime: mediaMime })),
   handler: async (ctx, args) => {
     const owner = await requireOwnerSession(ctx, args.sessionToken);
+    await requireSubscriptionOperation(ctx, owner.companyId, "operational_configuration");
     const asset = await ctx.db.get(args.assetId);
     const now = Date.now();
     if (!asset || asset.companyId !== owner.companyId || asset.ownerId !== owner._id || asset.reservedBytes !== args.bytes) throw new Error("Upload unavailable.");
@@ -96,6 +99,7 @@ export const finish = internalMutation({
     if (asset?.state !== "pending" || asset.lease !== args.lease || asset.expiresAt <= Date.now() ||
       !stored || stored.contentType !== `${args.mime}; scrub-site-media=${asset.storageTag}` ||
       stored.size !== args.bytes || !validMediaBytes(args.bytes)) throw new Error("Image upload could not be registered.");
+    await requireSubscriptionOperation(ctx, asset.companyId, "operational_configuration");
     const { storageId, width, height, mime, bytes } = args;
     await ctx.db.patch(asset._id, { state: "staged", storageId, width, height, mime, bytes, lease: undefined, leaseUntil: undefined });
     return { assetId: asset._id, width, height, mime, bytes };
@@ -154,7 +158,7 @@ export const forDelivery = internalMutation({
   handler: async (ctx, args) => {
     if (!validMiniSiteSlug(args.slug) || !MEDIA_ENTRY_ID.test(args.entry) || !MEDIA_ENTRY_ID.test(args.key)) return null;
     const site = await ctx.db.query("companySites").withIndex("by_slug", (q) => q.eq("slug", args.slug)).first();
-    if (!site || !isMiniSitePublished(site) || site.mediaDeliverySuspended || !await ctx.db.get(site.companyId)) return null;
+    if (!site || !isMiniSitePublished(site) || await restrictedOperations(ctx, site.companyId) || site.mediaDeliverySuspended || !await ctx.db.get(site.companyId)) return null;
     let asset;
     if (args.section === "branding") {
       if (args.entry !== "brand" || (args.slot !== "logo" && args.slot !== "hero")) return null;

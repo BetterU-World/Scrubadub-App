@@ -1,0 +1,44 @@
+[
+  {
+    "kind": "privacy",
+    "version": "capture-2026-12-05",
+    "locale": "en",
+    "sha256": "3ca5851bb1dd3d7a4d75898fafe80c2307fd9e69158c51bd1d8cc3b3c2d1983b",
+    "sourceSha256": "9618224a55cd0c5e987ad5660475b0e7eb5f6d93282f32cb510530831b14dc8d"
+  },
+  {
+    "kind": "terms",
+    "version": "capture-2026-12-05",
+    "locale": "en",
+    "sha256": "a4f6bf0ab36b25cb22431eb2608898fb38ae649ca964ec42b42a6b43f55309f3",
+    "sourceSha256": "a2fed386215014745989e273d8d9d70f07ced6c302e4aa719c5e16bc934f5a09"
+  },
+  {
+    "kind": "privacy",
+    "version": "candidate-2026-12-05-v1",
+    "locale": "en",
+    "sha256": "2bd03e87c90b45408c01ac7193cc63790b32552752a2a0cbd7e27e5e3457d736",
+    "sourceSha256": "1b4041b148396596f78181889c40c6817472e3426de32cddfa23dd82e13cc5b0"
+  },
+  {
+    "kind": "privacy",
+    "version": "candidate-2026-12-05-v1",
+    "locale": "es",
+    "sha256": "21fc32a3308e76b2c2755739c329f481045966872aa4c347554a4398f35db8dc",
+    "sourceSha256": "cd17db0689617a308e9f641b4b77f5516e80fded1d34dc05dc8f795eaf395abb"
+  },
+  {
+    "kind": "terms",
+    "version": "candidate-2026-12-05-v1",
+    "locale": "en",
+    "sha256": "16056f75a61f85db9466f372d95b75680b11e5b8688d8d55c4724cbc74d712c6",
+    "sourceSha256": "f3ad499e91c271eb9971bbe6d3c461740f672da41a6154dcce4bb43d23093c33"
+  },
+  {
+    "kind": "terms",
+    "version": "candidate-2026-12-05-v1",
+    "locale": "es",
+    "sha256": "72fe584b391910a2cf0c24a36a0154df27e4444c54586972065ba9d80ec158b0",
+    "sourceSha256": "c847dbee9dd3caf2abb869ea9a25176fac0860837afa9452ae30857145ad56d9"
+  }
+]
