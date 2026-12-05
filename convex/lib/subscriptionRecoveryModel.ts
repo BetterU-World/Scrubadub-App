@@ -1,6 +1,7 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
 import type { ScrubPlan } from "./plans";
+import { checkoutLegalReferences } from "./legalModel";
 
 export const checkoutPlan = v.union(v.literal("solo"), v.literal("team"), v.literal("pro"));
 export const checkoutState = v.union(v.literal("reserved"), v.literal("creating"), v.literal("open"), v.literal("completed"), v.literal("expired"), v.literal("unknown"));
@@ -15,6 +16,7 @@ export const checkoutFields = {
   trialDays: v.optional(v.number()), disclosure: v.optional(v.string()), consentText: v.optional(v.string()),
   subscriptionId: v.optional(v.string()),
   consentVerifiedAt: v.optional(v.number()),
+  legalReferences: v.optional(checkoutLegalReferences),
 };
 export const checkoutDocument = v.object({ ...checkoutFields, _id: v.id("subscriptionCheckoutAttempts"), _creationTime: v.number() });
 export const recoveryCompanyFields = {

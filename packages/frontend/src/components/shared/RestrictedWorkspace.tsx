@@ -26,9 +26,13 @@ export function blocksRestrictedRoute(path: string) {
 }
 
 export function ExistingWorkReview({ jobId, required }: { jobId: Id<"jobs">; required: boolean }) {
-  const { user } = useAuth(); const { refreshKey } = useWorkspaceRestriction(); const { t } = useTranslation();
+  const { user } = useAuth(); const { restricted, refreshKey } = useWorkspaceRestriction(); const { t } = useTranslation();
   const sessionToken = getStaffSessionToken();
-  const review = useQuery(api.subscriptionOperationChecks.reviewExistingWork, required && user?.role === "owner" && sessionToken ? { jobId, userId: user._id, sessionToken, refreshKey } : "skip");
-  if (!required) return null;
-  return <aside role="status" className="my-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"><p>{t("restrictedWorkspace.review")}</p>{review && <p className="mt-2">{t(review.boundaryKnown ? "restrictedWorkspace.executionReview" : "restrictedWorkspace.boundaryReview")}</p>}</aside>;
+  const ownerReview = user?.role === "owner" && (required || restricted);
+  const review = useQuery(api.subscriptionOperationChecks.reviewExistingWork, ownerReview && sessionToken ? { jobId, userId: user._id, sessionToken, refreshKey } : "skip");
+  if (!required && !ownerReview) return null;
+  const key = !review ? "checking" : review.reason === "admitted_execution" ? "verified" : review.reason === "boundary_review" ? "boundary" : review.reason === "execution_review" ? "history" : "available";
+  return <aside role="status" aria-live="polite" className="my-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+    {ownerReview ? <><h2 className="font-semibold">{t(`subscriptionGuidance.work.${key}.title`)}</h2><p className="mt-2">{t(`subscriptionGuidance.work.${key}.body`)}</p>{review && !review.allowed && <a href="mailto:scrubadubsolutionsllc@gmail.com" className="mt-2 inline-flex min-h-11 items-center underline">{t("billingRecovery.support")}</a>}</> : <p>{t("restrictedWorkspace.review")}</p>}
+  </aside>;
 }

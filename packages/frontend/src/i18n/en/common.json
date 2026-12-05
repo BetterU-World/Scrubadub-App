@@ -1,4 +1,72 @@
 {
+  "subscriptionGuidance": {
+    "unresolvedRestricted": "New operational work is unavailable until access can be verified. Authorized history and existing financial obligations remain accessible. Work requiring verification must be reviewed before it continues.",
+    "restoredTitle": "Access verified and available",
+    "records": "Your existing company records, relationships and saved configuration remain associated with your account.",
+    "automation": "Calendar generation can resume for eligible future reservations under your saved settings. Recurring schedules remain available for eligible current and future generation. Missed historical or same-day turnovers are not automatically backfilled.",
+    "reviewWork": "Review upcoming reservations, recurring schedules and relevant jobs. Review any work previously marked for verification; restored access does not establish missing historical evidence.",
+    "notPayment": "This confirms access eligibility, not that a payment has settled.",
+    "reviewLinks": "Review operations after recovery",
+    "reservations": "Review reservations",
+    "schedules": "Review recurring schedules",
+    "jobs": "Review jobs",
+    "deadline": "Verified date:",
+    "gracePolicy": "New operational work remains available during verified grace. If eligibility has not recovered by this deadline, new work becomes unavailable; retained history, eligible existing work and legitimate financial obligations remain supported.",
+    "shadowPolicy": "Strict subscription restrictions are not currently enabled. This notice describes verified billing evidence and does not claim that operational access has been suspended.",
+    "scheduledComplimentary": "Automatic paid renewal is scheduled to end. Your current complimentary access remains available; this cancellation does not end that entitlement.",
+    "states": {
+      "grace": {
+        "title": "Payment needs attention",
+        "body": "A verified payment failure has started a grace period. Review billing before the verified deadline below."
+      },
+      "approaching": {
+        "title": "Your grace deadline is approaching",
+        "body": "You are within the final 24 hours of verified grace. Review billing and verify recovery before the deadline."
+      },
+      "restricted": {
+        "title": "New operational work is unavailable",
+        "body": "Existing records remain accessible under your permissions. Eligible existing work and legitimate financial obligations remain supported. Public microsites are unavailable while their saved configuration is preserved."
+      },
+      "scheduled": {
+        "title": "Cancellation is scheduled",
+        "body": "Automatic renewal is canceled. Access is scheduled to end on the verified date below; cancellation is not immediate. Review billing if you want to resume renewal."
+      },
+      "ended": {
+        "title": "Operational access has ended",
+        "body": "New operations and public microsites are unavailable. Your saved business records and configuration remain associated with your account. Authorized history, eligible existing work and legitimate financial obligations remain supported."
+      },
+      "unresolved": {
+        "title": "Billing verification is needed",
+        "body": "We cannot confirm the subscription evidence yet. Verify billing or contact support. Verification does not grant new access or remove your existing record permissions."
+      },
+      "unavailable": {
+        "title": "Review your account access",
+        "body": "Some actions are unavailable under the current access rules. Review billing or contact support; existing authorization remains in effect."
+      }
+    },
+    "work": {
+      "checking": {
+        "title": "Checking this work",
+        "body": "We are checking whether this job can continue under the existing-work policy."
+      },
+      "verified": {
+        "title": "Verified work can continue",
+        "body": "This job has verified continuation eligibility. Its existing assignment, review and completion requirements still apply."
+      },
+      "history": {
+        "title": "Earlier work needs verification",
+        "body": "Available records do not confirm that this job was underway before access changed. Contact support for review before continuing this work."
+      },
+      "boundary": {
+        "title": "Access-change timing needs verification",
+        "body": "We cannot independently confirm when the access change took effect for this work. Contact support for review before continuing."
+      },
+      "available": {
+        "title": "Work access is available",
+        "body": "Current eligibility permits otherwise-authorized work. Existing assignment, review and completion requirements still apply."
+      }
+    }
+  },
   "restrictedWorkspace": {
     "executionReview": "Verified execution evidence is required. Contact support for review; changing dates or status cannot authorize continuation.",
     "boundaryReview": "The effective restriction boundary requires verification. Contact support before continuing this work.",
@@ -473,6 +541,7 @@
     "open": "Open",
     "scrubbing": "Scrubbing…",
     "reloadPage": "Reload Page",
+    "returnToWorkspace": "Return to workspace",
     "somethingWentWrong": "Something went wrong",
     "unexpectedError": "An unexpected error occurred",
     "offlineMessage": "You're offline. Some features may be unavailable.",

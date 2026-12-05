@@ -1,3 +1,5 @@
+import { OwnerSubscriptionNotice } from "../shared/SubscriptionGuidance";
+import type { OwnerGuidance } from "../../../../../convex/lib/subscriptionGuidance";
 import { RestrictedWorkspaceNotice } from "../shared/RestrictedWorkspace";
 import { ReactNode, useState, useCallback, useLayoutEffect, useRef } from "react";
 import { clsx } from "clsx";
@@ -15,9 +17,10 @@ import { ForegroundPresence } from "../shared/ForegroundPresence";
 
 interface AppLayoutProps {
   children: ReactNode;
+  subscriptionGuidance?: OwnerGuidance | null;
 }
 
-export function AppLayout({ children }: AppLayoutProps) {
+export function AppLayout({ children, subscriptionGuidance }: AppLayoutProps) {
   const { user } = useAuth();
   const [pathname] = useLocation();
   const previousPathname = useRef(pathname);
@@ -74,7 +77,7 @@ export function AppLayout({ children }: AppLayoutProps) {
           menuOpen={sidebarOpen}
         />
         <main className="min-w-0 max-w-full flex-1 p-4 md:p-6">
-          <RestrictedWorkspaceNotice />
+          {user?.role === "owner" ? <OwnerSubscriptionNotice key={`${user._id}:${user.companyId}`} guidance={subscriptionGuidance} /> : <RestrictedWorkspaceNotice />}
           <AddToHomeScreenTip />
           <PageTransition>{children}</PageTransition>
         </main>
