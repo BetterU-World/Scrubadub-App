@@ -37,18 +37,22 @@ beforeEach(() => {
   state.data = {
     eligible: true,
     collectionEnabled: true,
-    deliveryBlocker: "communication_foundation_required",
+    operationalReady: false,
+    deliveryActivated: false,
+    deliveryBlocker: "operational_activation_required",
+    businessReplyTo: "business@example.test",
     enabled: false,
     delayHours: 24,
     candidates: [
       {
         relationshipId: "relationship",
         jobId: "job",
-        label: "Synthetic customer · 2026-12-06",
+        label: "Synthetic customer",
         email: "synthetic@example.test",
         companyName: "Synthetic Company",
         destination: "/client/services?reviewJob=job",
         language: "es",
+        permissionGranted: true,
       },
     ],
     history: [],
@@ -62,224 +66,229 @@ afterEach(async () => {
   container.remove();
   await i18n.changeLanguage("en");
 });
-const render = async () =>
+const render = () =>
   act(async () => root.render(createElement(ReviewRequests)));
-const click = async (el: Element) =>
-  act(async () => (el as HTMLElement).click());
-const choose = async (value: string) =>
-  act(async () => {
-    const select = container.querySelectorAll("select")[1];
-    select.value = value;
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+const click = (el: Element) => act(async () => (el as HTMLElement).click());
 const button = (key: string) =>
   [...container.querySelectorAll("button")].find(
     (b) => b.textContent === i18n.t(key),
-  )!;
-describe("owner request preparation", () => {
-  it.each(["en", "es"])(
-    "requires recipient preview and explicit confirmation without claiming sent in %s",
-    async (lang) => {
-      await i18n.changeLanguage(lang);
-      await render();
-      expect(container.textContent).toContain(i18n.t("reviewRequests.blocked"));
-      expect(
-        (container.querySelector("input[type=checkbox]") as HTMLInputElement)
-          .checked,
-      ).toBe(false);
-      await choose("job");
-      await click(button("reviewRequests.prepare"));
-      expect(state.mutate).not.toHaveBeenCalled();
-      expect(container.querySelector("[role=dialog]")?.textContent).toContain(
-        "synthetic@example.test",
-      );
-      expect(container.querySelector("[role=dialog]")?.textContent).toContain(
-        "Synthetic Company",
-      );
-      await click(button("reviewRequests.confirm"));
-      expect(state.mutate).toHaveBeenCalledWith(
-        "reviewRequests:requestManual",
-        expect.objectContaining({
-          confirmed: true,
-          jobId: "job",
-          relationshipId: "relationship",
-          expectedEmail: "synthetic@example.test",
-          language: "es",
-        }),
-      );
-      expect(container.textContent).toContain(
-        i18n.t("reviewRequests.prepared"),
-      );
-      expect(container.querySelector("[role=dialog]")).toBeNull();
-    },
   );
-  it("retains identical submission identity across uncertain preparation failures and localizes errors", async () => {
-    state.mutate.mockRejectedValueOnce(Error("secret internal diagnostic"));
+const choose = () =>
+  act(async () => {
+    const s = container.querySelectorAll("select")[1];
+    s.value = "job";
+    s.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+function ready() {
+  Object.assign(state.data, {
+    operationalReady: true,
+    deliveryActivated: true,
+    deliveryBlocker: "",
+  });
+}
+describe("customer-facing invitation availability", () => {
+  it("retains the same Send identity across uncertain responses without exposing diagnostics", async () => {
+    ready();
+    state.mutate.mockRejectedValueOnce(Error("private provider diagnostic"));
     await render();
-    await choose("job");
-    await click(button("reviewRequests.prepare"));
-    await click(button("reviewRequests.confirm"));
-    expect(container.textContent).toContain(i18n.t("reviewRequests.failed"));
-    expect(container.textContent).not.toContain("secret internal diagnostic");
+    await choose();
+    await click(button("reviewDelivery.send")!);
+    await click(button("reviewDelivery.confirmSend")!);
     expect(container.querySelector("[role=dialog]")).not.toBeNull();
-    await click(button("reviewRequests.confirm"));
+    expect(container.textContent).not.toContain("private provider diagnostic");
+    await click(button("reviewDelivery.confirmSend")!);
     expect(state.mutate.mock.calls[1][1]).toEqual(
       state.mutate.mock.calls[0][1],
     );
   });
-  it("does not query or render controls for a manager", async () => {
-    state.role = "manager";
-    await render();
-    expect(container.textContent).toBe("");
-    expect(state.queries).toEqual(["skip"]);
-  });
-  it("shows subscription/collection unavailability and prevents preparing broken links", async () => {
-    state.data.eligible = false;
-    state.data.collectionEnabled = false;
-    state.data.candidates = [];
-    await render();
-    expect(container.textContent).toContain(
-      i18n.t("reviewRequests.unavailable"),
-    );
-    expect(
-      (button("reviewRequests.prepare") as HTMLButtonElement).disabled,
-    ).toBe(true);
-    expect(
-      (container.querySelector("input[type=checkbox]") as HTMLInputElement)
-        .disabled,
-    ).toBe(true);
-  });
-  it("saves explicit delay and automation opt-in separately from testimonial consent", async () => {
-    await render();
-    await click(container.querySelector("input[type=checkbox]")!);
-    expect(state.mutate).toHaveBeenCalledWith("reviewRequests:saveSettings", {
-      sessionToken: "owner",
-      enabled: true,
-      delayHours: 24,
-    });
-    expect(container.textContent).toContain(i18n.t("reviewRequests.saved"));
-    expect(state.mutate.mock.calls[0][1]).not.toHaveProperty(
-      "publicationConsent",
-    );
-  });
-  it("shows blocked/cancelled history without claiming provider acceptance or exposing retry", async () => {
-    state.data.history = [
-      {
-        id: "request",
-        recipientEmail: "synthetic@example.test",
-        source: "automatic",
-        status: "failed",
-        scheduledAt: Date.now(),
-        failureReason: "communication_foundation_required",
-      },
-    ];
-    await render();
-    expect(container.textContent).toContain(
-      i18n.t("reviewRequests.status.failed"),
-    );
-    expect(container.textContent).toContain(
-      i18n.t("reviewRequests.retryBlocked"),
-    );
-    expect(container.querySelectorAll("button")).toHaveLength(3);
-    await click(button("common.cancel"));
-    expect(state.mutate).toHaveBeenCalledWith("reviewRequests:cancel", {
-      sessionToken: "owner",
-      requestId: "request",
-    });
-  });
-});
-describe("owner invitation delivery confirmation", () => {
   it.each(["en", "es"])(
-    "confirms Send explicitly and reports queued rather than delivered in %s",
+    "shows upcoming copy and review-link access without unusable controls in %s",
     async (lang) => {
       await i18n.changeLanguage(lang);
-      state.data.deliveryActivated = true;
-      state.data.deliveryBlocker = "";
-      state.data.candidates[0].permissionGranted = true;
-      await render();
-      await choose("job");
-      await click(button("reviewDelivery.send"));
+      for (const reason of [
+        "operational_activation_required",
+        "sender_setup_required",
+        "pilot_company_not_authorized",
+        "pilot_configuration_required",
+      ]) {
+        state.data.deliveryBlocker = reason;
+        await render();
+        expect(container.textContent).toContain(
+          i18n.t("reviewDelivery.comingSoon"),
+        );
+        expect(container.textContent).toContain(
+          i18n.t("reviewDelivery.upcomingDescription"),
+        );
+        expect(container.textContent).toContain(
+          i18n.t("reviewDelivery.shareInstead"),
+        );
+        expect(
+          container.querySelector('a[href="#review-collection"]'),
+        ).not.toBeNull();
+        expect(container.querySelector("button,input,select")).toBeNull();
+        for (const key of [
+          "setupRequired",
+          "operatorActivationRequired",
+          "pilotRestricted",
+        ])
+          expect(container.textContent).not.toContain(
+            i18n.t("reviewDelivery." + key),
+          );
+      }
       expect(state.mutate).not.toHaveBeenCalled();
-      expect(container.querySelector("[role=dialog]")?.textContent).toContain(
-        i18n.t("reviewDelivery.sendCopy"),
+    },
+  );
+  it("fails closed for older dashboard responses and hides a previously open Send dialog when readiness is lost", async () => {
+    ready();
+    await render();
+    await choose();
+    await click(button("reviewDelivery.send")!);
+    expect(container.querySelector("[role=dialog]")).not.toBeNull();
+    state.data.operationalReady = false;
+    state.data.deliveryBlocker = "sender_setup_required";
+    await render();
+    expect(container.querySelector("[role=dialog]")).toBeNull();
+    expect(button("reviewDelivery.send")).toBeUndefined();
+    delete state.data.operationalReady;
+    await render();
+    expect(container.textContent).toContain(
+      i18n.t("reviewDelivery.comingSoon"),
+    );
+  });
+  it.each(["en", "es"])(
+    "naturally exposes authorized pilot/general setup and confirmed Send in %s",
+    async (lang) => {
+      await i18n.changeLanguage(lang);
+      Object.assign(state.data, {
+        operationalReady: true,
+        deliveryBlocker: "company_activation_required",
+      });
+      await render();
+      expect(container.textContent).not.toContain(
+        i18n.t("reviewDelivery.comingSoon"),
       );
-      await click(button("reviewDelivery.confirmSend"));
+      expect(container.querySelector("input,select")).toBeNull();
+      expect(button("reviewRequests.prepare")).toBeUndefined();
+      await click(button("reviewDelivery.activate")!);
+      expect(container.querySelector("[role=dialog]")?.textContent).toContain(
+        "business@example.test",
+      );
+      await click(button("reviewDelivery.confirmActivation")!);
+      expect(state.mutate).toHaveBeenCalledWith(
+        "reviewInvitationPreferences:activate",
+        {
+          sessionToken: "owner",
+          confirmed: true,
+          expectedReplyTo: "business@example.test",
+          replyToConfirmed: true,
+        },
+      );
+      ready();
+      await render();
+      await choose();
+      await click(button("reviewDelivery.send")!);
+      await click(button("reviewDelivery.confirmSend")!);
       expect(state.mutate).toHaveBeenCalledWith(
         "reviewRequests:requestManual",
         expect.objectContaining({
-          sendConfirmed: true,
           confirmed: true,
+          sendConfirmed: true,
           expectedEmail: "synthetic@example.test",
         }),
       );
       expect(container.textContent).toContain(i18n.t("reviewDelivery.queued"));
+      expect(
+        (container.querySelector("input[type=checkbox]") as HTMLInputElement)
+          .checked,
+      ).toBe(false);
+      await click(container.querySelector("input[type=checkbox]")!);
+      expect(state.mutate).toHaveBeenCalledWith("reviewRequests:saveSettings", {
+        sessionToken: "owner",
+        enabled: true,
+        delayHours: 24,
+      });
     },
   );
-  it("requires a separate owner activation confirmation and never carries automatic enablement", async () => {
-    await render();
-    await click(button("reviewDelivery.activate"));
-    expect(state.mutate).not.toHaveBeenCalled();
-    await click(button("reviewDelivery.confirmActivation"));
-    expect(state.mutate).toHaveBeenCalledWith(
-      "reviewInvitationPreferences:activate",
-      { sessionToken: "owner", confirmed: true },
-    );
-    expect(container.textContent).toContain(i18n.t("reviewDelivery.activated"));
-  });
-  it("does not allow Send without an affirmative customer preference", async () => {
-    state.data.deliveryActivated = true;
-    state.data.deliveryBlocker = "";
-    state.data.candidates[0].permissionGranted = false;
-    await render();
-    await choose("job");
-    expect((button("reviewDelivery.send") as HTMLButtonElement).disabled).toBe(
-      true,
-    );
-    expect(container.textContent).toContain(
-      i18n.t("reviewDelivery.permissionRequired"),
-    );
-  });
-  it("distinguishes accepted, delivered and unknown; retry requires same-key confirmation", async () => {
-    state.data.deliveryActivated = true;
-    state.data.deliveryBlocker = "";
-    state.data.history = [
-      {
-        id: "accepted",
-        recipientEmail: "synthetic@example.test",
-        source: "manual",
-        scheduledAt: Date.now(),
-        status: "accepted",
-        deliveryAuthorized: true,
-      },
-      {
-        id: "delivered",
-        recipientEmail: "synthetic@example.test",
-        source: "manual",
-        scheduledAt: Date.now(),
-        status: "delivered",
-        deliveryAuthorized: true,
-      },
-      {
-        id: "unknown",
-        recipientEmail: "synthetic@example.test",
-        source: "manual",
-        scheduledAt: Date.now(),
-        status: "unknown",
-        deliveryAuthorized: true,
-      },
-    ];
-    await render();
-    for (const status of ["accepted", "delivered", "unknown"])
+  it.each(["en", "es"])(
+    "retains actionable Reply-To, permission and pilot-recipient restrictions in %s",
+    async (lang) => {
+      await i18n.changeLanguage(lang);
+      state.data.deliveryBlocker = "business_reply_to_required";
+      state.data.businessReplyTo = null;
+      await render();
       expect(container.textContent).toContain(
-        i18n.t("reviewRequests.status." + status),
+        i18n.t("reviewDelivery.replyToRequired"),
       );
-    await click(button("reviewDelivery.retry"));
-    expect(state.mutate).not.toHaveBeenCalled();
-    await click(button("reviewDelivery.confirmRetry"));
-    expect(state.mutate).toHaveBeenCalledWith("reviewRequests:retry", {
-      sessionToken: "owner",
-      requestId: "unknown",
-      confirmed: true,
-    });
+      expect(
+        container.querySelector('a[href="/owner/settings/company"]'),
+      ).not.toBeNull();
+      expect(button("reviewDelivery.activate")?.disabled).toBe(true);
+      ready();
+      state.data.candidates[0].permissionGranted = false;
+      await render();
+      await choose();
+      expect(button("reviewDelivery.send")?.disabled).toBe(true);
+      expect(container.textContent).toContain(
+        i18n.t("reviewDelivery.permissionRequired"),
+      );
+      state.data.candidates[0].permissionGranted = true;
+      state.data.candidates[0].deliveryBlocker =
+        "pilot_recipient_not_authorized";
+      await render();
+      expect(button("reviewDelivery.send")?.disabled).toBe(true);
+    },
+  );
+  it.each([false, true])(
+    "preserves accurate history and actionable delivery failures when available=%s",
+    async (available) => {
+      if (available) ready();
+      state.data.history = [
+        "scheduled",
+        "accepted",
+        "delivered",
+        "failed",
+        "unknown",
+        "cancelled",
+        "suppressed",
+      ].map((status) => ({
+        id: status,
+        recipientEmail: "synthetic@example.test",
+        source: "manual",
+        status,
+        scheduledAt: Date.now(),
+        deliveryAuthorized: true,
+        failureReason: status === "failed" ? "provider_failed" : undefined,
+      }));
+      await render();
+      for (const r of state.data.history)
+        expect(container.textContent).toContain(
+          i18n.t("reviewRequests.status." + r.status),
+        );
+      expect(container.textContent).toContain(
+        i18n.t("reviewDelivery.reason.provider_failed"),
+      );
+      if (available) {
+        await click(button("reviewDelivery.retry")!);
+        await click(button("reviewDelivery.confirmRetry")!);
+        expect(state.mutate).toHaveBeenCalledWith("reviewRequests:retry", {
+          sessionToken: "owner",
+          requestId: "failed",
+          confirmed: true,
+        });
+      } else {
+        expect(button("reviewDelivery.retry")).toBeUndefined();
+        await click(button("common.cancel")!);
+        expect(state.mutate).toHaveBeenCalledWith(
+          "reviewRequests:cancel",
+          expect.objectContaining({ sessionToken: "owner" }),
+        );
+      }
+    },
+  );
+  it("does not query or expose controls for managers", async () => {
+    state.role = "manager";
+    await render();
+    expect(container.textContent).toBe("");
+    expect(state.queries).toEqual(["skip"]);
   });
 });

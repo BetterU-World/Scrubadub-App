@@ -1,3 +1,7 @@
+import {
+  invitationOperationReadiness,
+  freshCompanyActivation,
+} from "./reviewInvitationOperations";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
@@ -137,6 +141,19 @@ export async function scheduleApprovedReviewRequest(
   )
     return;
   if (settings.deliveryActivation) {
+    const op = await invitationOperationReadiness(
+      ctx,
+      job.companyId,
+      audience.email,
+    );
+    if (
+      op.reason ||
+      !op.operation ||
+      !freshCompanyActivation(op.operation, settings) ||
+      job.approvedAt! <
+        Math.max(op.operation.cutoff, settings.activatedAt ?? Infinity)
+    )
+      return;
     const p = await ctx.db
       .query("reviewInvitationPreferences")
       .withIndex("by_company_email", (q) =>
@@ -153,6 +170,9 @@ export async function scheduleApprovedReviewRequest(
     source: "automatic",
     generation: settings.generation,
     deliveryActivation: settings.deliveryActivation,
+    operationalEpoch: settings.deliveryActivation
+      ? settings.operationalEpoch
+      : undefined,
     scheduledAt: Math.max(
       Date.now(),
       job.approvedAt! + (settings.delayHours * DAY) / 24,
@@ -169,6 +189,7 @@ type NewRequest = Pick<
   | "source"
   | "generation"
   | "deliveryActivation"
+  | "operationalEpoch"
   | "scheduledAt"
   | "destination"
   | "companyName"

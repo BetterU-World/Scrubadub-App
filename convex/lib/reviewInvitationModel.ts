@@ -9,6 +9,20 @@ export const invitationPayload = v.object({
   unsubscribeUrl: v.string(),
 });
 export const invitationTables = {
+  reviewInvitationOperations: defineTable({
+    key: v.literal("review-invitations-v1"),
+    epoch: v.string(),
+    cutoff: v.number(),
+    mode: v.union(
+      v.literal("pilot"),
+      v.literal("general"),
+      v.literal("disabled"),
+    ),
+    pilotCompanyId: v.optional(v.id("companies")),
+    pilotEmail: v.optional(v.string()),
+    generalAvailabilityConfirmed: v.optional(v.boolean()),
+    recordedAt: v.number(),
+  }).index("by_key_cutoff", ["key", "cutoff"]),
   reviewInvitationPreferences: defineTable({
     companyId: v.id("companies"),
     email: v.string(),

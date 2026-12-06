@@ -4,7 +4,13 @@ import { useTranslation } from "react-i18next";
 import { api } from "../../../../../convex/_generated/api";
 import { useAuth } from "@/hooks/useAuth";
 import { DialogShell } from "@/components/ui/DialogShell";
-export function InvitationActivation() {
+export function InvitationActivation({
+  disabled = false,
+  businessReplyTo,
+}: {
+  disabled?: boolean;
+  businessReplyTo?: string | null;
+}) {
   const { sessionToken } = useAuth(),
     { t } = useTranslation(),
     activate = useMutation(api.reviewInvitationPreferences.activate);
@@ -15,6 +21,7 @@ export function InvitationActivation() {
     <div className="space-y-2">
       <button
         className="btn-secondary touch-target"
+        disabled={disabled}
         onClick={() => setOpen(true)}
       >
         {t("reviewDelivery.activate")}
@@ -25,6 +32,11 @@ export function InvitationActivation() {
         title={t("reviewDelivery.activate")}
       >
         <p>{t("reviewDelivery.activationCopy")}</p>
+        <p>
+          {t("reviewDelivery.replyToConfirmation", {
+            email: businessReplyTo ?? "",
+          })}
+        </p>
         <button
           className="btn-primary touch-target mt-3"
           disabled={busy}
@@ -32,7 +44,12 @@ export function InvitationActivation() {
             if (!sessionToken) return;
             setBusy(true);
             try {
-              await activate({ sessionToken, confirmed: true });
+              await activate({
+                sessionToken,
+                confirmed: true,
+                expectedReplyTo: businessReplyTo ?? undefined,
+                replyToConfirmed: true,
+              });
               setOpen(false);
               setMessage(t("reviewDelivery.activated"));
             } catch {

@@ -1,3 +1,10 @@
+import { invitationBusinessReplyTo } from "./lib/reviewInvitationReplyTo";
+import {
+  invitationOperationReadiness,
+  freshCompanyActivation,
+  operationRestriction,
+} from "./lib/reviewInvitationOperations";
+import { invitationSendEligibility } from "./lib/reviewInvitationPolicy";
 import { invitationSenderConfig } from "./lib/reviewInvitationSender";
 import type { Id } from "./_generated/dataModel";
 import { v, type Infer } from "convex/values";
@@ -28,6 +35,7 @@ const candidate = v.object({
   companyName: v.string(),
   language: requestLanguage,
   permissionGranted: v.optional(v.boolean()),
+  deliveryBlocker: v.optional(v.string()),
   existingRequest: v.optional(v.boolean()),
 });
 const history = v.object({
@@ -48,6 +56,8 @@ export const dashboard = query({
     collectionEnabled: v.boolean(),
     deliveryBlocker: v.string(),
     deliveryActivated: v.boolean(),
+    operationalReady: v.boolean(),
+    businessReplyTo: v.union(v.string(), v.null()),
     enabled: v.boolean(),
     delayHours: requestDelay,
     candidates: v.array(candidate),
@@ -145,20 +155,31 @@ export const dashboard = query({
       c.permissionGranted =
         !!p?.granted && p.clientUserId === c.clientUserId && !denied;
     }
-    let blocker = REVIEW_DELIVERY_BLOCKER as string;
-    if (settings?.deliveryActivation) {
-      try {
-        invitationSenderConfig();
-        blocker = "";
-      } catch {
-        blocker = "sender_setup_required";
-      }
-    }
+    const op = await invitationOperationReadiness(ctx, owner.companyId);
+    const activated =
+      !!op.operation && freshCompanyActivation(op.operation, settings);
+    const businessReplyTo = await invitationBusinessReplyTo(
+      ctx,
+      owner.companyId,
+    );
+    const blocker =
+      op.reason ??
+      (!businessReplyTo
+        ? "business_reply_to_required"
+        : activated && settings?.reviewReplyTo === businessReplyTo
+          ? ""
+          : "company_activation_required");
+    for (const c of candidates)
+      c.deliveryBlocker =
+        operationRestriction(op.operation, owner.companyId, c.email) ??
+        undefined;
     return {
       eligible,
       collectionEnabled: link?.enabled === true,
       deliveryBlocker: blocker,
-      deliveryActivated: !!settings?.deliveryActivation,
+      deliveryActivated: activated,
+      operationalReady: !op.reason && !!businessReplyTo,
+      businessReplyTo,
       enabled: settings?.enabled ?? false,
       delayHours: settings?.delayHours ?? 24,
       candidates: candidates.map(({ clientUserId, ...rest }) => rest),
@@ -171,7 +192,13 @@ export const dashboard = query({
         status: r.status,
         failureReason: r.failureReason,
         completedAt: r.completedAt,
-        deliveryAuthorized: !!r.deliveryActivation,
+        deliveryAuthorized:
+          !blocker &&
+          !!op.operation &&
+          r.operationalEpoch === op.operation.epoch &&
+          activated &&
+          r.deliveryActivation === settings?.deliveryActivation &&
+          r.requestedAt >= op.operation.cutoff,
       })),
     };
   },
@@ -262,7 +289,10 @@ export const requestManual = mutation({
       )
       .unique();
     if (old) {
-      if (args.sendConfirmed && !old.deliveryActivation)
+      if (
+        args.sendConfirmed &&
+        (!old.deliveryActivation || !old.operationalEpoch)
+      )
         throw Error("Historical blocked request cannot be sent");
       if (
         old.clientRelationshipId !== args.relationshipId ||
@@ -321,6 +351,15 @@ export const requestManual = mutation({
         denied
       )
         throw Error("Customer permission required or suppressed");
+      const op = await invitationOperationReadiness(
+        ctx,
+        owner.companyId,
+        a.email,
+      );
+      if (op.reason || !op.operation)
+        throw Error(op.reason ?? "operational_activation_required");
+      if (!freshCompanyActivation(op.operation, activation))
+        throw Error("Fresh owner activation required");
       invitationSenderConfig();
     }
     reviewInvitation({ ...a, language: args.language });
@@ -334,6 +373,9 @@ export const requestManual = mutation({
       source: "manual",
       deliveryActivation: args.sendConfirmed
         ? activation?.deliveryActivation
+        : undefined,
+      operationalEpoch: args.sendConfirmed
+        ? activation?.operationalEpoch
         : undefined,
       scheduledAt: Date.now(),
       language: args.language,
@@ -386,6 +428,8 @@ export const retry = mutation({
       ["failed", "unknown"].includes(row.status) &&
       !row.cancelRequested
     ) {
+      const reason = await invitationSendEligibility(ctx, row);
+      if (reason) throw Error(reason);
       await checkRateLimit(ctx, {
         key: "review-request-retry:" + owner.companyId,
         limit: 20,

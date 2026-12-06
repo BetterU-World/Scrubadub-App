@@ -167,7 +167,9 @@ import type * as lib_relationshipDiagnostics from "../lib/relationshipDiagnostic
 import type * as lib_requestContext from "../lib/requestContext.js";
 import type * as lib_reviewInvitation from "../lib/reviewInvitation.js";
 import type * as lib_reviewInvitationModel from "../lib/reviewInvitationModel.js";
+import type * as lib_reviewInvitationOperations from "../lib/reviewInvitationOperations.js";
 import type * as lib_reviewInvitationPolicy from "../lib/reviewInvitationPolicy.js";
+import type * as lib_reviewInvitationReplyTo from "../lib/reviewInvitationReplyTo.js";
 import type * as lib_reviewInvitationSender from "../lib/reviewInvitationSender.js";
 import type * as lib_reviewInvitationToken from "../lib/reviewInvitationToken.js";
 import type * as lib_reviewRequestEligibility from "../lib/reviewRequestEligibility.js";
@@ -356,6 +358,7 @@ import type * as reviewInvitationActions from "../reviewInvitationActions.js";
 import type * as reviewInvitationDelivery from "../reviewInvitationDelivery.js";
 import type * as reviewInvitationEvents from "../reviewInvitationEvents.js";
 import type * as reviewInvitationHttp from "../reviewInvitationHttp.js";
+import type * as reviewInvitationOperations from "../reviewInvitationOperations.js";
 import type * as reviewInvitationPreferences from "../reviewInvitationPreferences.js";
 import type * as reviewRequests from "../reviewRequests.js";
 import type * as reviews from "../reviews.js";
@@ -540,7 +543,9 @@ declare const fullApi: ApiFromModules<{
   "lib/requestContext": typeof lib_requestContext;
   "lib/reviewInvitation": typeof lib_reviewInvitation;
   "lib/reviewInvitationModel": typeof lib_reviewInvitationModel;
+  "lib/reviewInvitationOperations": typeof lib_reviewInvitationOperations;
   "lib/reviewInvitationPolicy": typeof lib_reviewInvitationPolicy;
+  "lib/reviewInvitationReplyTo": typeof lib_reviewInvitationReplyTo;
   "lib/reviewInvitationSender": typeof lib_reviewInvitationSender;
   "lib/reviewInvitationToken": typeof lib_reviewInvitationToken;
   "lib/reviewRequestEligibility": typeof lib_reviewRequestEligibility;
@@ -729,6 +734,7 @@ declare const fullApi: ApiFromModules<{
   reviewInvitationDelivery: typeof reviewInvitationDelivery;
   reviewInvitationEvents: typeof reviewInvitationEvents;
   reviewInvitationHttp: typeof reviewInvitationHttp;
+  reviewInvitationOperations: typeof reviewInvitationOperations;
   reviewInvitationPreferences: typeof reviewInvitationPreferences;
   reviewRequests: typeof reviewRequests;
   reviews: typeof reviews;

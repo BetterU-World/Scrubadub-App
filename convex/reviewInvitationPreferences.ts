@@ -1,3 +1,5 @@
+import { invitationBusinessReplyTo } from "./lib/reviewInvitationReplyTo";
+import { invitationOperationReadiness } from "./lib/reviewInvitationOperations";
 import { invitationUnsubscribeDigest } from "./lib/reviewInvitationToken";
 import { v } from "convex/values";
 import { query, mutation, internalMutation } from "./_generated/server";
@@ -132,12 +134,33 @@ export const setPreference = mutation({
   },
 });
 export const activate = mutation({
-  args: { sessionToken: v.string(), confirmed: v.boolean() },
+  args: {
+    sessionToken: v.string(),
+    confirmed: v.boolean(),
+    expectedReplyTo: v.optional(v.string()),
+    replyToConfirmed: v.optional(v.boolean()),
+  },
   returns: v.null(),
   handler: async (ctx, args) => {
     const owner = await requireOwnerSession(ctx, args.sessionToken);
     if (!args.confirmed) throw Error("Activation confirmation required");
-    // Activation is consent to FUTURE requests only. It does not attest sender readiness.
+    const operational = await invitationOperationReadiness(
+      ctx,
+      owner.companyId,
+    );
+    if (operational.reason || !operational.operation)
+      throw Error(operational.reason ?? "operational_activation_required");
+    const businessReplyTo = await invitationBusinessReplyTo(
+      ctx,
+      owner.companyId,
+    );
+    if (
+      !businessReplyTo ||
+      !args.replyToConfirmed ||
+      args.expectedReplyTo !== businessReplyTo
+    )
+      throw Error("Authorized company business Reply-To confirmation required");
+    // Owner authorization covers FUTURE requests and this business reply mailbox only.
     const old = await ctx.db
       .query("reviewRequestSettings")
       .withIndex("by_company", (q) => q.eq("companyId", owner.companyId))
@@ -153,6 +176,10 @@ export const activate = mutation({
       generation: (old?.generation ?? 0) + 1,
       enabledAt: now,
       deliveryActivation: activation,
+      operationalEpoch: operational.operation.epoch,
+      reviewReplyTo: businessReplyTo,
+      replyToConfirmedBy: owner._id,
+      replyToConfirmedAt: now,
       activatedAt: now,
       updatedAt: now,
     };

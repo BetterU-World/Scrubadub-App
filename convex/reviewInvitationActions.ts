@@ -82,6 +82,13 @@ export const send = internalAction({
       args,
     );
     if (!c) return null;
+    if (c.blocker) {
+      await ctx.runMutation(internal.reviewInvitationDelivery.block, {
+        ...args,
+        reason: c.blocker,
+      });
+      return null;
+    }
     try {
       if (!(await verifyInvitationProvider(c.email))) {
         await ctx.runMutation(internal.reviewInvitationDelivery.block, {
@@ -127,7 +134,10 @@ export const send = internalAction({
       }))
     )
       return null;
-    const outcome=await deliverReviewInvitation({payload:claim.payload,idempotencyKey:claim.key});
+    const outcome = await deliverReviewInvitation({
+      payload: claim.payload,
+      idempotencyKey: claim.key,
+    });
     await ctx.runMutation(internal.reviewInvitationDelivery.finish, {
       ...args,
       claim: claim.claim,
