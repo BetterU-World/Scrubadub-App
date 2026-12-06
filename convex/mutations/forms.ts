@@ -1,3 +1,4 @@
+import { scheduleApprovedReviewRequest } from "../lib/reviewRequestEligibility";
 import { requireExistingWork } from "../lib/subscriptionOperations";
 import { requireSharedJobAccepted } from "../lib/sharedJobAuthorization";
 import { mutation, MutationCtx } from "../_generated/server";
@@ -189,6 +190,8 @@ export const approve = mutation({
     });
     const approvedAt = Date.now();
     await ctx.db.patch(form.jobId, { status: "approved", approvedAt, approvedExecutionSequence: job.submittedExecutionSequence });
+
+    if (owner.role === "owner") await scheduleApprovedReviewRequest(ctx, job._id);
 
     const approveProperty = job.propertyId ? await ctx.db.get(job.propertyId) : null;
     const approvePropertyName = approveProperty?.name ?? job.propertySnapshot?.name ?? "a property";

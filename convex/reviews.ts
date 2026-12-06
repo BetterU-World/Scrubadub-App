@@ -1,3 +1,4 @@
+import { linkCompletedReview } from "./lib/reviewRequestEligibility";
 import { companySubscriptionEligibility } from "./lib/subscriptionGating";
 import { miniSiteAppearanceValidator } from "./lib/miniSiteAppearance";
 import { ConvexError, v } from "convex/values";
@@ -283,7 +284,7 @@ export const submitService = mutation({
         });
       return { ok: true };
     }
-    await ctx.db.insert("clientFeedback", {
+    const feedbackId = await ctx.db.insert("clientFeedback", {
       ...content,
       companyId: job.companyId,
       source: "client_service",
@@ -294,6 +295,7 @@ export const submitService = mutation({
       contactName: client.displayName,
       contactEmail: client.email,
     });
+    await linkCompletedReview(ctx, job, client._id, feedbackId);
     return { ok: true };
   },
 });

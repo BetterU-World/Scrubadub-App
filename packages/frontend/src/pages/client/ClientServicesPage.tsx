@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FeedbackSection } from "@/pages/public/ClientPortalPage";
 import { DialogShell } from "@/components/ui/DialogShell";
 import { ClientSchedulingUpdates } from "@/components/client/ClientSchedulingUpdates";
@@ -115,6 +115,16 @@ export function ClientServicesPage() {
     (api as any).queries.clientPortal.getClientServices,
     clientUserId && sessionToken ? { clientUserId, sessionToken } : "skip",
   );
+  const handledInvitation = useRef(false);
+  useEffect(() => {
+    if (!data || handledInvitation.current) return;
+    handledInvitation.current = true;
+    const wanted = new URLSearchParams(window.location.search).get("reviewJob");
+    const eligible = data.recent.find(
+      (job: any) => job._id === wanted && job.reviewAvailable,
+    );
+    if (eligible) setSelected(eligible);
+  }, [data]);
   return (
     <ClientPortalPage
       title={t("clientServices.title")}
