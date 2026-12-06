@@ -1,20 +1,54 @@
+import { invitationBusinessReplyTo } from "./reviewInvitationReplyTo";
+import {
+  invitationOperationReadiness,
+  freshCompanyActivation,
+} from "./reviewInvitationOperations";
 import type { Doc } from "../_generated/dataModel";
-import type { MutationCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { invitationAudience } from "./reviewRequestEligibility";
 export async function invitationSendEligibility(
-  ctx: MutationCtx,
+  ctx: MutationCtx | QueryCtx,
   r: Doc<"reviewRequests">,
 ) {
   const s = await ctx.db
     .query("reviewRequestSettings")
     .withIndex("by_company", (q) => q.eq("companyId", r.companyId))
     .unique();
+  const op = await invitationOperationReadiness(
+    ctx,
+    r.companyId,
+    r.recipientEmail,
+  );
+  if (op.reason || !op.operation)
+    return op.reason ?? "operational_activation_required";
+  if (
+    !freshCompanyActivation(op.operation, s) ||
+    r.operationalEpoch !== op.operation.epoch ||
+    r.requestedAt < op.operation.cutoff
+  )
+    return "old_operational_activation";
+  if (r.source === "automatic") {
+    const job = r.jobId ? await ctx.db.get(r.jobId) : null;
+    if (
+      !job?.approvedAt ||
+      job.approvedAt <
+        Math.max(
+          op.operation.cutoff,
+          s?.activatedAt ?? Infinity,
+          s?.enabledAt ?? Infinity,
+        )
+    )
+      return "historical_approval";
+  }
   if (
     !r.deliveryActivation ||
     s?.deliveryActivation !== r.deliveryActivation ||
     r.requestedAt < (s.activatedAt ?? Infinity)
   )
     return "old_activation";
+  const replyTo = await invitationBusinessReplyTo(ctx, r.companyId);
+  if (!replyTo || s?.reviewReplyTo !== replyTo)
+    return "business_reply_to_required";
   if (r.cancelRequested || r.completedAt) return "cancelled_or_reviewed";
   if (r.source === "automatic" && (!s.enabled || r.generation !== s.generation))
     return "automation_disabled";

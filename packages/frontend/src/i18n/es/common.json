@@ -46,6 +46,13 @@
   "navigation": "Compartir testimonios en Reseñas y comentarios"
 },
   "reviewDelivery": {
+"pilotRestricted":"Las invitaciones están limitadas a la empresa piloto autorizada. No se envía nada aquí.",
+"pilotRecipientRestricted":"Este destinatario no está autorizado para el piloto. No se puede enviar una invitación.",
+"operatorActivationRequired":"El envío de invitaciones espera autorización operativa. No se envía nada aquí.",
+"freshActivationRequired":"Confirma una nueva activación para esta empresa. Las generaciones anteriores siguen sin enviarse; el envío automático comienza desactivado.",
+"replyToRequired":"Añade un correo de contacto comercial autorizado antes de activar invitaciones. SCRUB no responde consultas de servicio por tu empresa.",
+"replyToConfirmation":"Las respuestas irán directamente a {{email}}. Al confirmar, autorizas este contacto para responder invitaciones. SCRUB sigue siendo el remitente.",
+"businessContactSettings":"Ajustes del contacto comercial",
   "preferenceTitle": "Correos opcionales para solicitar reseñas",
   "permissionCopy": "Elijo recibir invitaciones opcionales a reseñas de cada empresa seleccionada mediante SCRUB en el correo de mi cuenta. No es obligatorio para el servicio ni autoriza publicar mis comentarios. Puedo desactivarlo aquí o darme de baja sin iniciar sesión. La elección cubre este buzón en mis relaciones con esa empresa.",
   "preferenceSaved": "Preferencia guardada.",

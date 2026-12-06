@@ -1,3 +1,5 @@
+import { invitationOperationReadiness } from "./lib/reviewInvitationOperations";
+import { invitationBusinessReplyTo } from "./lib/reviewInvitationReplyTo";
 import { invitationUnsubscribeDigest } from "./lib/reviewInvitationToken";
 import { v } from "convex/values";
 import { internalQuery, internalMutation } from "./_generated/server";
@@ -13,13 +15,27 @@ const WINDOW = 23 * 3600000,
   LEASE = 10 * 60000;
 export const context = internalQuery({
   args: { requestId: id },
-  returns: v.union(v.null(), v.object({ email: v.string() })),
+  returns: v.union(
+    v.null(),
+    v.object({ email: v.string(), blocker: v.optional(v.string()) }),
+  ),
   handler: async (ctx, args) => {
     const r = await ctx.db.get(args.requestId);
+    const op = r
+      ? await invitationOperationReadiness(ctx, r.companyId, r.recipientEmail)
+      : null;
+    const blocker =
+      op?.reason ??
+      (r &&
+      op?.operation &&
+      (r.operationalEpoch !== op.operation.epoch ||
+        r.requestedAt < op.operation.cutoff)
+        ? "old_operational_activation"
+        : undefined);
     return r &&
       r.deliveryActivation &&
       ["scheduled", "failed", "unknown", "claimed"].includes(r.status)
-      ? { email: r.recipientEmail }
+      ? { email: r.recipientEmail, ...(blocker ? { blocker } : {}) }
       : null;
   },
 });
@@ -122,11 +138,14 @@ export const claim = internalMutation({
     const es = r.language === "es";
     const payload = {
       from: config.from,
-      replyTo: config.mailbox,
+      replyTo: (await invitationBusinessReplyTo(ctx, r.companyId))!,
       to: r.recipientEmail,
       subject: content.subject,
       text:
         content.text +
+        (es
+          ? "\nPara consultas sobre el servicio, responde directamente a la empresa. SCRUB solo entrega esta invitación."
+          : "\nFor service questions, reply directly to the cleaning company. SCRUB only delivers this invitation.") +
         "\n\n" +
         config.app +
         content.destination +

@@ -2,6 +2,7 @@
   "trailingSlash": false,
   "git": {
     "deploymentEnabled": {
+      "codex/review-invitation-pilot-boundary": false,
       "codex/testimonials-builder-ux": false,
       "codex/connect-testimonials": false,
       "codex/review-invitation-safety": false,

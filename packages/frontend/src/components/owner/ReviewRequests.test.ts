@@ -216,16 +216,74 @@ describe("owner invitation delivery confirmation", () => {
     },
   );
   it("requires a separate owner activation confirmation and never carries automatic enablement", async () => {
+    state.data.operationalReady = true;
+    state.data.businessReplyTo = "business@example.test";
+    state.data.deliveryBlocker = "company_activation_required";
     await render();
     await click(button("reviewDelivery.activate"));
     expect(state.mutate).not.toHaveBeenCalled();
+    expect(container.querySelector("[role=dialog]")?.textContent).toContain(
+      "business@example.test",
+    );
     await click(button("reviewDelivery.confirmActivation"));
     expect(state.mutate).toHaveBeenCalledWith(
       "reviewInvitationPreferences:activate",
-      { sessionToken: "owner", confirmed: true },
+      {
+        sessionToken: "owner",
+        confirmed: true,
+        expectedReplyTo: "business@example.test",
+        replyToConfirmed: true,
+      },
     );
     expect(container.textContent).toContain(i18n.t("reviewDelivery.activated"));
   });
+  it.each(["en", "es"])(
+    "shows operational readiness, pilot and business-contact guidance accurately in %s",
+    async (lang) => {
+      await i18n.changeLanguage(lang);
+      state.data.operationalReady = false;
+      state.data.deliveryBlocker = "operational_activation_required";
+      await render();
+      expect(container.textContent).toContain(
+        i18n.t("reviewDelivery.operatorActivationRequired"),
+      );
+      expect(button("reviewDelivery.activate").disabled).toBe(true);
+      state.data.deliveryBlocker = "pilot_company_not_authorized";
+      await render();
+      expect(container.textContent).toContain(
+        i18n.t("reviewDelivery.pilotRestricted"),
+      );
+      state.data.deliveryBlocker = "business_reply_to_required";
+      await render();
+      expect(container.textContent).toContain(
+        i18n.t("reviewDelivery.replyToRequired"),
+      );
+      expect(
+        container.querySelector('a[href="/owner/settings/company"]'),
+      ).not.toBeNull();
+      state.data.operationalReady = true;
+      state.data.deliveryActivated = true;
+      state.data.deliveryBlocker = "";
+      state.data.businessReplyTo = "business@example.test";
+      state.data.candidates[0].permissionGranted = true;
+      await render();
+      await choose("job");
+      expect(container.textContent).toContain(
+        i18n.t("reviewDelivery.checksRequired"),
+      );
+      expect(container.textContent).not.toContain(
+        i18n.t("reviewRequests.blocked"),
+      );
+      expect(button("reviewDelivery.send").disabled).toBe(false);
+      state.data.candidates[0].deliveryBlocker =
+        "pilot_recipient_not_authorized";
+      await render();
+      expect(button("reviewDelivery.send").disabled).toBe(true);
+      expect(container.textContent).toContain(
+        i18n.t("reviewDelivery.pilotRecipientRestricted"),
+      );
+    },
+  );
   it("does not allow Send without an affirmative customer preference", async () => {
     state.data.deliveryActivated = true;
     state.data.deliveryBlocker = "";

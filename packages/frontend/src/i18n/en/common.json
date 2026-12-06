@@ -46,6 +46,13 @@
   "navigation": "Share testimonials in Reviews & Feedback"
 },
   "reviewDelivery": {
+"pilotRestricted":"Review invitations are currently limited to the authorized pilot company. Nothing here is sent.",
+"pilotRecipientRestricted":"This recipient is outside the authorized pilot. No invitation can be sent.",
+"operatorActivationRequired":"Invitation delivery awaits operational authorization. Nothing here is sent.",
+"freshActivationRequired":"Confirm a fresh invitation activation for this company. Earlier generations remain unsent; automatic delivery starts off.",
+"replyToRequired":"Add an authorized company business contact email before activating invitations. SCRUB does not handle service replies for your company.",
+"replyToConfirmation":"Replies will go directly to {{email}}. By confirming, you authorize this business contact for review-invitation replies. SCRUB remains the sender.",
+"businessContactSettings":"Company business contact settings",
   "preferenceTitle": "Optional review invitation emails",
   "permissionCopy": "I choose to receive optional review invitation emails from each selected company through SCRUB at my account email. This is not required for service and does not grant permission to publish my feedback. I can turn this off here or unsubscribe without signing in. This choice covers this mailbox across my relationships with that company.",
   "preferenceSaved": "Review invitation preference saved.",

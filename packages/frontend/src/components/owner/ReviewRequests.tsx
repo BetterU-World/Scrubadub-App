@@ -52,14 +52,35 @@ export function ReviewRequests() {
         className="rounded border border-amber-300 bg-amber-50 p-3"
       >
         {t(
-          data.deliveryActivated
-            ? data.deliveryBlocker
-              ? "reviewDelivery.setupRequired"
-              : "reviewDelivery.checksRequired"
-            : "reviewRequests.blocked",
+          data.operationalReady !== undefined
+            ? data.deliveryBlocker.startsWith("pilot_")
+              ? "reviewDelivery.pilotRestricted"
+              : data.deliveryBlocker === "business_reply_to_required"
+                ? "reviewDelivery.replyToRequired"
+                : !data.operationalReady
+                  ? data.deliveryBlocker === "sender_setup_required"
+                    ? "reviewDelivery.setupRequired"
+                    : "reviewDelivery.operatorActivationRequired"
+                  : !data.deliveryActivated ||
+                      data.deliveryBlocker === "company_activation_required"
+                    ? "reviewDelivery.freshActivationRequired"
+                    : "reviewDelivery.checksRequired"
+            : data.deliveryActivated
+              ? data.deliveryBlocker
+                ? "reviewDelivery.setupRequired"
+                : "reviewDelivery.checksRequired"
+              : "reviewRequests.blocked",
         )}
       </p>
-      <InvitationActivation />
+      <InvitationActivation
+        disabled={data.operationalReady === false}
+        businessReplyTo={data.businessReplyTo}
+      />
+      {data.deliveryBlocker === "business_reply_to_required" && (
+        <a className="underline" href="/owner/settings/company">
+          {t("reviewDelivery.businessContactSettings")}
+        </a>
+      )}
       {(!data.eligible || !data.collectionEnabled) && (
         <p>{t("reviewRequests.unavailable")}</p>
       )}
@@ -159,6 +180,7 @@ export function ReviewRequests() {
           (data.deliveryActivated &&
             (!candidate.permissionGranted ||
               candidate.existingRequest ||
+              !!candidate.deliveryBlocker ||
               !!data.deliveryBlocker))
         }
         onClick={() => setConfirm(true)}
@@ -253,6 +275,9 @@ export function ReviewRequests() {
       {message && <p role="status">{message}</p>}
       {data.deliveryActivated && candidate && !candidate.permissionGranted && (
         <p>{t("reviewDelivery.permissionRequired")}</p>
+      )}
+      {candidate?.deliveryBlocker === "pilot_recipient_not_authorized" && (
+        <p>{t("reviewDelivery.pilotRecipientRestricted")}</p>
       )}
       {data.deliveryActivated && candidate?.existingRequest && (
         <p>{t("reviewDelivery.existingRequest")}</p>

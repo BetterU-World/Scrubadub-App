@@ -228,7 +228,7 @@ describe("review invitation foundation", () => {
     const data = await dashboard(f);
     expect(data.enabled).toBe(false);
     expect(data.delayHours).toBe(24);
-    expect(data.deliveryBlocker).toBe("communication_foundation_required");
+    expect(data.deliveryBlocker).toBe("operational_activation_required");
     for (const sessionToken of ["manager", "client", "bad"]) {
       await expect(
         f.t.query(api.reviewRequests.dashboard, { sessionToken }),

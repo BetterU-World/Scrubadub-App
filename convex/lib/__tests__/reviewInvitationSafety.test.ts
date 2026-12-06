@@ -10,6 +10,7 @@ async function seed() {
   const ids = await t.run(async ({ db }) => {
     const company = await db.insert("companies", {
       name: "Cleaning Co",
+      contactEmail: "business@example.test",
       timezone: "UTC",
       subscriptionStatus: "active",
       subscriptionIdentityState: "verified",
@@ -202,9 +203,17 @@ async function ready() {
     companyId: f.company,
     granted: true,
   });
+  await f.t.mutation(internal.reviewInvitationOperations.establish, {
+    mode: "pilot",
+    pilotCompanyId: f.company,
+    pilotEmail: "client@test.dev",
+    confirmed: true,
+  });
   await f.t.mutation(api.reviewInvitationPreferences.activate, {
     sessionToken: "owner",
     confirmed: true,
+    expectedReplyTo: "business@example.test",
+    replyToConfirmed: true,
   });
   return f;
 }
@@ -359,9 +368,17 @@ describe("review invitation safety", () => {
       enabled: true,
     });
     await expect(request(f)).rejects.toThrow(/activation/);
+    await f.t.mutation(internal.reviewInvitationOperations.establish, {
+      mode: "pilot",
+      pilotCompanyId: f.company,
+      pilotEmail: "client@test.dev",
+      confirmed: true,
+    });
     await f.t.mutation(api.reviewInvitationPreferences.activate, {
       sessionToken: "owner",
       confirmed: true,
+      expectedReplyTo: "business@example.test",
+      replyToConfirmed: true,
     });
     await expect(request(f)).rejects.toThrow(/permission/);
     expect(
@@ -585,6 +602,8 @@ describe("review invitation safety", () => {
     await f.t.mutation(api.reviewInvitationPreferences.activate, {
       sessionToken: "owner",
       confirmed: true,
+      expectedReplyTo: "business@example.test",
+      replyToConfirmed: true,
     });
     await f.t.run(({ db }) =>
       db.patch(r.requestId, { status: "scheduled", leaseUntil: undefined }),
@@ -772,13 +791,19 @@ describe("recovery boundaries", () => {
       }),
     ).toBeNull();
     vi.stubEnv("SCRUB_REVIEW_SEND_ENABLED", "true");
+    expect(
+      await f.t.mutation(internal.reviewInvitationDelivery.claim, {
+        requestId: r.requestId,
+      }),
+    ).toBeNull();
+    const fresh = await request(f, f.nextJob);
     const c = await f.t.mutation(internal.reviewInvitationDelivery.claim, {
-      requestId: r.requestId,
+      requestId: fresh.requestId,
     });
     vi.stubEnv("SCRUB_REVIEW_POSTAL_ADDRESS", "Changed address");
     expect(
       await f.t.mutation(internal.reviewInvitationDelivery.authorize, {
-        requestId: r.requestId,
+        requestId: fresh.requestId,
         claim: c!.claim,
       }),
     ).toBe(false);
