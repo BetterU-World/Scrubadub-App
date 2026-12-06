@@ -1,6 +1,6 @@
 import { companySubscriptionEligibility } from "./lib/subscriptionGating";
 import { miniSiteAppearanceValidator } from "./lib/miniSiteAppearance";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { query, mutation, internalMutation } from "./_generated/server";
 import { internal } from "./_generated/api";
 import {
@@ -178,7 +178,10 @@ export const submitPublic = mutation({
       .unique();
     if (previous) {
       if (previous.submissionFingerprint !== fingerprint)
-        throw new Error("Submission retry does not match original feedback");
+        throw new ConvexError({
+          code: "REVIEW_RETRY_MISMATCH",
+          message: "Submission retry does not match original feedback",
+        });
       return { ok: true };
     }
     const rateKey =
@@ -262,8 +265,24 @@ export const submitService = mutation({
         q.eq("jobId", job._id).eq("authenticatedClientUserId", client._id),
       )
       .unique();
-    if (prior) return { ok: true };
     const content = feedbackContent(args);
+    if (prior) {
+      // Only customer-controlled review fields define a retry. Profile/contact,
+      // moderation and timestamp changes must not rewrite an existing review.
+      const identical =
+        prior.rating === content.rating &&
+        (prior.comment ?? "") === (content.comment ?? "") &&
+        (prior.publicationConsent === true) === content.publicationConsent &&
+        (!content.publicationConsent ||
+          prior.publicDisplayName === content.publicDisplayName);
+      if (!identical)
+        throw new ConvexError({
+          code: "REVIEW_ALREADY_SUBMITTED",
+          message:
+            "This service already has a review. These changes were not saved.",
+        });
+      return { ok: true };
+    }
     await ctx.db.insert("clientFeedback", {
       ...content,
       companyId: job.companyId,

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { reviewErrorCode } from "../../lib/reviewError";
 import { useMutation, useQuery } from "convex/react";
 import { useParams } from "wouter";
 import { useTranslation } from "react-i18next";
@@ -34,7 +35,7 @@ export function PublicReviewPage() {
   });
   const submit = useMutation(api.reviews.submitPublic);
   const [browser] = useState(browserKey);
-  const [submission] = useState(reviewNonce);
+  const attempt = useRef<{ payload: string; key: string } | null>(null);
   const [website, setWebsite] = useState("");
   useEffect(() => {
     if (!company) return;
@@ -97,15 +98,28 @@ export function PublicReviewPage() {
             <FeedbackSection
               key={publicId}
               requireName
-              onSubmit={(input) =>
-                submit({
-                  ...input,
-                  publicId,
-                  browserKey: browser,
-                  submissionKey: submission,
-                  website,
-                })
-              }
+              onSubmit={async (input) => {
+                const payload = JSON.stringify({ publicId, input, website });
+                if (!attempt.current || attempt.current.payload !== payload) {
+                  attempt.current = { payload, key: reviewNonce() };
+                }
+                try {
+                  return await submit({
+                    ...input,
+                    publicId,
+                    browserKey: browser,
+                    submissionKey: attempt.current.key,
+                    website,
+                  });
+                } catch (error) {
+                  // An ambiguous transport failure keeps the key. Only a
+                  // definitive mismatch proves this key cannot save this payload.
+                  if (reviewErrorCode(error) === "REVIEW_RETRY_MISMATCH") {
+                    attempt.current = null;
+                  }
+                  throw error;
+                }
+              }}
             />
           </>
         )}

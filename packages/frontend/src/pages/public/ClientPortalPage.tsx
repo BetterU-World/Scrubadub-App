@@ -7,6 +7,7 @@ import { api } from "../../../../../convex/_generated/api";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher";
 import { Star } from "lucide-react";
+import { reviewErrorCode } from "../../lib/reviewError";
 
 export function ClientPortalPage() {
   const { token = "" } = useParams<{ token: string }>();
@@ -85,6 +86,7 @@ export function FeedbackSection({
   const [displayName, setDisplayName] = useState("");
   const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [alreadyReviewed, setAlreadyReviewed] = useState(false);
   const [error, setError] = useState("");
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -106,12 +108,23 @@ export function FeedbackSection({
       if (onSubmit) await onSubmit(input);
       else await submit({ ...input, token: token! });
       setSubmitted(true);
-    } catch {
-      setError(t("publicFeedback.failed"));
+    } catch (error) {
+      if (reviewErrorCode(error) === "REVIEW_ALREADY_SUBMITTED") {
+        setAlreadyReviewed(true);
+      } else {
+        setError(t("publicFeedback.failed"));
+      }
     } finally {
       setBusy(false);
     }
   };
+  if (alreadyReviewed)
+    return (
+      <div className={embedded ? "space-y-2" : "card"} role="status">
+        <h2 className="text-lg font-semibold">{t("reviews.submitted")}</h2>
+        <p>{t("reviews.alreadyReviewedHelp")}</p>
+      </div>
+    );
   if (submitted)
     return (
       <div className="card" role="status">

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { ConvexError } from "convex/values";
 import { createElement, act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
@@ -265,4 +266,117 @@ describe("universal review interfaces", () => {
     expect(state.mutate.mock.calls[0][1]).not.toHaveProperty("publicId");
     expect(state.mutate.mock.calls[0][1]).not.toHaveProperty("token");
   });
+  it("keeps the public submission key on an unchanged retry after an uncertain response", async () => {
+    state.mutate.mockRejectedValueOnce(new Error("Uncertain network outcome"));
+    await render(PublicReviewPage);
+    await type(container.querySelector("#feedback-name")!, "Reviewer");
+    await click(container.querySelectorAll("button[aria-pressed]")[3]);
+    await submit();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      i18n.t("publicFeedback.failed"),
+    );
+    expect(container.querySelector("form")).not.toBeNull();
+    await submit();
+    const first = state.mutate.mock.calls[0][1],
+      retry = state.mutate.mock.calls[1][1];
+    expect(retry).toEqual(first);
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      i18n.t("publicFeedback.thanks"),
+    );
+  });
+  it.each(["validation", "uncertain"])(
+    "recovers changed public input after %s failure using a fresh submission key and the same throttle identity",
+    async (reason) => {
+      state.mutate.mockRejectedValueOnce(new Error(reason));
+      await render(PublicReviewPage);
+      await type(container.querySelector("#feedback-name")!, "Reviewer");
+      await click(container.querySelectorAll("button[aria-pressed]")[3]);
+      await submit();
+      await type(
+        container.querySelector("#feedback-name")!,
+        "Corrected Reviewer",
+      );
+      await submit();
+      const first = state.mutate.mock.calls[0][1],
+        next = state.mutate.mock.calls[1][1];
+      expect(next.submissionKey).not.toBe(first.submissionKey);
+      expect(next.browserKey).toBe(first.browserKey);
+      expect(next.contactName).toBe("Corrected Reviewer");
+      expect(container.querySelector('[role="status"]')?.textContent).toContain(
+        i18n.t("publicFeedback.thanks"),
+      );
+    },
+  );
+  it.each([false, true])(
+    "discards a definitively mismatched public key without automatically resending (serialized %s)",
+    async (serialized) => {
+      state.mutate.mockRejectedValueOnce(
+        new ConvexError(
+          serialized
+            ? JSON.stringify({ code: "REVIEW_RETRY_MISMATCH" })
+            : { code: "REVIEW_RETRY_MISMATCH" },
+        ),
+      );
+      await render(PublicReviewPage);
+      await type(container.querySelector("#feedback-name")!, "Reviewer");
+      await click(container.querySelectorAll("button[aria-pressed]")[3]);
+      await submit();
+      expect(state.mutate).toHaveBeenCalledTimes(1);
+      expect(container.querySelector('[role="alert"]')).not.toBeNull();
+      expect(container.textContent).not.toContain(
+        i18n.t("publicFeedback.thanks"),
+      );
+      await submit();
+      expect(state.mutate.mock.calls[1][1].submissionKey).not.toBe(
+        state.mutate.mock.calls[0][1].submissionKey,
+      );
+      expect(state.mutate.mock.calls[1][1].browserKey).toBe(
+        state.mutate.mock.calls[0][1].browserKey,
+      );
+    },
+  );
+  it.each(["en", "es"])(
+    "shows an understandable already-reviewed terminal state instead of saving different service content in %s",
+    async (lang) => {
+      await i18n.changeLanguage(lang);
+      state.services = {
+        current: [],
+        upcoming: [],
+        recent: [
+          {
+            _id: "job-id",
+            providerName: "Provider",
+            status: "approved",
+            reviewAvailable: true,
+          },
+        ],
+      };
+      state.mutate.mockRejectedValueOnce(
+        new ConvexError(
+          JSON.stringify({
+            code: "REVIEW_ALREADY_SUBMITTED",
+            message: "These changes were not saved",
+          }),
+        ),
+      );
+      await render(ClientServicesPage);
+      await click(
+        [...container.querySelectorAll("button")].find(
+          (b) => b.textContent === i18n.t("reviews.reviewService"),
+        )!,
+      );
+      await click(container.querySelectorAll("button[aria-pressed]")[4]);
+      await submit();
+      const dialog = container.querySelector('[role="dialog"]')!;
+      expect(dialog.querySelector("form")).toBeNull();
+      expect(dialog.querySelector('[role="status"]')?.textContent).toContain(
+        i18n.t("reviews.submitted"),
+      );
+      expect(dialog.textContent).toContain(
+        i18n.t("reviews.alreadyReviewedHelp"),
+      );
+      expect(dialog.textContent).not.toContain(i18n.t("publicFeedback.thanks"));
+      expect(state.mutate).toHaveBeenCalledTimes(1);
+    },
+  );
 });

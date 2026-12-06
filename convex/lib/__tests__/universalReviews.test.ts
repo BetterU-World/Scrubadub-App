@@ -808,4 +808,148 @@ describe("universal reviews", () => {
       }),
     ).rejects.toThrow(/already/);
   });
+  it("acknowledges an identical normalized authenticated retry without rewriting content or profile/moderation snapshots", async () => {
+    const f = await seed();
+    const args = {
+      clientUserId: f.client,
+      sessionToken: "client",
+      jobId: f.job,
+      rating: 4,
+      comment: " Written feedback ",
+      ...consent,
+    };
+    await f.t.mutation(api.reviews.submitService, args);
+    const review = (
+      await f.t.run(({ db }) => db.query("clientFeedback").collect())
+    )[0];
+    await f.t.run(async ({ db }) => {
+      await db.patch(f.client, {
+        displayName: "Changed profile",
+        email: "changed@test.dev",
+      });
+      await db.patch(review._id, { status: "reviewed", featuredOnSite: true });
+    });
+    const before = await f.t.run(({ db }) => db.get(review._id));
+    expect(
+      await f.t.mutation(api.reviews.submitService, {
+        ...args,
+        comment: "Written feedback",
+      }),
+    ).toEqual({ ok: true });
+    expect(
+      await f.t.run(({ db }) => db.query("clientFeedback").collect()),
+    ).toEqual([before]);
+  });
+  it.each([
+    { rating: 1 },
+    { comment: "Different content" },
+    { publicationConsent: false },
+    { publicDisplayName: "Different name" },
+  ])(
+    "rejects materially different authenticated second submissions %j",
+    async (change) => {
+      const f = await seed();
+      const args = {
+        clientUserId: f.client,
+        sessionToken: "client",
+        jobId: f.job,
+        rating: 4,
+        comment: "Original",
+        ...consent,
+      };
+      await f.t.mutation(api.reviews.submitService, args);
+      const before = await f.t.run(({ db }) =>
+        db.query("clientFeedback").collect(),
+      );
+      await expect(
+        f.t.mutation(api.reviews.submitService, { ...args, ...change }),
+      ).rejects.toMatchObject({
+        data: expect.stringContaining("REVIEW_ALREADY_SUBMITTED"),
+      });
+      expect(
+        await f.t.run(({ db }) => db.query("clientFeedback").collect()),
+      ).toEqual(before);
+    },
+  );
+  it("allows one winning authenticated submission and rejects a different concurrent payload", async () => {
+    const f = await seed();
+    const args = {
+      clientUserId: f.client,
+      sessionToken: "client",
+      jobId: f.job,
+      rating: 4,
+    };
+    const results = await Promise.allSettled([
+      f.t.mutation(api.reviews.submitService, {
+        ...args,
+        comment: "First payload",
+      }),
+      f.t.mutation(api.reviews.submitService, {
+        ...args,
+        comment: "Second payload",
+      }),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter((r) => r.status === "rejected")).toHaveLength(1);
+    expect(
+      (results.find((r) => r.status === "rejected") as PromiseRejectedResult)
+        .reason,
+    ).toMatchObject({
+      data: expect.stringContaining("REVIEW_ALREADY_SUBMITTED"),
+    });
+    const rows = await f.t.run(({ db }) =>
+      db.query("clientFeedback").collect(),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].comment).toBe(
+      results[0].status === "fulfilled" ? "First payload" : "Second payload",
+    );
+  });
+  it("keeps uncertain public retries idempotent and recovers changed content with a new key without bypassing dedupe or throttling", async () => {
+    const f = await seed();
+    const publicId = await enable(f);
+    const args = { ...publicInput, publicId };
+    await f.t.mutation(api.reviews.submitPublic, args);
+    const before = await f.t.run(({ db }) =>
+      db.query("clientFeedback").collect(),
+    );
+    expect(await f.t.mutation(api.reviews.submitPublic, args)).toEqual({
+      ok: true,
+    });
+    expect(
+      await f.t.run(({ db }) => db.query("clientFeedback").collect()),
+    ).toEqual(before);
+    await expect(
+      f.t.mutation(api.reviews.submitPublic, { ...args, comment: "Changed" }),
+    ).rejects.toMatchObject({
+      data: expect.stringContaining("REVIEW_RETRY_MISMATCH"),
+    });
+    await f.t.mutation(api.reviews.submitPublic, {
+      ...args,
+      comment: "Changed",
+      submissionKey: "d".repeat(32),
+    });
+    await expect(
+      f.t.mutation(api.reviews.submitPublic, {
+        ...args,
+        comment: "Changed",
+        submissionKey: "e".repeat(32),
+      }),
+    ).rejects.toThrow(/already/);
+    expect(
+      await f.t.run(({ db }) => db.query("clientFeedback").collect()),
+    ).toHaveLength(2);
+    await f.t.mutation(api.reviews.submitPublic, {
+      ...args,
+      comment: "Third",
+      submissionKey: "f".repeat(32),
+    });
+    await expect(
+      f.t.mutation(api.reviews.submitPublic, {
+        ...args,
+        comment: "Fourth",
+        submissionKey: "0".repeat(32),
+      }),
+    ).rejects.toThrow(/Rate limit/);
+  });
 });

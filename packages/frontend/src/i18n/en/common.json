@@ -1,5 +1,6 @@
 {
   "reviews": {
+    "alreadyReviewedHelp": "A review was already submitted for this service. Your new changes were not saved. Reviews cannot be edited here.",
     "historyLimit": "Showing up to 200 recent matching entries.",
     "collectionTitle": "Permanent company review link",
     "collectionHelp": "Activate this link to collect feedback from your website, business cards, invoices, customer messages, or QR codes. It stays the same when your business name or site address changes. It does not publish your microsite or affect request-specific links.",

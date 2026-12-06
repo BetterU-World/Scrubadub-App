@@ -1,5 +1,6 @@
 {
   "reviews": {
+    "alreadyReviewedHelp": "Ya se envió una reseña para este servicio. Tus nuevos cambios no se guardaron. Las reseñas no se pueden editar aquí.",
     "historyLimit": "Se muestran hasta 200 entradas recientes que coinciden con los filtros.",
     "collectionTitle": "Enlace permanente de reseñas de la empresa",
     "collectionHelp": "Activa este enlace para recopilar comentarios desde tu web, tarjetas, facturas, mensajes a clientes o códigos QR. No cambia al cambiar el nombre de tu empresa o la dirección del sitio. No publica tu micrositio ni afecta los enlaces de solicitudes.",
