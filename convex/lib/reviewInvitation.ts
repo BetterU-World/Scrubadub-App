@@ -1,4 +1,4 @@
-/** Pure invitation content; never sent by this blocked-foundation release. */
+/** Shared honest invitation copy; gated delivery adds postal and unsubscribe details. */
 export function reviewInvitation(input: {
   companyName: string;
   language: "en" | "es";

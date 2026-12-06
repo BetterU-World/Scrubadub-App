@@ -1,3 +1,5 @@
+import { InvitationRetry } from "./InvitationRetry";
+import { InvitationActivation } from "./InvitationActivation";
 import { useRef, useState } from "react";
 import { useQuery, useMutation } from "convex/react";
 import { useTranslation } from "react-i18next";
@@ -49,8 +51,15 @@ export function ReviewRequests() {
         role="note"
         className="rounded border border-amber-300 bg-amber-50 p-3"
       >
-        {t("reviewRequests.blocked")}
+        {t(
+          data.deliveryActivated
+            ? data.deliveryBlocker
+              ? "reviewDelivery.setupRequired"
+              : "reviewDelivery.checksRequired"
+            : "reviewRequests.blocked",
+        )}
       </p>
+      <InvitationActivation />
       {(!data.eligible || !data.collectionEnabled) && (
         <p>{t("reviewRequests.unavailable")}</p>
       )}
@@ -72,7 +81,11 @@ export function ReviewRequests() {
               )
             }
           />
-          {t("reviewRequests.automation")}
+          {t(
+            data.deliveryActivated
+              ? "reviewDelivery.automation"
+              : "reviewRequests.automation",
+          )}
         </label>
         <p className="text-sm text-gray-600">{t("reviewRequests.cooldown")}</p>
         <label className="block">
@@ -140,19 +153,40 @@ export function ReviewRequests() {
       </label>
       <button
         className="btn-secondary touch-target"
-        disabled={!candidate || busy}
+        disabled={
+          !candidate ||
+          busy ||
+          (data.deliveryActivated &&
+            (!candidate.permissionGranted ||
+              candidate.existingRequest ||
+              !!data.deliveryBlocker))
+        }
         onClick={() => setConfirm(true)}
       >
-        {t("reviewRequests.prepare")}
+        {t(
+          data.deliveryActivated
+            ? "reviewDelivery.send"
+            : "reviewRequests.prepare",
+        )}
       </button>
       <DialogShell
         open={confirm && !!candidate}
         onOpenChange={setConfirm}
-        title={t("reviewRequests.confirmTitle")}
+        title={t(
+          data.deliveryActivated
+            ? "reviewDelivery.confirmSend"
+            : "reviewRequests.confirmTitle",
+        )}
       >
         {candidate && (
           <div className="space-y-3 break-words">
-            <p>{t("reviewRequests.confirmBody")}</p>
+            <p>
+              {t(
+                data.deliveryActivated
+                  ? "reviewDelivery.sendCopy"
+                  : "reviewRequests.confirmBody",
+              )}
+            </p>
             <p>
               {candidate.companyName} → {candidate.email}
             </p>
@@ -178,23 +212,33 @@ export function ReviewRequests() {
                     payload,
                     key: crypto.randomUUID().replace(/-/g, ""),
                   };
-                void operation(async () => {
-                  await prepare({
-                    sessionToken: sessionToken!,
-                    relationshipId: candidate.relationshipId,
-                    jobId: candidate.jobId,
-                    language,
-                    requestKey: attempt.current!.key,
-                    expectedEmail: candidate.email,
-                    expectedDestination: candidate.destination,
-                    expectedCompanyName: candidate.companyName,
-                    confirmed: true,
-                  });
-                  setConfirm(false);
-                }, "reviewRequests.prepared");
+                void operation(
+                  async () => {
+                    await prepare({
+                      sessionToken: sessionToken!,
+                      relationshipId: candidate.relationshipId,
+                      jobId: candidate.jobId,
+                      language,
+                      requestKey: attempt.current!.key,
+                      expectedEmail: candidate.email,
+                      expectedDestination: candidate.destination,
+                      expectedCompanyName: candidate.companyName,
+                      confirmed: true,
+                      sendConfirmed: data.deliveryActivated === true,
+                    });
+                    setConfirm(false);
+                  },
+                  data.deliveryActivated
+                    ? "reviewDelivery.queued"
+                    : "reviewRequests.prepared",
+                );
               }}
             >
-              {t("reviewRequests.confirm")}
+              {t(
+                data.deliveryActivated
+                  ? "reviewDelivery.confirmSend"
+                  : "reviewRequests.confirm",
+              )}
             </button>
             <button
               className="btn-secondary touch-target"
@@ -207,6 +251,12 @@ export function ReviewRequests() {
         )}
       </DialogShell>
       {message && <p role="status">{message}</p>}
+      {data.deliveryActivated && candidate && !candidate.permissionGranted && (
+        <p>{t("reviewDelivery.permissionRequired")}</p>
+      )}
+      {data.deliveryActivated && candidate?.existingRequest && (
+        <p>{t("reviewDelivery.existingRequest")}</p>
+      )}
       <h3 className="font-medium">{t("reviewRequests.history")}</h3>
       {data.history.length === 0 ? (
         <p>{t("reviewRequests.empty")}</p>
@@ -226,17 +276,28 @@ export function ReviewRequests() {
                 {t("reviewRequests.scheduledFor")}:{" "}
                 {new Date(r.scheduledAt).toLocaleString()}
               </p>
+              {r.deliveryAuthorized &&
+                ["failed", "unknown"].includes(r.status) && (
+                  <InvitationRetry requestId={r.id} />
+                )}
               {r.failureReason && (
                 <p>
                   {t(
-                    r.failureReason === "communication_foundation_required"
-                      ? "reviewRequests.blocked"
-                      : "reviewRequests.revalidation",
+                    [
+                      "communication_foundation_required",
+                      "sender_setup_required",
+                      "sender_or_suppression_setup_required",
+                    ].includes(r.failureReason)
+                      ? "reviewDelivery.setupRequired"
+                      : "reviewDelivery.reason." + r.failureReason,
+                    { defaultValue: t("reviewRequests.revalidation") },
                   )}
                 </p>
               )}
               {r.completedAt && <p>{t("reviewRequests.completed")}</p>}
-              {r.status !== "cancelled" && (
+              {["scheduled", "claimed", "failed", "unknown"].includes(
+                r.status,
+              ) && (
                 <button
                   className="btn-secondary touch-target mt-2"
                   disabled={busy}
@@ -247,7 +308,9 @@ export function ReviewRequests() {
                           sessionToken: sessionToken!,
                           requestId: r.id,
                         }),
-                      "reviewRequests.cancelled",
+                      r.deliveryAuthorized
+                        ? "reviewDelivery.cancelRecorded"
+                        : "reviewRequests.cancelled",
                     )
                   }
                 >
@@ -259,7 +322,11 @@ export function ReviewRequests() {
         </ul>
       )}
       <p className="text-sm text-gray-600">
-        {t("reviewRequests.retryBlocked")}
+        {t(
+          data.deliveryActivated
+            ? "reviewDelivery.retryCopy"
+            : "reviewRequests.retryBlocked",
+        )}
       </p>
     </section>
   );

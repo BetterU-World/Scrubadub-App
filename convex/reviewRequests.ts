@@ -1,3 +1,4 @@
+import { invitationSenderConfig } from "./lib/reviewInvitationSender";
 import type { Id } from "./_generated/dataModel";
 import { v, type Infer } from "convex/values";
 import { query, mutation, internalMutation } from "./_generated/server";
@@ -26,6 +27,8 @@ const candidate = v.object({
   destination: v.string(),
   companyName: v.string(),
   language: requestLanguage,
+  permissionGranted: v.optional(v.boolean()),
+  existingRequest: v.optional(v.boolean()),
 });
 const history = v.object({
   id: v.id("reviewRequests"),
@@ -36,6 +39,7 @@ const history = v.object({
   status: requestStatus,
   failureReason: v.optional(v.string()),
   completedAt: v.optional(v.number()),
+  deliveryAuthorized: v.optional(v.boolean()),
 });
 export const dashboard = query({
   args: { sessionToken: v.string() },
@@ -43,6 +47,7 @@ export const dashboard = query({
     eligible: v.boolean(),
     collectionEnabled: v.boolean(),
     deliveryBlocker: v.string(),
+    deliveryActivated: v.boolean(),
     enabled: v.boolean(),
     delayHours: requestDelay,
     candidates: v.array(candidate),
@@ -119,10 +124,41 @@ export const dashboard = query({
       )
       .order("desc")
       .take(50);
+    for (const c of candidates) {
+      const p = await ctx.db
+        .query("reviewInvitationPreferences")
+        .withIndex("by_company_email", (q) =>
+          q.eq("companyId", owner.companyId).eq("email", c.email),
+        )
+        .unique();
+      const denied = await ctx.db
+        .query("reviewInvitationSuppressions")
+        .withIndex("by_email", (q) => q.eq("email", c.email))
+        .first();
+      if (c.jobId)
+        c.existingRequest = !!(await ctx.db
+          .query("reviewRequests")
+          .withIndex("by_company_job", (q) =>
+            q.eq("companyId", owner.companyId).eq("jobId", c.jobId),
+          )
+          .first());
+      c.permissionGranted =
+        !!p?.granted && p.clientUserId === c.clientUserId && !denied;
+    }
+    let blocker = REVIEW_DELIVERY_BLOCKER as string;
+    if (settings?.deliveryActivation) {
+      try {
+        invitationSenderConfig();
+        blocker = "";
+      } catch {
+        blocker = "sender_setup_required";
+      }
+    }
     return {
       eligible,
       collectionEnabled: link?.enabled === true,
-      deliveryBlocker: REVIEW_DELIVERY_BLOCKER,
+      deliveryBlocker: blocker,
+      deliveryActivated: !!settings?.deliveryActivation,
       enabled: settings?.enabled ?? false,
       delayHours: settings?.delayHours ?? 24,
       candidates: candidates.map(({ clientUserId, ...rest }) => rest),
@@ -135,6 +171,7 @@ export const dashboard = query({
         status: r.status,
         failureReason: r.failureReason,
         completedAt: r.completedAt,
+        deliveryAuthorized: !!r.deliveryActivation,
       })),
     };
   },
@@ -192,6 +229,7 @@ export const requestManual = mutation({
     expectedDestination: v.string(),
     expectedCompanyName: v.string(),
     confirmed: v.boolean(),
+    sendConfirmed: v.optional(v.boolean()),
   },
   returns: v.object({
     requestId: v.id("reviewRequests"),
@@ -224,6 +262,8 @@ export const requestManual = mutation({
       )
       .unique();
     if (old) {
+      if (args.sendConfirmed && !old.deliveryActivation)
+        throw Error("Historical blocked request cannot be sent");
       if (
         old.clientRelationshipId !== args.relationshipId ||
         old.recipientEmail !== a.email ||
@@ -257,6 +297,32 @@ export const requestManual = mutation({
       limit: 20,
       windowMs: 3600000,
     });
+    const activation = await ctx.db
+      .query("reviewRequestSettings")
+      .withIndex("by_company", (q) => q.eq("companyId", owner.companyId))
+      .unique();
+    if (args.sendConfirmed) {
+      if (!activation?.deliveryActivation)
+        throw Error("Owner activation required");
+      const p = await ctx.db
+        .query("reviewInvitationPreferences")
+        .withIndex("by_company_email", (q) =>
+          q.eq("companyId", owner.companyId).eq("email", a.email),
+        )
+        .unique();
+      const denied = await ctx.db
+        .query("reviewInvitationSuppressions")
+        .withIndex("by_email", (q) => q.eq("email", a.email))
+        .first();
+      if (
+        !p?.granted ||
+        !a.clientUserId ||
+        p.clientUserId !== a.clientUserId ||
+        denied
+      )
+        throw Error("Customer permission required or suppressed");
+      invitationSenderConfig();
+    }
     reviewInvitation({ ...a, language: args.language });
     const requestId = await insertRequest(ctx, {
       ...a,
@@ -266,6 +332,9 @@ export const requestManual = mutation({
       jobId: args.jobId,
       key,
       source: "manual",
+      deliveryActivation: args.sendConfirmed
+        ? activation?.deliveryActivation
+        : undefined,
       scheduledAt: Date.now(),
       language: args.language,
     });
@@ -280,9 +349,19 @@ export const cancel = mutation({
       row = await ctx.db.get(args.requestId);
     if (!row || row.companyId !== owner.companyId)
       throw Error("Request unavailable");
+    if (["accepted", "delivered", "suppressed"].includes(row.status))
+      return null;
+    if (row.inFlightAt) {
+      await ctx.db.patch(row._id, {
+        cancelRequested: true,
+        updatedAt: Date.now(),
+      });
+      return null;
+    }
     if (row.status !== "cancelled")
       await ctx.db.patch(row._id, {
         status: "cancelled",
+        cancelRequested: true,
         failureReason: "owner_cancelled",
         updatedAt: Date.now(),
       });
@@ -290,13 +369,33 @@ export const cancel = mutation({
   },
 });
 export const retry = mutation({
-  args: { sessionToken: v.string(), requestId: v.id("reviewRequests") },
+  args: {
+    sessionToken: v.string(),
+    requestId: v.id("reviewRequests"),
+    confirmed: v.optional(v.boolean()),
+  },
   returns: v.null(),
   handler: async (ctx, args) => {
     const owner = await requireOwnerSession(ctx, args.sessionToken),
       row = await ctx.db.get(args.requestId);
     if (!row || row.companyId !== owner.companyId)
       throw Error("Request unavailable");
+    if (
+      args.confirmed &&
+      row.deliveryActivation &&
+      ["failed", "unknown"].includes(row.status) &&
+      !row.cancelRequested
+    ) {
+      await checkRateLimit(ctx, {
+        key: "review-request-retry:" + owner.companyId,
+        limit: 20,
+        windowMs: 3600000,
+      });
+      await ctx.scheduler.runAfter(0, internal.reviewInvitationActions.send, {
+        requestId: row._id,
+      });
+      return null;
+    }
     // No retry can invoke a provider or reset a key while communication safeguards are absent.
     throw Error(
       "Review invitation delivery is blocked until communication safeguards are ready",
@@ -342,6 +441,14 @@ export const dispatch = internalMutation({
     const r = await ctx.db.get(args.requestId);
     if (!r || r.status !== "scheduled" || r.scheduledAt > Date.now())
       return null;
+    if (r.deliveryActivation) {
+      await ctx.scheduler.runAfter(
+        0,
+        internal.reviewInvitationActions.send,
+        args,
+      );
+      return null;
+    }
     let reason: string | undefined;
     if (r.source === "automatic") {
       const s = await ctx.db

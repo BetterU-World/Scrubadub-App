@@ -976,3 +976,32 @@ export async function deliverFounderEmail(args: { email: string; subject: string
     return operationalEmailResult(await getResendClient().emails.send({ ...getPlatformEmailHeaders(), to: args.email, subject: args.subject, html, text }, { idempotencyKey: args.idempotencyKey }));
   } catch { return { status: "unknown", category: "provider_uncertain" }; }
 }
+export async function deliverReviewInvitation(args: {
+  payload: {
+    from: string;
+    to: string;
+    replyTo: string;
+    subject: string;
+    text: string;
+    unsubscribeUrl: string;
+  };
+  idempotencyKey: string;
+}): Promise<OperationalEmailOutcome> {
+  try {
+    const { unsubscribeUrl, ...payload } = args.payload;
+    return operationalEmailResult(
+      await getResendClient().emails.send(
+        {
+          ...payload,
+          headers: {
+            "List-Unsubscribe": "<" + unsubscribeUrl + ">",
+            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+          },
+        },
+        { idempotencyKey: args.idempotencyKey },
+      ),
+    );
+  } catch {
+    return { status: "unknown", category: "provider_uncertain" };
+  }
+}
