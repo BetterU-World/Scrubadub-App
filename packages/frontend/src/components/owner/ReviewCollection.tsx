@@ -37,7 +37,7 @@ export function ReviewCollection() {
     }
   };
   return (
-    <section className="card mb-4 space-y-3">
+    <section id="review-collection" className="card mb-4 space-y-3">
       <h2 className="font-semibold">{t("reviews.collectionTitle")}</h2>
       <p className="text-sm text-gray-600">{t("reviews.collectionHelp")}</p>
       {data === undefined ? (

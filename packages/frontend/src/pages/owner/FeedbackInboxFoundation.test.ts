@@ -79,7 +79,9 @@ describe("Reviews & Feedback owner presentation", () => {
       expect(publishButtons).toHaveLength(2);
       expect(publishButtons.map((b) => b.disabled)).toEqual([true, false]);
       expect(doc.body.textContent).toContain("A. Customer");
-      expect(doc.body.textContent).toContain(i18n.t("reviewRequests.blocked"));
+      expect(doc.body.textContent).toContain(i18n.t("reviewDelivery.comingSoon"));
+      expect(doc.querySelector("#review-collection")).not.toBeNull();
+      expect(doc.querySelector('a[href="#review-collection"]')).not.toBeNull();
       await i18n.changeLanguage("en");
     },
   );
