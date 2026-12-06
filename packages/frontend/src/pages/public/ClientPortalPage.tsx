@@ -1,337 +1,231 @@
-import { useState, FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useParams } from "wouter";
 import { useQuery, useMutation } from "convex/react";
+import { useTranslation } from "react-i18next";
 import { api } from "../../../../../convex/_generated/api";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
-import {
-  Star,
-  MapPin,
-  Calendar,
-  Clock,
-  FileText,
-  CheckCircle,
-  MessageSquare,
-} from "lucide-react";
+import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher";
+import { Star } from "lucide-react";
 
 export function ClientPortalPage() {
-  const params = useParams<{ token: string }>();
-  const token = params.token ?? "";
-
+  const { token = "" } = useParams<{ token: string }>();
   const portal = useQuery(
     api.queries.clientRequests.getClientPortalByToken,
-    token ? { token } : "skip"
+    token ? { token } : "skip",
   );
-
-  // Loading
-  if (portal === undefined) {
-    return (
-      <Shell>
-        <div className="flex justify-center py-20">
-          <LoadingSpinner size="lg" />
-        </div>
-      </Shell>
-    );
-  }
-
-  // Invalid / disabled
-  if (portal === null) {
-    return (
-      <Shell>
-        <div className="card text-center py-12">
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">
-            This link has expired
-          </h2>
-          <p className="text-gray-500">
-            Ask your provider to resend a new link.
-          </p>
-        </div>
-      </Shell>
-    );
-  }
-
+  const { t, i18n } = useTranslation();
   return (
-    <Shell
-      companyName={portal.companyName}
-      companyLogoUrl={portal.companyLogoUrl}
+    <div
+      className="min-h-screen bg-gray-50"
+      lang={i18n.resolvedLanguage ?? i18n.language}
     >
-      {/* Request summary */}
-      <div className="card space-y-4 mb-6">
-        <h2 className="text-lg font-semibold text-gray-900">
-          Request Summary
-        </h2>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-          {portal.propertyAddress && (
-            <div className="flex items-center gap-2 text-gray-600">
-              <MapPin className="w-4 h-4 text-gray-400 shrink-0" />
-              {portal.propertyAddress}
-            </div>
-          )}
-          {portal.propertyName && (
-            <div className="flex items-center gap-2 text-gray-600">
-              <FileText className="w-4 h-4 text-gray-400 shrink-0" />
-              {portal.propertyName}
-            </div>
-          )}
-          {portal.requestedDate && (
-            <div className="flex items-center gap-2 text-gray-600">
-              <Calendar className="w-4 h-4 text-gray-400 shrink-0" />
-              {portal.requestedDate}
-            </div>
-          )}
-          {portal.timeWindow && (
-            <div className="flex items-center gap-2 text-gray-600">
-              <Clock className="w-4 h-4 text-gray-400 shrink-0" />
-              {portal.timeWindow}
-            </div>
-          )}
+      <main className="mx-auto max-w-lg px-4 py-8">
+        <div className="mb-4 flex justify-end">
+          <LanguageSwitcher />
         </div>
-
-        <div className="flex items-center gap-2 text-sm">
-          <span className="font-medium text-gray-700">Status:</span>
-          <StatusLabel status={portal.status} />
-        </div>
-
-        {portal.notes && (
-          <div className="border-t pt-3">
-            <p className="text-sm font-medium text-gray-700 mb-1">
-              Original notes
-            </p>
-            <p className="text-sm text-gray-600">{portal.notes}</p>
+        {portal === undefined ? (
+          <LoadingSpinner />
+        ) : portal === null ? (
+          <div className="card">
+            <h1 className="text-xl font-semibold">
+              {t("publicFeedback.expired")}
+            </h1>
+            <p>{t("publicFeedback.expiredHelp")}</p>
           </div>
+        ) : (
+          <>
+            <header className="mb-6 flex min-w-0 items-center gap-3">
+              {portal.companyLogoUrl && (
+                <img
+                  src={portal.companyLogoUrl}
+                  alt=""
+                  className="h-12 w-12 shrink-0 object-contain"
+                />
+              )}
+              <div className="min-w-0">
+                <h1 className="text-xl font-semibold">
+                  {t("publicFeedback.title")}
+                </h1>
+                <p className="break-words text-gray-600">
+                  {portal.companyName}
+                </p>
+              </div>
+            </header>
+            <FeedbackSection key={token} token={token} />
+          </>
         )}
-      </div>
-
-      {/* Read-only instructions on file */}
-      {portal.clientNotes && (
-        <div className="card space-y-2 mb-6">
-          <h2 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
-            <FileText className="w-4 h-4 text-gray-400" />
-            Instructions on file
-          </h2>
-          <p className="text-sm text-gray-600 whitespace-pre-wrap">
-            {portal.clientNotes}
-          </p>
-        </div>
-      )}
-
-      {/* Feedback form — main CTA */}
-      <FeedbackSection token={token} />
-    </Shell>
+      </main>
+    </div>
   );
 }
 
-// ── Feedback form ────────────────────────────────────────────────
-
-function FeedbackSection({ token }: { token: string }) {
-  const submitFeedback = useMutation(
-    api.mutations.clientRequests.submitClientFeedbackByToken
+export function FeedbackSection({ token }: { token: string }) {
+  const { t } = useTranslation();
+  const submit = useMutation(
+    api.mutations.clientRequests.submitClientFeedbackByToken,
   );
   const [rating, setRating] = useState(0);
-  const [hoveredRating, setHoveredRating] = useState(0);
   const [comment, setComment] = useState("");
   const [contactName, setContactName] = useState("");
   const [contactEmail, setContactEmail] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const [displayName, setDisplayName] = useState("");
+  const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
-
-  if (submitted) {
-    return (
-      <div className="card text-center py-8">
-        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-green-100">
-          <CheckCircle className="h-6 w-6 text-green-600" />
-        </div>
-        <h2 className="text-lg font-semibold text-gray-900 mb-1">
-          Thank you for your feedback!
-        </h2>
-        <p className="text-sm text-gray-500">
-          We appreciate you taking the time to share your experience.
-        </p>
-      </div>
-    );
-  }
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (rating < 1) {
-      setError("Please select a rating");
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!rating) {
+      setError(t("publicFeedback.ratingRequired"));
       return;
     }
-    setSubmitting(true);
+    setBusy(true);
     setError("");
     try {
-      await submitFeedback({
+      await submit({
         token,
         rating,
         comment: comment.trim() || undefined,
         contactName: contactName.trim() || undefined,
         contactEmail: contactEmail.trim() || undefined,
+        publicationConsent: consent,
+        publicDisplayName: consent ? displayName.trim() : undefined,
       });
       setSubmitted(true);
-    } catch (err: any) {
-      setError(err.message || "Failed to submit feedback");
+    } catch {
+      setError(t("publicFeedback.failed"));
     } finally {
-      setSubmitting(false);
+      setBusy(false);
     }
   };
-
+  if (submitted)
+    return (
+      <div className="card" role="status">
+        <h2 className="text-lg font-semibold">{t("publicFeedback.thanks")}</h2>
+        <p>{t("publicFeedback.thanksHelp")}</p>
+      </div>
+    );
   return (
-    <form onSubmit={handleSubmit} className="card space-y-4">
-      <h2 className="text-lg font-semibold text-gray-900">Leave Feedback</h2>
-      <p className="text-sm text-gray-500">
-        How was your experience? Your feedback helps us improve.
-      </p>
-
-      {/* Star rating */}
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-2">
-          Rating
-        </label>
-        <div className="flex gap-1">
-          {[1, 2, 3, 4, 5].map((star) => (
-            <button
-              key={star}
-              type="button"
-              onClick={() => setRating(star)}
-              onMouseEnter={() => setHoveredRating(star)}
-              onMouseLeave={() => setHoveredRating(0)}
-              className="p-1 transition-colors"
-            >
-              <Star
-                className={`w-8 h-8 ${
-                  star <= (hoveredRating || rating)
-                    ? "fill-yellow-400 text-yellow-400"
-                    : "text-gray-300"
-                }`}
-              />
-            </button>
-          ))}
+    <form onSubmit={handleSubmit} className="card space-y-5">
+      <p className="text-sm text-gray-600">{t("publicFeedback.privateHelp")}</p>
+      <fieldset disabled={busy} className="space-y-5">
+        <fieldset>
+          <legend className="font-medium">{t("publicFeedback.rating")}</legend>
+          <div
+            className="mt-2 flex gap-1"
+            role="group"
+            aria-label={t("publicFeedback.rating")}
+          >
+            {[1, 2, 3, 4, 5].map((star) => (
+              <button
+                key={star}
+                type="button"
+                aria-pressed={rating === star}
+                aria-label={t("publicFeedback.stars", { count: star })}
+                onClick={() => setRating(star)}
+                className="flex h-11 w-11 items-center justify-center rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-600"
+              >
+                <Star
+                  aria-hidden="true"
+                  className={
+                    star <= rating
+                      ? "fill-yellow-400 text-yellow-600"
+                      : "text-gray-400"
+                  }
+                />
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <div>
+          <label htmlFor="feedback-comment" className="block font-medium">
+            {t("publicFeedback.comment")}
+          </label>
+          <textarea
+            id="feedback-comment"
+            className="input-field mt-1"
+            rows={4}
+            maxLength={1000}
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+          />
         </div>
-      </div>
-
-      {/* Comment */}
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">
-          Comment{" "}
-          <span className="font-normal text-gray-400">(optional)</span>
-        </label>
-        <textarea
-          className="input-field"
-          rows={3}
-          value={comment}
-          onChange={(e) => setComment(e.target.value)}
-          placeholder="Tell us about your experience..."
-          maxLength={1000}
-        />
-      </div>
-
-      {/* Optional contact info */}
-      <fieldset className="space-y-3">
-        <legend className="text-sm font-medium text-gray-700">
-          Contact info{" "}
-          <span className="font-normal text-gray-400">(optional)</span>
-        </legend>
-        <input
-          className="input-field"
-          value={contactName}
-          onChange={(e) => setContactName(e.target.value)}
-          placeholder="Your name"
-          maxLength={200}
-        />
-        <input
-          type="email"
-          className="input-field"
-          value={contactEmail}
-          onChange={(e) => setContactEmail(e.target.value)}
-          placeholder="your@email.com"
-          maxLength={200}
-        />
-      </fieldset>
-
-      {error && (
-        <p className="text-sm text-red-600">{error}</p>
-      )}
-
-      <div className="pt-1">
-        <button
-          type="submit"
-          disabled={submitting}
-          className="btn-primary w-full flex items-center justify-center gap-2"
-        >
-          {submitting && <LoadingSpinner size="sm" />}
-          Submit Feedback
-        </button>
-      </div>
-    </form>
-  );
-}
-
-// ── Status label ─────────────────────────────────────────────────
-
-function StatusLabel({
-  status,
-}: {
-  status: "new" | "accepted" | "declined" | "converted" | "contacted" | "archived";
-}) {
-  const styles: Record<string, string> = {
-    new: "bg-blue-100 text-blue-700",
-    accepted: "bg-green-100 text-green-700",
-    declined: "bg-red-100 text-red-700",
-    converted: "bg-purple-100 text-purple-700",
-  };
-  const labels: Record<string, string> = {
-    new: "Pending",
-    accepted: "Accepted",
-    declined: "Declined",
-    contacted: "Contacted",
-    converted: "Scheduled",
-    archived: "Archived",
-  };
-  return (
-    <span
-      className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${styles[status] ?? "bg-gray-100 text-gray-700"}`}
-    >
-      {labels[status] ?? status}
-    </span>
-  );
-}
-
-// ── Shell (consistent with PublicRequestPage) ────────────────────
-
-function Shell({
-  companyName,
-  companyLogoUrl,
-  children,
-}: {
-  companyName?: string;
-  companyLogoUrl?: string | null;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-white border-b border-gray-200">
-        <div className="max-w-lg mx-auto px-4 py-4 flex items-center gap-3">
-          {companyLogoUrl && (
-            <img
-              src={companyLogoUrl}
-              alt=""
-              className="h-8 w-8 rounded object-cover"
+        <div>
+          <label htmlFor="feedback-name" className="block font-medium">
+            {t("publicFeedback.contactName")}
+          </label>
+          <input
+            id="feedback-name"
+            className="input-field mt-1"
+            autoComplete="name"
+            maxLength={200}
+            value={contactName}
+            onChange={(e) => setContactName(e.target.value)}
+          />
+        </div>
+        <div>
+          <label htmlFor="feedback-email" className="block font-medium">
+            {t("publicFeedback.contactEmail")}
+          </label>
+          <input
+            id="feedback-email"
+            className="input-field mt-1"
+            type="email"
+            autoComplete="email"
+            maxLength={200}
+            value={contactEmail}
+            onChange={(e) => setContactEmail(e.target.value)}
+          />
+        </div>
+        <div className="rounded-lg border border-gray-200 p-3">
+          <label className="flex min-h-11 items-start gap-3">
+            <input
+              type="checkbox"
+              checked={consent}
+              onChange={(e) => setConsent(e.target.checked)}
+              className="mt-1 h-5 w-5 shrink-0"
             />
+            <span className="text-sm">{t("publicFeedback.consent")}</span>
+          </label>
+          {consent && (
+            <div className="mt-3">
+              <label
+                htmlFor="feedback-public-name"
+                className="block font-medium"
+              >
+                {t("publicFeedback.publicName")}
+              </label>
+              <input
+                id="feedback-public-name"
+                className="input-field mt-1"
+                required
+                maxLength={80}
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                aria-describedby="feedback-public-name-help"
+              />
+              <p
+                id="feedback-public-name-help"
+                className="mt-1 text-sm text-gray-500"
+              >
+                {t("publicFeedback.publicNameHelp")}
+              </p>
+            </div>
           )}
-          <h1 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-            <MessageSquare className="w-5 h-5 text-primary-600" />
-            Share Your Feedback
-            {companyName && (
-              <span className="font-normal text-gray-500">
-                {" "}
-                &mdash; {companyName}
-              </span>
-            )}
-          </h1>
         </div>
-      </header>
-      <main className="max-w-lg mx-auto px-4 py-8">{children}</main>
-    </div>
+      </fieldset>
+      {error && (
+        <p role="alert" className="text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      <button
+        type="submit"
+        disabled={busy}
+        className="btn-primary min-h-11 w-full"
+      >
+        {busy ? t("publicFeedback.sending") : t("publicFeedback.submit")}
+      </button>
+    </form>
   );
 }

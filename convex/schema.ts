@@ -1,3 +1,4 @@
+import { feedbackConsentFields } from "./lib/feedbackConsent";
 import { executionAdmission } from "./lib/subscriptionOperationModel";
 import { legalTables, checkoutLegalReferences } from "./lib/legalModel";
 import { miniSiteTemplateValidator } from "./lib/miniSiteTemplateValidator";
@@ -2540,6 +2541,7 @@ export default defineSchema({
 
   // Client Feedback (from portal)
   clientFeedback: defineTable({
+    ...feedbackConsentFields,
     clientRequestId: v.id("clientRequests"),
     createdAt: v.number(),
     rating: v.number(),
@@ -2554,6 +2556,9 @@ export default defineSchema({
     .index("by_status_createdAt", ["status", "createdAt"])
     .index("by_clientRequestId_status_featuredOnSite_createdAt", [
       "clientRequestId", "status", "featuredOnSite", "createdAt",
+    ])
+    .index("by_request_status_featured_consent_createdAt", [
+      "clientRequestId", "status", "featuredOnSite", "publicationConsent", "createdAt",
     ]),
 
   // Cleaner Availability (weekly recurring)
