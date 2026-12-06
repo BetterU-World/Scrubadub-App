@@ -1,3 +1,4 @@
+import { invitationEvents, invitationUnsubscribe } from "./reviewInvitationHttp";
 import { bestEffortFounder } from "./lib/founderLaunch";
 import { stripeLifecycleSnapshot, stripeCancellationFeedbackChanged } from "./lib/stripeLifecycleSnapshot";
 import { founderAccess } from "./lib/founderStripe";
@@ -17,6 +18,9 @@ import { deliverPublicResource, readInspectionFile } from "./micrositeResourcesH
 declare const process: { env: Record<string, string | undefined> };
 
 const http = httpRouter();
+http.route({path:"/review-invitations/events",method:"POST",handler:invitationEvents});
+http.route({path:"/review-invitations/unsubscribe",method:"GET",handler:invitationUnsubscribe});
+http.route({path:"/review-invitations/unsubscribe",method:"POST",handler:invitationUnsubscribe});
 http.route({ pathPrefix: "/microsite-media/", method: "GET", handler: deliverMicrositeImage });
 http.route({ pathPrefix: "/microsite-resource/", method: "GET", handler: deliverPublicResource });
 http.route({ path: "/internal/microsite-pdf", method: "GET", handler: readInspectionFile });

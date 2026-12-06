@@ -136,6 +136,15 @@ export async function scheduleApprovedReviewRequest(
     )
   )
     return;
+  if (settings.deliveryActivation) {
+    const p = await ctx.db
+      .query("reviewInvitationPreferences")
+      .withIndex("by_company_email", (q) =>
+        q.eq("companyId", job.companyId).eq("email", audience.email),
+      )
+      .unique();
+    if (!p?.granted || p.clientUserId !== audience.clientUserId) return;
+  }
   await insertRequest(ctx, {
     companyId: job.companyId,
     clientRelationshipId: job.clientRelationshipId,
@@ -143,6 +152,7 @@ export async function scheduleApprovedReviewRequest(
     key: "job:" + job._id,
     source: "automatic",
     generation: settings.generation,
+    deliveryActivation: settings.deliveryActivation,
     scheduledAt: Math.max(
       Date.now(),
       job.approvedAt! + (settings.delayHours * DAY) / 24,
@@ -158,6 +168,7 @@ type NewRequest = Pick<
   | "key"
   | "source"
   | "generation"
+  | "deliveryActivation"
   | "scheduledAt"
   | "destination"
   | "companyName"
@@ -167,7 +178,16 @@ type NewRequest = Pick<
 export async function insertRequest(ctx: MutationCtx, input: NewRequest) {
   const { email, ...fields } = input;
   const now = Date.now();
+  const preference = input.deliveryActivation
+    ? await ctx.db
+        .query("reviewInvitationPreferences")
+        .withIndex("by_company_email", (q) =>
+          q.eq("companyId", input.companyId).eq("email", email),
+        )
+        .unique()
+    : null;
   const id = await ctx.db.insert("reviewRequests", {
+    permissionRevision: preference?.granted ? preference.revision : undefined,
     ...fields,
     recipientEmail: email,
     requestedAt: now,
@@ -206,7 +226,9 @@ export async function linkCompletedReview(
       feedbackId,
       completedAt: Date.now(),
       updatedAt: Date.now(),
-      ...(row.status === "scheduled"
+      cancelRequested: true,
+      ...(["scheduled", "claimed", "failed", "unknown"].includes(row.status) &&
+      !row.inFlightAt
         ? { status: "cancelled" as const, failureReason: "already_reviewed" }
         : {}),
     });

@@ -1,3 +1,4 @@
+import { invitationTables } from "./lib/reviewInvitationModel";
 import { requestTables } from "./lib/reviewRequestModel";
 import { feedbackSource } from "./lib/feedbackModel";
 import { feedbackConsentFields } from "./lib/feedbackConsent";
@@ -38,6 +39,7 @@ import {
 
 export default defineSchema({
   ...requestTables,
+  ...invitationTables,
   ...legalTables,
   ...lifecycleTables,
   ...subscriptionReliabilityTables,

@@ -2,6 +2,7 @@
   "trailingSlash": false,
   "git": {
     "deploymentEnabled": {
+      "codex/review-invitation-safety": false,
       "codex/review-request-delivery": false,
       "codex/universal-review-collection": false,
       "codex/feedback-consent-foundation": false,

@@ -29,6 +29,7 @@ vi.mock("convex/react", () => ({
       if (accountError) throw accountError;
       return { clientUser: { displayName: "Synthetic Client", email: "client@example.invalid" }, relationships: [] };
     }
+    if (name === "reviewInvitationPreferences:preferences") return [];
     throw Error(`Unexpected query ${name}`);
   },
   useAction: (reference: any) => {
