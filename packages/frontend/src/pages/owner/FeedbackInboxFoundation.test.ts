@@ -8,7 +8,7 @@ import { FeedbackInboxPage } from "./FeedbackInboxPage";
 const mocks = vi.hoisted(() => ({ rows: [] as any[] }));
 vi.mock("convex/react", () => ({
   useQuery: (ref: any) =>
-    getFunctionName(ref) === "reviewRequests:dashboard"
+    getFunctionName(ref) === "testimonialDisplays:getConfiguration" ? {publicId:null,enabled:false,eligible:true,theme:"light",layout:"cards",limit:6,height:640} : getFunctionName(ref) === "reviewRequests:dashboard"
       ? {
           eligible: true,
           collectionEnabled: false,

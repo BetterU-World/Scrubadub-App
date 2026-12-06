@@ -30,6 +30,8 @@ export default defineConfig({
             return;
           }
           request.url = asset + url.search;
+        } else if (/^\/c\/(?:testimonials|testimonials-embed)\/[a-f0-9]{40}$/.test(url.pathname)) {
+          request.url = "/testimonials.html" + url.search;
         } else if (url.pathname !== "/" && !url.pathname.includes(".")) {
           request.url = "/app-shell.html" + url.search;
         }
@@ -55,6 +57,7 @@ export default defineConfig({
       input: {
         app: path.resolve(__dirname, "index.html"),
         discovery: path.resolve(__dirname, "discovery.html"),
+        testimonials: path.resolve(__dirname, "testimonials.html"),
       },
     },
   },

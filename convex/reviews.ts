@@ -1,3 +1,4 @@
+import { ensureCompanyReviewLocator } from "./lib/companyReviewLocator";
 import { linkCompletedReview } from "./lib/reviewRequestEligibility";
 import { companySubscriptionEligibility } from "./lib/subscriptionGating";
 import { miniSiteAppearanceValidator } from "./lib/miniSiteAppearance";
@@ -63,27 +64,10 @@ export const setCollectionEnabled = mutation({
       return { publicId: existing.publicId, enabled: args.enabled, eligible };
     }
     if (!args.enabled) return { publicId: null, enabled: false, eligible };
-    for (let i = 0; i < 10; i++) {
-      const bytes = crypto.getRandomValues(new Uint8Array(20));
-      const publicId = Array.from(bytes, (b) =>
-        b.toString(16).padStart(2, "0"),
-      ).join("");
-      if (
-        !(await ctx.db
-          .query("companyReviewLinks")
-          .withIndex("by_publicId", (q) => q.eq("publicId", publicId))
-          .unique())
-      ) {
-        await ctx.db.insert("companyReviewLinks", {
-          companyId: owner.companyId,
-          publicId,
-          enabled: true,
-          createdAt: Date.now(),
-        });
-        return { publicId, enabled: true, eligible };
-      }
-    }
-    throw new Error("Unable to provision review link");
+    const created = await ensureCompanyReviewLocator(ctx, owner.companyId);
+    await ctx.db.patch(created._id, { enabled: true });
+    return { publicId: created.publicId, enabled: true, eligible };
+
   },
 });
 export const getPublicCompany = query({

@@ -87,6 +87,7 @@ import type * as lib_companyConnectReadiness from "../lib/companyConnectReadines
 import type * as lib_companyIdentity from "../lib/companyIdentity.js";
 import type * as lib_companyOnboardingDocuments from "../lib/companyOnboardingDocuments.js";
 import type * as lib_companyResources from "../lib/companyResources.js";
+import type * as lib_companyReviewLocator from "../lib/companyReviewLocator.js";
 import type * as lib_companyStripeMerchant from "../lib/companyStripeMerchant.js";
 import type * as lib_constants from "../lib/constants.js";
 import type * as lib_documentMergeFields from "../lib/documentMergeFields.js";
@@ -159,6 +160,7 @@ import type * as lib_proposalIssueContent from "../lib/proposalIssueContent.js";
 import type * as lib_provisionSiteSlug from "../lib/provisionSiteSlug.js";
 import type * as lib_publicCompanyAddOns from "../lib/publicCompanyAddOns.js";
 import type * as lib_publicIntakeValidation from "../lib/publicIntakeValidation.js";
+import type * as lib_publicTestimonials from "../lib/publicTestimonials.js";
 import type * as lib_qaFixture from "../lib/qaFixture.js";
 import type * as lib_rateLimit from "../lib/rateLimit.js";
 import type * as lib_relationshipDiagnostics from "../lib/relationshipDiagnostics.js";
@@ -208,6 +210,7 @@ import type * as lib_subscriptionReliabilityModel from "../lib/subscriptionRelia
 import type * as lib_subscriptionReliabilityState from "../lib/subscriptionReliabilityState.js";
 import type * as lib_subscriptionSnapshot from "../lib/subscriptionSnapshot.js";
 import type * as lib_teams from "../lib/teams.js";
+import type * as lib_testimonialDisplayModel from "../lib/testimonialDisplayModel.js";
 import type * as lib_tokenHash from "../lib/tokenHash.js";
 import type * as lib_tokens from "../lib/tokens.js";
 import type * as lib_validateEnv from "../lib/validateEnv.js";
@@ -365,6 +368,7 @@ import type * as subscriptionLifecycle from "../subscriptionLifecycle.js";
 import type * as subscriptionNotices from "../subscriptionNotices.js";
 import type * as subscriptionOperationChecks from "../subscriptionOperationChecks.js";
 import type * as subscriptionRecovery from "../subscriptionRecovery.js";
+import type * as testimonialDisplays from "../testimonialDisplays.js";
 import type * as workerCompensation from "../workerCompensation.js";
 import type * as workerDeclineReviews from "../workerDeclineReviews.js";
 
@@ -454,6 +458,7 @@ declare const fullApi: ApiFromModules<{
   "lib/companyIdentity": typeof lib_companyIdentity;
   "lib/companyOnboardingDocuments": typeof lib_companyOnboardingDocuments;
   "lib/companyResources": typeof lib_companyResources;
+  "lib/companyReviewLocator": typeof lib_companyReviewLocator;
   "lib/companyStripeMerchant": typeof lib_companyStripeMerchant;
   "lib/constants": typeof lib_constants;
   "lib/documentMergeFields": typeof lib_documentMergeFields;
@@ -526,6 +531,7 @@ declare const fullApi: ApiFromModules<{
   "lib/provisionSiteSlug": typeof lib_provisionSiteSlug;
   "lib/publicCompanyAddOns": typeof lib_publicCompanyAddOns;
   "lib/publicIntakeValidation": typeof lib_publicIntakeValidation;
+  "lib/publicTestimonials": typeof lib_publicTestimonials;
   "lib/qaFixture": typeof lib_qaFixture;
   "lib/rateLimit": typeof lib_rateLimit;
   "lib/relationshipDiagnostics": typeof lib_relationshipDiagnostics;
@@ -575,6 +581,7 @@ declare const fullApi: ApiFromModules<{
   "lib/subscriptionReliabilityState": typeof lib_subscriptionReliabilityState;
   "lib/subscriptionSnapshot": typeof lib_subscriptionSnapshot;
   "lib/teams": typeof lib_teams;
+  "lib/testimonialDisplayModel": typeof lib_testimonialDisplayModel;
   "lib/tokenHash": typeof lib_tokenHash;
   "lib/tokens": typeof lib_tokens;
   "lib/validateEnv": typeof lib_validateEnv;
@@ -732,6 +739,7 @@ declare const fullApi: ApiFromModules<{
   subscriptionNotices: typeof subscriptionNotices;
   subscriptionOperationChecks: typeof subscriptionOperationChecks;
   subscriptionRecovery: typeof subscriptionRecovery;
+  testimonialDisplays: typeof testimonialDisplays;
   workerCompensation: typeof workerCompensation;
   workerDeclineReviews: typeof workerDeclineReviews;
 }>;
