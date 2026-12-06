@@ -386,6 +386,11 @@ export const retry = mutation({
       ["failed", "unknown"].includes(row.status) &&
       !row.cancelRequested
     ) {
+      await checkRateLimit(ctx, {
+        key: "review-request-retry:" + owner.companyId,
+        limit: 20,
+        windowMs: 3600000,
+      });
       await ctx.scheduler.runAfter(0, internal.reviewInvitationActions.send, {
         requestId: row._id,
       });

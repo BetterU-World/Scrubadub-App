@@ -994,3 +994,32 @@ describe("activation and shared mailbox protections", () => {
     ).toHaveLength(1);
   });
 });
+describe("bounded owner recovery queue", () => {
+  it("rate limits recovery requests without changing the provider identity or releasing old rows", async () => {
+    const f = await ready(),
+      r = await request(f);
+    await f.t.run(({ db }) =>
+      db.patch(r.requestId, {
+        status: "failed",
+        failureReason: "sender_or_suppression_setup_required",
+      }),
+    );
+    const before = await row(f, r.requestId);
+    for (let i = 0; i < 20; i++)
+      await f.t.mutation(api.reviewRequests.retry, {
+        sessionToken: "owner",
+        requestId: r.requestId,
+        confirmed: true,
+      });
+    await expect(
+      f.t.mutation(api.reviewRequests.retry, {
+        sessionToken: "owner",
+        requestId: r.requestId,
+        confirmed: true,
+      }),
+    ).rejects.toThrow(/Rate limit/);
+    const after = await row(f, r.requestId);
+    expect(after.providerIdempotencyKey).toBe(before.providerIdempotencyKey);
+    expect(after.attempts).toBeUndefined();
+  });
+});
