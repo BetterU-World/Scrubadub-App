@@ -164,7 +164,9 @@ export const submitPublic = mutation({
         content.contactName ?? "",
         content.contactEmail ?? "",
         args.publicationConsent === true,
-        args.publicDisplayName?.trim() ?? "",
+        args.publicationConsent === true
+          ? (args.publicDisplayName?.trim() ?? "")
+          : "",
       ]),
     );
     const key = await hashTokenForLookup(args.submissionKey);

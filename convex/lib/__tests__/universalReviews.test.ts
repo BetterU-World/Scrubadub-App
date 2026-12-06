@@ -788,4 +788,24 @@ describe("universal reviews", () => {
     });
     expect(await f.t.run(({ db }) => db.get(row._id))).toBeNull();
   });
+  it("compares retries against canonical consent and ignores unused private display names for duplicate detection", async () => {
+    const f = await seed();
+    const publicId = await enable(f);
+    await f.t.mutation(api.reviews.submitPublic, { ...publicInput, publicId });
+    await expect(
+      f.t.mutation(api.reviews.submitPublic, {
+        ...publicInput,
+        ...consent,
+        publicId,
+      }),
+    ).rejects.toThrow(/retry/);
+    await expect(
+      f.t.mutation(api.reviews.submitPublic, {
+        ...publicInput,
+        publicId,
+        submissionKey: "e".repeat(32),
+        publicDisplayName: "Ignored private name",
+      }),
+    ).rejects.toThrow(/already/);
+  });
 });
