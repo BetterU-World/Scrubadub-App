@@ -380,3 +380,57 @@ describe("universal review interfaces", () => {
     },
   );
 });
+describe("service invitation destination", () => {
+  it("opens only the requested currently eligible authenticated occurrence", async () => {
+    window.history.replaceState({}, "", "/client/services?reviewJob=job-id");
+    try {
+      state.services = {
+        current: [],
+        upcoming: [],
+        recent: [
+          {
+            _id: "job-id",
+            providerName: "Provider",
+            status: "approved",
+            reviewAvailable: true,
+          },
+        ],
+      };
+      await render(ClientServicesPage);
+      expect(container.querySelector('[role="dialog"] form')).not.toBeNull();
+      expect(state.mutate).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+  it.each(["other-job", "job-id"])(
+    "does not open unrelated or already-reviewed service %s",
+    async (wanted) => {
+      window.history.replaceState(
+        {},
+        "",
+        "/client/services?reviewJob=" + wanted,
+      );
+      try {
+        state.services = {
+          current: [],
+          upcoming: [],
+          recent: [
+            {
+              _id: "job-id",
+              providerName: "Provider",
+              status: "approved",
+              reviewAvailable: false,
+              reviewSubmitted: true,
+            },
+          ],
+        };
+        await render(ClientServicesPage);
+        expect(container.querySelector('[role="dialog"]')).toBeNull();
+        expect(state.mutate).not.toHaveBeenCalled();
+      } finally {
+        window.history.replaceState({}, "", "/");
+      }
+    },
+  );
+});

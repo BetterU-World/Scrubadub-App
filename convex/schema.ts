@@ -1,3 +1,4 @@
+import { requestTables } from "./lib/reviewRequestModel";
 import { feedbackSource } from "./lib/feedbackModel";
 import { feedbackConsentFields } from "./lib/feedbackConsent";
 import { executionAdmission } from "./lib/subscriptionOperationModel";
@@ -36,6 +37,7 @@ import {
 } from "./lib/securityEvents";
 
 export default defineSchema({
+  ...requestTables,
   ...legalTables,
   ...lifecycleTables,
   ...subscriptionReliabilityTables,

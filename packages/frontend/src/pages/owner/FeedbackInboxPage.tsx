@@ -1,3 +1,4 @@
+import { ReviewRequests } from "@/components/owner/ReviewRequests";
 import { ReviewCollection } from "@/components/owner/ReviewCollection";
 import { Link } from "wouter";
 import { hasPublicationConsent } from "../../../../../convex/lib/feedbackConsent";
@@ -135,6 +136,7 @@ export function FeedbackInboxPage() {
       />
 
       <ReviewCollection />
+      <ReviewRequests />
       <div className="card mb-4 space-y-3">
         <h2 className="font-semibold">{t("feedback.collectTitle")}</h2>
         <p className="text-sm text-gray-600">{t("feedback.collectHelp")}</p>

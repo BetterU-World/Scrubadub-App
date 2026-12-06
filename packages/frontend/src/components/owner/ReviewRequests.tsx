@@ -1,0 +1,266 @@
+import { useRef, useState } from "react";
+import { useQuery, useMutation } from "convex/react";
+import { useTranslation } from "react-i18next";
+import { api } from "../../../../../convex/_generated/api";
+import { useAuth } from "@/hooks/useAuth";
+import { DialogShell } from "@/components/ui/DialogShell";
+export function ReviewRequests() {
+  const { sessionToken, user } = useAuth();
+  const { t } = useTranslation();
+  const data = useQuery(
+    api.reviewRequests.dashboard,
+    user?.role === "owner" && sessionToken ? { sessionToken } : "skip",
+  );
+  const save = useMutation(api.reviewRequests.saveSettings),
+    prepare = useMutation(api.reviewRequests.requestManual),
+    cancel = useMutation(api.reviewRequests.cancel);
+  const [selected, setSelected] = useState(""),
+    [language, setLanguage] = useState<"en" | "es">("en"),
+    [confirm, setConfirm] = useState(false),
+    [busy, setBusy] = useState(false),
+    [message, setMessage] = useState("");
+  const attempt = useRef<{ payload: string; key: string } | null>(null);
+  if (user?.role !== "owner") return null;
+  if (!data)
+    return (
+      <section className="card" aria-busy="true">
+        {t("common.loading")}
+      </section>
+    );
+  const candidate = data.candidates.find(
+    (c) => (c.jobId ?? c.relationshipId) === selected,
+  );
+  const operation = async (action: () => Promise<unknown>, success: string) => {
+    setBusy(true);
+    setMessage("");
+    try {
+      await action();
+      setMessage(t(success));
+    } catch {
+      setMessage(t("reviewRequests.failed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="card space-y-4 min-w-0">
+      <h2 className="text-lg font-semibold">{t("reviewRequests.title")}</h2>
+      <p
+        role="note"
+        className="rounded border border-amber-300 bg-amber-50 p-3"
+      >
+        {t("reviewRequests.blocked")}
+      </p>
+      {(!data.eligible || !data.collectionEnabled) && (
+        <p>{t("reviewRequests.unavailable")}</p>
+      )}
+      <div className="space-y-2">
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={data.enabled}
+            disabled={busy || !data.eligible || !data.collectionEnabled}
+            onChange={(e) =>
+              void operation(
+                () =>
+                  save({
+                    sessionToken: sessionToken!,
+                    enabled: e.target.checked,
+                    delayHours: data.delayHours,
+                  }),
+                "reviewRequests.saved",
+              )
+            }
+          />
+          {t("reviewRequests.automation")}
+        </label>
+        <p className="text-sm text-gray-600">{t("reviewRequests.cooldown")}</p>
+        <label className="block">
+          {t("reviewRequests.delay")}
+          <select
+            className="input mt-1 w-full"
+            value={data.delayHours}
+            disabled={busy}
+            onChange={(e) =>
+              void operation(
+                () =>
+                  save({
+                    sessionToken: sessionToken!,
+                    enabled: data.enabled,
+                    delayHours: Number(e.target.value) as 0 | 24 | 48,
+                  }),
+                "reviewRequests.saved",
+              )
+            }
+          >
+            <option value={0}>{t("reviewRequests.immediate")}</option>
+            <option value={24}>{t("reviewRequests.hours24")}</option>
+            <option value={48}>{t("reviewRequests.hours48")}</option>
+          </select>
+        </label>
+      </div>
+      <h3 className="font-medium">{t("reviewRequests.manual")}</h3>
+      <p className="text-sm">{t("reviewRequests.limit")}</p>
+      <label className="block">
+        {t("reviewRequests.recipient")}
+        <select
+          className="input mt-1 w-full"
+          value={selected}
+          disabled={busy || !data.eligible || !data.collectionEnabled}
+          onChange={(e) => {
+            setSelected(e.target.value);
+            const c = data.candidates.find(
+              (c) => (c.jobId ?? c.relationshipId) === e.target.value,
+            );
+            setLanguage(c?.language ?? "en");
+          }}
+        >
+          <option value="">{t("reviewRequests.choose")}</option>
+          {data.candidates.map((c) => (
+            <option
+              key={c.jobId ?? c.relationshipId}
+              value={c.jobId ?? c.relationshipId}
+            >
+              {c.label}
+              {c.jobId ? "" : " · " + t("reviewRequests.general")}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block">
+        {t("reviewRequests.language")}
+        <select
+          className="input mt-1 w-full"
+          value={language}
+          onChange={(e) => setLanguage(e.target.value as "en" | "es")}
+        >
+          <option value="en">English</option>
+          <option value="es">Español</option>
+        </select>
+      </label>
+      <button
+        className="btn-secondary touch-target"
+        disabled={!candidate || busy}
+        onClick={() => setConfirm(true)}
+      >
+        {t("reviewRequests.prepare")}
+      </button>
+      <DialogShell
+        open={confirm && !!candidate}
+        onOpenChange={setConfirm}
+        title={t("reviewRequests.confirmTitle")}
+      >
+        {candidate && (
+          <div className="space-y-3 break-words">
+            <p>{t("reviewRequests.confirmBody")}</p>
+            <p>
+              {candidate.companyName} → {candidate.email}
+            </p>
+            <p>
+              {language === "es"
+                ? "Comparte tu opinión"
+                : "Share your feedback"}
+            </p>
+            <p className="text-sm">{candidate.destination}</p>
+            <button
+              className="btn-primary touch-target"
+              disabled={busy}
+              onClick={() => {
+                const payload = JSON.stringify({
+                  selected,
+                  language,
+                  email: candidate.email,
+                  destination: candidate.destination,
+                  companyName: candidate.companyName,
+                });
+                if (attempt.current?.payload !== payload)
+                  attempt.current = {
+                    payload,
+                    key: crypto.randomUUID().replace(/-/g, ""),
+                  };
+                void operation(async () => {
+                  await prepare({
+                    sessionToken: sessionToken!,
+                    relationshipId: candidate.relationshipId,
+                    jobId: candidate.jobId,
+                    language,
+                    requestKey: attempt.current!.key,
+                    expectedEmail: candidate.email,
+                    expectedDestination: candidate.destination,
+                    expectedCompanyName: candidate.companyName,
+                    confirmed: true,
+                  });
+                  setConfirm(false);
+                }, "reviewRequests.prepared");
+              }}
+            >
+              {t("reviewRequests.confirm")}
+            </button>
+            <button
+              className="btn-secondary touch-target"
+              disabled={busy}
+              onClick={() => setConfirm(false)}
+            >
+              {t("common.cancel")}
+            </button>
+          </div>
+        )}
+      </DialogShell>
+      {message && <p role="status">{message}</p>}
+      <h3 className="font-medium">{t("reviewRequests.history")}</h3>
+      {data.history.length === 0 ? (
+        <p>{t("reviewRequests.empty")}</p>
+      ) : (
+        <ul className="space-y-3">
+          {data.history.map((r) => (
+            <li key={r.id} className="rounded border p-3 break-words">
+              <p>{r.recipientEmail}</p>
+              <p>
+                {t(
+                  "reviewRequests." +
+                    (r.source === "manual" ? "manualLabel" : "automatic"),
+                )}{" "}
+                · {t("reviewRequests.status." + r.status)}
+              </p>
+              <p className="text-sm">
+                {t("reviewRequests.scheduledFor")}:{" "}
+                {new Date(r.scheduledAt).toLocaleString()}
+              </p>
+              {r.failureReason && (
+                <p>
+                  {t(
+                    r.failureReason === "communication_foundation_required"
+                      ? "reviewRequests.blocked"
+                      : "reviewRequests.revalidation",
+                  )}
+                </p>
+              )}
+              {r.completedAt && <p>{t("reviewRequests.completed")}</p>}
+              {r.status !== "cancelled" && (
+                <button
+                  className="btn-secondary touch-target mt-2"
+                  disabled={busy}
+                  onClick={() =>
+                    void operation(
+                      () =>
+                        cancel({
+                          sessionToken: sessionToken!,
+                          requestId: r.id,
+                        }),
+                      "reviewRequests.cancelled",
+                    )
+                  }
+                >
+                  {t("common.cancel")}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-sm text-gray-600">
+        {t("reviewRequests.retryBlocked")}
+      </p>
+    </section>
+  );
+}

@@ -1,3 +1,4 @@
+import { scheduleApprovedReviewRequest } from "../lib/reviewRequestEligibility";
 import { admitJobExecution, requireExistingWork, requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { recordClientSchedulingEvent } from "../lib/clientSchedulingEvents";
 import { operationalWorkerAvailable } from "../lib/operationalWorkerEligibility";
@@ -1068,6 +1069,8 @@ export const ownerCompleteJob = mutation({
         ? `${job.notes ? job.notes + "\n" : ""}Owner completion: ${args.notes}`
         : job.notes,
     });
+
+    await scheduleApprovedReviewRequest(ctx, job._id);
 
     // Keep form status in sync if one exists
     const form = await ctx.db
