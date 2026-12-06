@@ -1,3 +1,4 @@
+import { displayFields } from "./lib/testimonialDisplayModel";
 import { invitationTables } from "./lib/reviewInvitationModel";
 import { requestTables } from "./lib/reviewRequestModel";
 import { feedbackSource } from "./lib/feedbackModel";
@@ -2544,7 +2545,7 @@ export default defineSchema({
     createdAt: v.number(),
   }).index("by_roleVisibility", ["roleVisibility"]),
 
-  companyReviewLinks: defineTable({ companyId: v.id("companies"), publicId: v.string(), enabled: v.boolean(), createdAt: v.number() })
+  companyReviewLinks: defineTable({ ...displayFields, companyId: v.id("companies"), publicId: v.string(), enabled: v.boolean(), createdAt: v.number() })
     .index("by_companyId", ["companyId"]).index("by_publicId", ["publicId"]),
 
   // Client Feedback (all collection paths; legacy rows retain their request ownership)

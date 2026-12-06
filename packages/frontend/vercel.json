@@ -2,6 +2,7 @@
   "trailingSlash": false,
   "git": {
     "deploymentEnabled": {
+      "codex/connect-testimonials": false,
       "codex/review-invitation-safety": false,
       "codex/review-request-delivery": false,
       "codex/universal-review-collection": false,
@@ -34,6 +35,8 @@
     "api/mini-site.ts": { "includeFiles": "dist/app-shell.html" }
   },
   "rewrites": [
+    { "source": "/c/testimonials-embed/([a-f0-9]{40})", "destination": "/testimonials.html" },
+    { "source": "/c/testimonials/([a-f0-9]{40})", "destination": "/testimonials.html" },
     { "source": "/giveaway", "destination": "/giveaway/index.html" },
     { "source": "/sitemap.xml", "destination": "/api/sitemap" },
     { "source": "/marketing/platform", "destination": "/_public-html/marketing/platform.html" },
@@ -64,6 +67,8 @@
     { "source": "/((?!robots\\.txt|sitemap\\.xml|favicon\\.ico|favicon\\.svg|site\\.webmanifest|manifest\\.json|assets/.*|_public-html/.*|index\\.html|app-shell\\.html).+)", "destination": "/app-shell.html" }
   ],
   "headers": [
+    { "source": "/((?!c/testimonials-embed/[a-f0-9]{40}$).*)", "headers": [{ "key": "X-Frame-Options", "value": "DENY" }] },
+    { "source": "/c/testimonials/([a-f0-9]{40})", "headers": [{ "key": "Cache-Control", "value": "no-store" }] },
     { "source": "/r/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
     { "source": "/c/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
     { "source": "/proposal/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
@@ -86,12 +91,10 @@
         {
           "key": "Referrer-Policy",
           "value": "strict-origin-when-cross-origin"
-        },
-        {
-          "key": "X-Frame-Options",
-          "value": "DENY"
         }
+
       ]
-    }
+    },
+    { "source": "/c/testimonials-embed/([a-f0-9]{40})", "headers": [{ "key": "Cache-Control", "value": "no-store" }, { "key": "Referrer-Policy", "value": "no-referrer" }] }
   ]
 }

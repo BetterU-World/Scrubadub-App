@@ -1,3 +1,4 @@
+import { ConnectTestimonials } from "@/components/owner/ConnectTestimonials";
 import { ReviewRequests } from "@/components/owner/ReviewRequests";
 import { ReviewCollection } from "@/components/owner/ReviewCollection";
 import { Link } from "wouter";
@@ -135,6 +136,7 @@ export function FeedbackInboxPage() {
         description={t("feedback.description")}
       />
 
+      <ConnectTestimonials />
       <ReviewCollection />
       <ReviewRequests />
       <div className="card mb-4 space-y-3">
