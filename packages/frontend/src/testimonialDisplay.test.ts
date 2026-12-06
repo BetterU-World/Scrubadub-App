@@ -198,6 +198,7 @@ describe("owner Configure → Preview → Copy", () => {
         layout: "cards",
         limit: 6,
         height: 640,
+        selection:null,
       });
       expect(
         host.querySelector("a[target=_blank]")?.getAttribute("href"),

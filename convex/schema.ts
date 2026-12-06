@@ -1,3 +1,4 @@
+import {testimonialSelection} from "./lib/testimonialSelection";
 import { displayFields } from "./lib/testimonialDisplayModel";
 import { invitationTables } from "./lib/reviewInvitationModel";
 import { requestTables } from "./lib/reviewRequestModel";
@@ -1511,6 +1512,7 @@ export default defineSchema({
     metaDescription: v.optional(v.string()),
     sections: v.optional(miniSiteSectionsValidator),
     presentation: v.optional(miniSitePresentationValidator),
+    testimonialSelection: v.optional(testimonialSelection),
     media: v.optional(micrositeMediaConfig),
     mediaDeliverySuspended: v.optional(v.boolean()),
     resources: v.optional(micrositeResources),

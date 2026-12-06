@@ -366,7 +366,7 @@ export function MiniSiteContent({
               : null;
           case "reviews":
             return reviews.length || presentation?.externalReviews?.length
-              ? <ReviewsSection key={section.id} heading={heading} reviews={reviews} profiles={presentation?.externalReviews} isDark={isDark} /> : null;
+              ? <ReviewsSection key={section.id} heading={heading} reviews={reviews} layout={presentation?.testimonialLayout} profiles={presentation?.externalReviews} isDark={isDark} /> : null;
           case "businessHours":
             return presentation?.hours?.length ? <BusinessHoursSection key={section.id} heading={heading} hours={presentation.hours} isDark={isDark} /> : null;
           case "socialProfiles":
@@ -862,12 +862,14 @@ function ServiceAreaSection({
 // ── Reviews ───────────────────────────────────────────────────────────
 
 function ReviewsSection({
+  layout="cards",
   heading,
   reviews,
   profiles,
   isDark,
 }: {
   heading: string;
+  layout?:"cards"|"list";
   reviews: ReviewData[];
   profiles?: MiniSiteProfile[];
   isDark: boolean;
@@ -890,7 +892,7 @@ function ReviewsSection({
 
         {reviews.length > 0 && heading !== t("publicSite.selectedTestimonials") && <p className="mb-6 text-center text-sm">{t("publicSite.selectedTestimonials")}</p>}
         {reviews.length > 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div data-testimonial-layout={layout} className={layout==="list"?"grid grid-cols-1 gap-6":"grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"}>
             {reviews.map((review) => (
               <div
                 key={review.id}

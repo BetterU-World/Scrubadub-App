@@ -180,3 +180,13 @@ describe("complete template registry", () => {
     }
   });
 });
+
+ describe('testimonial presentation across templates',()=>{
+ it.each(MINI_SITE_TEMPLATE_IDS)('preserves theme, section placement and selected order in %s',templateId=>{
+ const reviewRows=[{id:'b' as any,rating:4,comment:'Second chosen first',displayName:'B. Customer',createdAt:2},{id:'a' as any,rating:5,comment:'First chosen second',displayName:'A. Customer',createdAt:1}];
+ const props={site:{...site,templateId,presentation:{testimonialLayout:'list' as const}},slug:site.slug,publicRequestToken:site.publicRequestToken,sections:publicMiniSiteSections([{id:'reviews',enabled:true,heading:'Client stories'},{id:'services',enabled:true,heading:'Service offering'}]),reviews:reviewRows,addOns:[]};
+ const publicHtml=renderToStaticMarkup(createElement(MiniSiteContent,props));const preview=renderToStaticMarkup(createElement(MiniSiteContent,{...props,preview:true}));
+ for(const html of [publicHtml,preview]){expect(html).toContain('data-testimonial-layout="list"');expect(html.indexOf('Client stories')).toBeLessThan(html.indexOf('Service offering'));expect(html.indexOf('Second chosen first')).toBeLessThan(html.indexOf('First chosen second'));expect(html).toContain('data-site-template="'+templateId+'"');}
+ const hidden=renderToStaticMarkup(createElement(MiniSiteContent,{...props,sections:publicMiniSiteSections([{id:'reviews',enabled:false}])}));expect(hidden).not.toContain('Second chosen first');
+ });
+ });

@@ -25,6 +25,7 @@ vi.mock("convex/react", () => ({
   useQuery: (ref: Parameters<typeof getFunctionName>[0], args: unknown) => {
     const name = getFunctionName(ref);
     if (name === "queries/companySites:getMySite") return persistedSite;
+    if (name === "testimonialSelections:options") return {available:true,items:[]};
     if (name === "queries/companySites:getPreviewContent") return { reviews: [], addOns: [] };
     if (name === "micrositeResources:list" && args !== "skip") return resourceRows;
     if (name === "queries/clientRequests:getCompanyByRequestToken") return requestCompany;
@@ -62,7 +63,7 @@ describe("My Site service detail associations", () => {
       slug: "association-test", templateId: "A", brandName: "Association Test", bio: "Cleaning services.",
       serviceArea: "Tampa", isPublished: true, services: [],
     };
-    persistedSite = { ...savedSite, publicRequestToken: requestToken };
+    persistedSite = { ...savedSite, testimonialSelection:savedSite.testimonialSelection??undefined, publicRequestToken: requestToken };
     upsert.mockReset().mockImplementation(async (value: typeof savedSite) => {
       savedSite = structuredClone(value);
       persistedSite = { ...savedSite, publicRequestToken: requestToken };
@@ -292,4 +293,18 @@ describe("My Site service detail associations", () => {
     await addService(reusedName);
     await saveAndReload([renamed, replacement, reusedName]);
   });
+  it('saves testimonial heading, selection, layout and section placement without changing global approval',async()=>{
+    await act(async()=>root.render(createElement(SiteSetupPage)));
+    await act(async()=>host.querySelector<HTMLButtonElement>('[aria-controls="site-section-reviews-editor"]')!.click());
+    const panel=host.querySelector('#site-section-reviews-editor')!;
+    await fill(panel.querySelector('input')!,'Client stories');
+    const selects=panel.querySelectorAll('select');
+    await act(async()=>{selects[0].value='list';selects[0].dispatchEvent(new Event('change',{bubbles:true}));selects[1].value='selected';selects[1].dispatchEvent(new Event('change',{bubbles:true}));});
+    await act(async()=>host.querySelector('form')!.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
+    expect(savedSite.testimonialSelection).toEqual([]);expect(savedSite.presentation?.testimonialLayout).toBe('list');expect(savedSite.sections?.find(s=>s.id==='reviews')?.heading).toBe('Client stories');
+    await act(async()=>root.unmount());root=createRoot(host);await act(async()=>root.render(createElement(SiteSetupPage)));
+    await act(async()=>host.querySelector<HTMLButtonElement>('[aria-controls="site-section-reviews-editor"]')!.click());
+    expect(host.querySelector<HTMLSelectElement>('[data-testimonial-picker] select')!.value).toBe('selected');
+  });
+
 });

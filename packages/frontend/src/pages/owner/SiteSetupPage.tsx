@@ -1,3 +1,5 @@
+import {TestimonialPicker} from "@/components/owner/TestimonialPicker";
+import type {Id} from "../../../../../convex/_generated/dataModel";
 import { Link } from "wouter";
 import { useState, useEffect, FormEvent } from "react";
 import { useQuery, useMutation } from "convex/react";
@@ -57,6 +59,7 @@ export function SiteSetupPage() {
   const [publicPhone, setPublicPhone] = useState("");
   const [metaDescription, setMetaDescription] = useState("");
   const [sections, setSections] = useState(() => resolveMiniSiteSections([]));
+  const [testimonialSelection,setTestimonialSelection]=useState<Id<"clientFeedback">[]|undefined>();
   const [previewOpen, setPreviewOpen] = useState(false);
   const [media, setMedia] = useState<MediaConfig>(EMPTY_MEDIA);
   const [resourceEntries, setResourceEntries] = useState<ResourceEntry[]>([]);
@@ -98,6 +101,7 @@ export function SiteSetupPage() {
       userId: user._id,
       sessionToken,
       includeAddOns: sections.some(({ id, enabled }) => id === "addOns" && enabled),
+      testimonialSelection:testimonialSelection??null,
       includeReviews: sections.some(({ id, enabled }) => id === "reviews" && enabled),
     } : "skip",
   );
@@ -123,6 +127,7 @@ export function SiteSetupPage() {
         return { name, description: details?.description, included: details?.included, excluded: details?.excluded };
       }));
       setPresentation(savedPresentation);
+      setTestimonialSelection(site.testimonialSelection);
       setPublicEmail(site.publicEmail ?? "");
       setPublicPhone(site.publicPhone ?? "");
       setMetaDescription(site.metaDescription ?? "");
@@ -177,6 +182,7 @@ export function SiteSetupPage() {
         metaDescription: metaDescription.trim() || undefined,
         sections,
         presentation: currentPresentation,
+        testimonialSelection:testimonialSelection??null,
         ...(site?.media || media.branding || media.gallery.length || media.team.length ? { media } : {}),
         ...(site?.resources || resourceEntries.length ? { resources: resourceEntries } : {}),
       });
@@ -550,7 +556,9 @@ export function SiteSetupPage() {
               <ProfileFields type="socials" profiles={presentation.socials ?? []} onChange={(socials) => updatePresentation({ socials })} />
             </>,
             reviews: <>
-              <p className="text-sm text-gray-600">{t("miniSiteSections.sources.reviews")}</p>
+              <p className="text-sm text-gray-600">{t("testimonialPicker.websiteHelp")}</p>
+              <label className="block text-sm font-medium">{t("connectTestimonials.layout")}<select className="input-field mt-1" value={presentation.testimonialLayout??"cards"} onChange={e=>updatePresentation({testimonialLayout:e.target.value as "cards"|"list"})}><option value="cards">{t("connectTestimonials.cards")}</option><option value="list">{t("connectTestimonials.list")}</option></select></label>
+              <TestimonialPicker sessionToken={sessionToken} value={testimonialSelection} onChange={value=>{setTestimonialSelection(value);markDirty();}} />
               <Link href="/feedback" className="btn-secondary touch-target inline-flex">{t("feedback.title")}</Link>
               <label className="flex min-h-11 items-center gap-2 text-sm text-gray-700">
                 <input type="checkbox" checked={presentation.externalReviewsEnabled ?? false}

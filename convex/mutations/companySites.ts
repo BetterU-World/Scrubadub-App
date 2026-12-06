@@ -1,3 +1,4 @@
+import {selectionInput,validateTestimonialSelection} from "../lib/testimonialSelection";
 import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { applicationsAvailable } from "../lib/applicationAvailability";
 import { generateUniqueSlug } from "../lib/provisionSiteSlug";
@@ -49,6 +50,7 @@ export const upsertSite = mutation({
     metaDescription: v.optional(v.string()),
     sections: v.optional(miniSiteSectionsValidator),
     presentation: v.optional(miniSitePresentationValidator),
+    testimonialSelection: selectionInput,
     media: v.optional(micrositeMediaConfig),
     resources: v.optional(micrositeResources),
   },
@@ -83,6 +85,7 @@ export const upsertSite = mutation({
     if (slugHolder && slugHolder._id !== existing?._id) {
       throw new Error("This slug is already taken.");
     }
+    if(args.testimonialSelection)await validateTestimonialSelection(ctx,args.companyId,args.testimonialSelection,existing?.testimonialSelection);
     const appearanceUpdate = args.appearance === undefined ? {} : {
       appearance: args.appearance === null ? undefined : validateMiniSiteAppearance(args.appearance),
     };
@@ -102,6 +105,7 @@ export const upsertSite = mutation({
 
     const data = {
       companyId: args.companyId,
+      ...(args.testimonialSelection!==undefined?{testimonialSelection:args.testimonialSelection??undefined}:{}),
       applicationsEnabled: existing ? applicationsAvailable(existing) : false,
       slug,
       templateId: args.templateId,

@@ -211,6 +211,7 @@ import type * as lib_subscriptionReliabilityState from "../lib/subscriptionRelia
 import type * as lib_subscriptionSnapshot from "../lib/subscriptionSnapshot.js";
 import type * as lib_teams from "../lib/teams.js";
 import type * as lib_testimonialDisplayModel from "../lib/testimonialDisplayModel.js";
+import type * as lib_testimonialSelection from "../lib/testimonialSelection.js";
 import type * as lib_tokenHash from "../lib/tokenHash.js";
 import type * as lib_tokens from "../lib/tokens.js";
 import type * as lib_validateEnv from "../lib/validateEnv.js";
@@ -369,6 +370,7 @@ import type * as subscriptionNotices from "../subscriptionNotices.js";
 import type * as subscriptionOperationChecks from "../subscriptionOperationChecks.js";
 import type * as subscriptionRecovery from "../subscriptionRecovery.js";
 import type * as testimonialDisplays from "../testimonialDisplays.js";
+import type * as testimonialSelections from "../testimonialSelections.js";
 import type * as workerCompensation from "../workerCompensation.js";
 import type * as workerDeclineReviews from "../workerDeclineReviews.js";
 
@@ -582,6 +584,7 @@ declare const fullApi: ApiFromModules<{
   "lib/subscriptionSnapshot": typeof lib_subscriptionSnapshot;
   "lib/teams": typeof lib_teams;
   "lib/testimonialDisplayModel": typeof lib_testimonialDisplayModel;
+  "lib/testimonialSelection": typeof lib_testimonialSelection;
   "lib/tokenHash": typeof lib_tokenHash;
   "lib/tokens": typeof lib_tokens;
   "lib/validateEnv": typeof lib_validateEnv;
@@ -740,6 +743,7 @@ declare const fullApi: ApiFromModules<{
   subscriptionOperationChecks: typeof subscriptionOperationChecks;
   subscriptionRecovery: typeof subscriptionRecovery;
   testimonialDisplays: typeof testimonialDisplays;
+  testimonialSelections: typeof testimonialSelections;
   workerCompensation: typeof workerCompensation;
   workerDeclineReviews: typeof workerDeclineReviews;
 }>;

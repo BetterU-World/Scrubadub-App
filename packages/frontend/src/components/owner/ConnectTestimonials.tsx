@@ -1,3 +1,5 @@
+import { TestimonialPicker } from "./TestimonialPicker";
+import type { Id } from "../../../../../convex/_generated/dataModel";
 import { useState } from "react";
 import { useQuery, useMutation } from "convex/react";
 import { useTranslation } from "react-i18next";
@@ -21,6 +23,9 @@ export function ConnectTestimonials() {
     user?.role === "owner" && sessionToken ? { sessionToken } : "skip",
   );
   const configure = useMutation(api.testimonialDisplays.configure);
+  const [selection, setSelection] = useState<
+    Id<"clientFeedback">[] | undefined
+  >();
   const [theme, setTheme] = useState<DisplayTheme>("light"),
     [layout, setLayout] = useState<DisplayLayout>("cards"),
     [limit, setLimit] = useState(6),
@@ -46,6 +51,7 @@ export function ConnectTestimonials() {
   const change = () => {
     if (!dirty) {
       setTheme(data.theme);
+      setSelection(data.selection);
       setLayout(data.layout);
       setLimit(data.limit);
       setHeight(data.height);
@@ -63,6 +69,7 @@ export function ConnectTestimonials() {
         layout: options.layout,
         limit: options.limit,
         height: frameHeight,
+        selection: (dirty ? selection : data.selection) ?? null,
       });
       setDirty(false);
       setMessage(t("connectTestimonials.saved"));
@@ -178,6 +185,15 @@ export function ConnectTestimonials() {
       >
         {t("common.save")}
       </button>
+      <p className="text-sm">{t("testimonialPicker.connectHelp")}</p>
+      <TestimonialPicker
+        sessionToken={sessionToken}
+        value={dirty ? selection : data.selection}
+        onChange={(value) => {
+          change();
+          setSelection(value);
+        }}
+      />
       {urls && (
         <>
           <p className="break-all font-mono text-sm">{urls.hosted}</p>

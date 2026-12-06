@@ -1,4 +1,4 @@
-import { listFeaturedReviews } from "../lib/publicTestimonials";
+import {selectionInput,listPresentationTestimonials} from "../lib/testimonialSelection";
 import { restrictedOperations } from "../lib/subscriptionOperations";
 import { companySubscriptionEligibility } from "../lib/subscriptionGating";
 import { reliabilityEnforced } from "../lib/subscriptionEligibility";
@@ -195,7 +195,7 @@ export const getReviewedFeedbackBySlug = query({
     if (!site || !isMiniSitePublished(site) || await restrictedOperations(ctx, site.companyId) || !miniSiteSectionEnabled(site.sections, "reviews")) return [];
     if (!await ctx.db.get(site.companyId)) return [];
 
-    return await listFeaturedReviews(ctx, site.companyId, cap);
+    return await listPresentationTestimonials(ctx, site.companyId,site.testimonialSelection,args.limit===undefined&&site.testimonialSelection!==undefined?MAX_PUBLIC_REVIEW_LIMIT:cap);
   },
 });
 
@@ -206,6 +206,7 @@ export const getPreviewContent = query({
     sessionToken: v.string(),
     includeAddOns: v.boolean(),
     includeReviews: v.boolean(),
+    testimonialSelection: selectionInput,
   },
   returns: v.object({
     addOns: v.array(publicCompanyAddOnValidator),
@@ -213,9 +214,11 @@ export const getPreviewContent = query({
   }),
   handler: async (ctx, args) => {
     const owner = await requireOwnerSession(ctx, args.sessionToken, args.userId);
+    const site=await ctx.db.query("companySites").withIndex("by_companyId",q=>q.eq("companyId",owner.companyId)).first();
+    const selected=args.testimonialSelection===undefined?site?.testimonialSelection:args.testimonialSelection??undefined;
     const [addOns, reviews] = await Promise.all([
       args.includeAddOns ? listPublicCompanyAddOns(ctx, owner.companyId) : [],
-      args.includeReviews ? listFeaturedReviews(ctx, owner.companyId, DEFAULT_PUBLIC_REVIEW_LIMIT) : [],
+      args.includeReviews ? listPresentationTestimonials(ctx, owner.companyId,selected,selected===undefined?DEFAULT_PUBLIC_REVIEW_LIMIT:MAX_PUBLIC_REVIEW_LIMIT) : [],
     ]);
     return { addOns, reviews };
   },
