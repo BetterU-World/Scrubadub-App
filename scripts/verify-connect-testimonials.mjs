@@ -391,7 +391,7 @@ try {
       const facts = await evaluate(
         '({overflow:document.documentElement.scrollWidth>innerWidth,controls:document.querySelectorAll("select").length,text:document.body.innerText.slice(0,1500)})',
       );
-      if (facts.overflow || facts.controls !== 4)
+      if (facts.overflow || facts.controls !== 5)
         throw Error(JSON.stringify(facts));
       const shot = await send("Page.captureScreenshot", {
         format: "png",

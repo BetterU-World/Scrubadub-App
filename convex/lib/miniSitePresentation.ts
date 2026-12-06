@@ -26,6 +26,7 @@ export const miniSitePresentationValidator = v.object({
   externalReviewsEnabled: v.optional(v.boolean()),
   externalReviews: v.optional(v.array(profile)),
   quote: v.optional(quote),
+  testimonialLayout:v.optional(v.union(v.literal("cards"),v.literal("list"))),
 });
 export const publicMiniSitePresentationValidator = v.object({
   serviceDetails: v.optional(v.array(v.object({ index: v.number(), ...serviceCopy }))),
@@ -33,6 +34,7 @@ export const publicMiniSitePresentationValidator = v.object({
   socials: v.optional(v.array(profile)),
   externalReviews: v.optional(v.array(profile)),
   quote: v.optional(quote),
+  testimonialLayout:v.optional(v.union(v.literal("cards"),v.literal("list"))),
 });
 export type MiniSitePresentation = Infer<typeof miniSitePresentationValidator>;
 export type PublicMiniSitePresentation = Infer<typeof publicMiniSitePresentationValidator>;
@@ -116,6 +118,7 @@ export function publicMiniSitePresentation(
 ): PublicMiniSitePresentation {
   if (!value) return {};
   const result: PublicMiniSitePresentation = {};
+  if(miniSiteSectionEnabled(sections,"reviews")&&["cards","list"].includes(value.testimonialLayout??""))result.testimonialLayout=value.testimonialLayout;
   if (miniSiteSectionEnabled(sections, "services")) {
     const details = value.serviceDetails?.flatMap(({ index, name, description, included, excluded }) => {
       if (!Number.isInteger(index) || services[index] !== name) return [];

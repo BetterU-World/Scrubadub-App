@@ -1,8 +1,10 @@
+import { testimonialSelection } from "./testimonialSelection";
 import { v } from "convex/values";
 export const displayTheme = v.union(v.literal("light"), v.literal("dark"));
 export const displayLayout = v.union(v.literal("cards"), v.literal("list"));
 export const displayFields = {
   displayEnabled: v.optional(v.boolean()),
+  displaySelection: v.optional(testimonialSelection),
   displayTheme: v.optional(displayTheme),
   displayLayout: v.optional(displayLayout),
   displayLimit: v.optional(v.number()),

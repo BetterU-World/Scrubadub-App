@@ -1,3 +1,9 @@
+import {
+  selectionInput,
+  testimonialSelection,
+  validateTestimonialSelection,
+  listPresentationTestimonials,
+} from "./lib/testimonialSelection";
 import { v } from "convex/values";
 import { query, mutation } from "./_generated/server";
 import { requireOwnerSession } from "./lib/sessionAuth";
@@ -9,15 +15,13 @@ import {
   displayLayout,
   validateDisplaySize,
 } from "./lib/testimonialDisplayModel";
-import {
-  listFeaturedReviews,
-  TestimonialReadBudgetExceeded,
-} from "./lib/publicTestimonials";
+import { TestimonialReadBudgetExceeded } from "./lib/publicTestimonials";
 import { isMiniSitePublished } from "./lib/miniSiteSeo";
 import { publicBrandingUrl } from "./lib/micrositeMedia";
 const configuration = v.object({
   publicId: v.union(v.string(), v.null()),
   enabled: v.boolean(),
+  selection: v.optional(testimonialSelection),
   eligible: v.boolean(),
   theme: displayTheme,
   layout: displayLayout,
@@ -36,6 +40,9 @@ export const getConfiguration = query({
     return {
       publicId: row?.publicId ?? null,
       enabled: row?.displayEnabled === true,
+      ...(row?.displaySelection !== undefined
+        ? { selection: row.displaySelection }
+        : {}),
       eligible: await reviewCompanyEligible(
         ctx,
         await ctx.db.get(owner.companyId),
@@ -55,6 +62,7 @@ export const configure = mutation({
     layout: displayLayout,
     limit: v.number(),
     height: v.number(),
+    selection: selectionInput,
   },
   returns: v.object({ publicId: v.union(v.string(), v.null()) }),
   handler: async (ctx, args) => {
@@ -70,10 +78,20 @@ export const configure = mutation({
       .query("companyReviewLinks")
       .withIndex("by_companyId", (q) => q.eq("companyId", owner.companyId))
       .unique();
+    if (args.selection)
+      await validateTestimonialSelection(
+        ctx,
+        owner.companyId,
+        args.selection,
+        row?.displaySelection,
+      );
     if (!row && !args.enabled) return { publicId: null };
     row ??= await ensureCompanyReviewLocator(ctx, owner.companyId);
     await ctx.db.patch(row._id, {
       displayEnabled: args.enabled,
+      ...(args.selection !== undefined
+        ? { displaySelection: args.selection ?? undefined }
+        : {}),
       displayTheme: args.theme,
       displayLayout: args.layout,
       displayLimit: args.limit,
@@ -121,9 +139,10 @@ export const getPublic = query({
     if (!company || !(await reviewCompanyEligible(ctx, company))) return null;
     let reviews;
     try {
-      reviews = await listFeaturedReviews(
+      reviews = await listPresentationTestimonials(
         ctx,
         company._id,
+        registry.displaySelection,
         args.limit ?? registry.displayLimit ?? 6,
         true,
       );
