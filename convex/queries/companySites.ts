@@ -1,3 +1,4 @@
+import { feedbackCompany } from "../lib/feedbackModel";
 import { isPublicTestimonial } from "../lib/feedbackConsent";
 import { restrictedOperations } from "../lib/subscriptionOperations";
 import { companySubscriptionEligibility } from "../lib/subscriptionGating";
@@ -209,6 +210,8 @@ async function listFeaturedReviews(ctx: QueryCtx, companyId: Id<"companies">, ca
   // preserve exact top-N selection; never cap requests before finding reviews.
   // Retain at most N winners and read at most N eligible reviews per request.
   let candidates: Array<{ feedback: Doc<"clientFeedback"> }> = [];
+  const direct = ctx.db.query("clientFeedback").withIndex("by_company_publication_createdAt", q => q.eq("companyId",companyId).eq("status","reviewed").eq("featuredOnSite",true).eq("publicationConsent",true)).order("desc");
+  for await (const feedback of direct) { if(isPublicTestimonial(feedback) && await feedbackCompany(ctx,feedback)===companyId) candidates.push({feedback}); if(candidates.length===cap)break; }
   const requests = ctx.db
     .query("clientRequests")
     .withIndex("by_companyId", (q) => q.eq("companyId", companyId));
@@ -224,7 +227,7 @@ async function listFeaturedReviews(ctx: QueryCtx, companyId: Id<"companies">, ca
       .order("desc");
     const eligible: Doc<"clientFeedback">[] = [];
     for await (const entry of feedback) {
-      if (isPublicTestimonial(entry)) eligible.push(entry);
+      if (entry.companyId === undefined && isPublicTestimonial(entry)) eligible.push(entry);
       if (eligible.length === cap) break;
     }
     candidates.push(...eligible.map((entry) => ({ feedback: entry })));

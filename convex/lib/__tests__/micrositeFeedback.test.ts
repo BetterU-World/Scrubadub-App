@@ -37,7 +37,7 @@ async function expected(t: Backend, companyId: Id<"companies">, limit = 6) {
     const requests = await ctx.db.query("clientRequests").withIndex("by_companyId", q => q.eq("companyId", companyId)).collect();
     const names = new Map(requests.map(row => [row._id, row.requesterName]));
     const all = await ctx.db.query("clientFeedback").withIndex("by_status_createdAt", q => q.eq("status", "reviewed")).order("desc").collect();
-    return all.filter(row => names.has(row.clientRequestId) && isPublicTestimonial(row)).slice(0, limit).map(row => ({
+    return all.filter(row => row.clientRequestId !== undefined && names.has(row.clientRequestId) && isPublicTestimonial(row)).slice(0, limit).map(row => ({
       id: row._id, rating: row.rating, comment: row.comment ?? null,
       displayName: row.publicDisplayName ?? null,
       createdAt: row.createdAt,
@@ -133,7 +133,7 @@ describe("public microsite featured feedback", () => {
     expect(after.feedbackRows.map(row => row._id)).toEqual(before.feedbackRows.map(row => row._id));
     expect(after.requestRows.map(row => row._id)).toEqual([s.requestA]);
     expect(after.feedbackRows.every(row => row.clientRequestId === s.requestA)).toBe(true);
-    expect(after.indexes.filter(row => row.table === "clientFeedback")).toEqual([{ table: "clientFeedback", index: "by_request_status_featured_consent_createdAt" }]);
+    expect(after.indexes.filter(row => row.table === "clientFeedback")).toEqual([{ table: "clientFeedback", index: "by_company_publication_createdAt" }, { table: "clientFeedback", index: "by_request_status_featured_consent_createdAt" }]);
     expect(after.feedbackRows).toHaveLength(6);
   });
 

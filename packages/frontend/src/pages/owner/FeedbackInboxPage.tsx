@@ -1,3 +1,4 @@
+import { ReviewCollection } from "@/components/owner/ReviewCollection";
 import { Link } from "wouter";
 import { hasPublicationConsent } from "../../../../../convex/lib/feedbackConsent";
 import { useFeedbackState } from "@/components/ui/FeedbackProvider";
@@ -28,9 +29,7 @@ function StarRating({ rating }: { rating: number }) {
         <Star
           key={s}
           className={`w-4 h-4 ${
-            s <= rating
-              ? "fill-yellow-400 text-yellow-400"
-              : "text-gray-300"
+            s <= rating ? "fill-yellow-400 text-yellow-400" : "text-gray-300"
           }`}
         />
       ))}
@@ -42,6 +41,7 @@ export function FeedbackInboxPage() {
   const { user, sessionToken } = useAuth();
   const { t } = useTranslation();
   const timeAgo = useTimeAgo();
+  const [sourceFilter, setSourceFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
 
   const statusOptions = [
@@ -56,31 +56,57 @@ export function FeedbackInboxPage() {
       ? {
           userId: user._id,
           sessionToken,
+          source: (sourceFilter || undefined) as
+            | "request_link"
+            | "company_link"
+            | "client_service"
+            | "legacy"
+            | undefined,
           status: (statusFilter as "new" | "reviewed") || undefined,
         }
-      : "skip"
+      : "skip",
   );
 
   const markReviewed = useMutation(
-    api.mutations.clientRequests.markFeedbackReviewed
+    api.mutations.clientRequests.markFeedbackReviewed,
   );
   const toggleFeatured = useMutation(
-    api.mutations.clientRequests.toggleFeedbackFeaturedOnSite
+    api.mutations.clientRequests.toggleFeedbackFeaturedOnSite,
   );
 
   const [updating, setUpdating] = useState<Id<"clientFeedback"> | null>(null);
-  const [togglingFeatured, setTogglingFeatured] = useState<Id<"clientFeedback"> | null>(null);
-  const [toast, setToast] = useFeedbackState<{ message: string; type: "success" | "error" }>();
+  const [togglingFeatured, setTogglingFeatured] =
+    useState<Id<"clientFeedback"> | null>(null);
+  const [toast, setToast] = useFeedbackState<{
+    message: string;
+    type: "success" | "error";
+  }>();
 
   if (!user || feedback === undefined) return <PageLoader />;
 
-  const handleToggleFeatured = async (feedbackId: Id<"clientFeedback">, currentlyFeatured: boolean) => {
+  const handleToggleFeatured = async (
+    feedbackId: Id<"clientFeedback">,
+    currentlyFeatured: boolean,
+  ) => {
     setTogglingFeatured(feedbackId);
     try {
-      await toggleFeatured({ userId: user._id, sessionToken, feedbackId, featured: !currentlyFeatured });
-      setToast({ message: currentlyFeatured ? t("feedback.removedFromSite") : t("feedback.featuredOnSite"), type: "success" });
+      await toggleFeatured({
+        userId: user._id,
+        sessionToken,
+        feedbackId,
+        featured: !currentlyFeatured,
+      });
+      setToast({
+        message: currentlyFeatured
+          ? t("feedback.removedFromSite")
+          : t("feedback.featuredOnSite"),
+        type: "success",
+      });
     } catch (err: any) {
-      setToast({ message: err.message || t("feedback.failedToUpdate"), type: "error" });
+      setToast({
+        message: err.message || t("feedback.failedToUpdate"),
+        type: "error",
+      });
     } finally {
       setTogglingFeatured(null);
     }
@@ -108,12 +134,37 @@ export function FeedbackInboxPage() {
         description={t("feedback.description")}
       />
 
+      <ReviewCollection />
       <div className="card mb-4 space-y-3">
         <h2 className="font-semibold">{t("feedback.collectTitle")}</h2>
         <p className="text-sm text-gray-600">{t("feedback.collectHelp")}</p>
-        <div className="flex flex-wrap gap-3"><Link href="/requests" className="btn-primary touch-target">{t("feedback.openRequests")}</Link><Link href="/site" className="btn-secondary touch-target">{t("feedback.siteSettings")}</Link></div>
+        <div className="flex flex-wrap gap-3">
+          <Link href="/requests" className="btn-primary touch-target">
+            {t("feedback.openRequests")}
+          </Link>
+          <Link href="/site" className="btn-secondary touch-target">
+            {t("feedback.siteSettings")}
+          </Link>
+        </div>
         <p className="text-sm text-gray-600">{t("feedback.publicationHelp")}</p>
       </div>
+      <label className="mb-4 block text-sm">
+        {t("reviews.sourceFilter")}
+        <select
+          className="input-field mt-1"
+          value={sourceFilter}
+          onChange={(e) => setSourceFilter(e.target.value)}
+        >
+          {["", "company_link", "client_service", "request_link", "legacy"].map(
+            (source) => (
+              <option key={source} value={source}>
+                {t(source ? "reviews.sources." + source : "reviews.allSources")}
+              </option>
+            ),
+          )}
+        </select>
+      </label>
+      <p className="mb-3 text-sm text-gray-500">{t("reviews.historyLimit")}</p>
       {/* Filters */}
       <div className="flex gap-2 mb-4">
         {statusOptions.map((opt) => (
@@ -144,10 +195,7 @@ export function FeedbackInboxPage() {
       ) : (
         <div className="space-y-3">
           {feedback.map((fb) => (
-            <div
-              key={fb._id}
-              className="card space-y-3"
-            >
+            <div key={fb._id} className="card space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -159,13 +207,39 @@ export function FeedbackInboxPage() {
                           : "bg-gray-100 text-gray-600"
                       }`}
                     >
-                      {fb.status === "new" ? t("status.new") : t("status.reviewed")}
+                      {fb.status === "new"
+                        ? t("status.new")
+                        : t("status.reviewed")}
                     </span>
                   </div>
 
-                  <p className="text-sm font-medium">{fb.publicationConsent === undefined ? t("feedback.legacyConsent") : hasPublicationConsent(fb) ? t(fb.featuredOnSite ? "feedback.published" : "feedback.consented") : t("feedback.private")}</p>
-                  {fb.publicationConsent === undefined && <p className="text-sm text-amber-800">{t("feedback.legacyHelp")}</p>}
-                  {hasPublicationConsent(fb) && <p className="text-xs text-gray-500">{t("feedback.publicName", { name: fb.publicDisplayName })}</p>}
+                  <p className="text-xs text-gray-600">
+                    {t("reviews.sources." + (fb.source ?? "legacy"))}
+                    {fb.verification === "approved_service"
+                      ? " · " + t("reviews.verified")
+                      : ""}
+                  </p>
+                  <p className="text-sm font-medium">
+                    {fb.publicationConsent === undefined
+                      ? t("feedback.legacyConsent")
+                      : hasPublicationConsent(fb)
+                        ? t(
+                            fb.featuredOnSite
+                              ? "feedback.published"
+                              : "feedback.consented",
+                          )
+                        : t("feedback.private")}
+                  </p>
+                  {fb.publicationConsent === undefined && (
+                    <p className="text-sm text-amber-800">
+                      {t("feedback.legacyHelp")}
+                    </p>
+                  )}
+                  {hasPublicationConsent(fb) && (
+                    <p className="text-xs text-gray-500">
+                      {t("feedback.publicName", { name: fb.publicDisplayName })}
+                    </p>
+                  )}
                   {fb.comment && (
                     <p className="text-sm text-gray-700 line-clamp-2">
                       {fb.comment}
@@ -197,8 +271,13 @@ export function FeedbackInboxPage() {
                     {timeAgo(fb.createdAt)}
                   </span>
                   <button
-                    onClick={() => handleToggleFeatured(fb._id, !!fb.featuredOnSite)}
-                    disabled={togglingFeatured === fb._id || (!fb.featuredOnSite && !hasPublicationConsent(fb))}
+                    onClick={() =>
+                      handleToggleFeatured(fb._id, !!fb.featuredOnSite)
+                    }
+                    disabled={
+                      togglingFeatured === fb._id ||
+                      (!fb.featuredOnSite && !hasPublicationConsent(fb))
+                    }
                     className={`text-xs flex items-center gap-1 px-2 py-1 rounded border transition-colors ${
                       fb.featuredOnSite && hasPublicationConsent(fb)
                         ? "bg-green-50 text-green-700 border-green-200 hover:bg-green-100"
@@ -209,7 +288,11 @@ export function FeedbackInboxPage() {
                     {togglingFeatured === fb._id
                       ? "..."
                       : fb.featuredOnSite
-                        ? t(hasPublicationConsent(fb) ? "feedback.onMiniSite" : "feedback.clearSelection")
+                        ? t(
+                            hasPublicationConsent(fb)
+                              ? "feedback.onMiniSite"
+                              : "feedback.clearSelection",
+                          )
                         : t("feedback.showOnSite")}
                   </button>
                   {fb.status === "new" && (

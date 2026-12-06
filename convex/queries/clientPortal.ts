@@ -1,3 +1,4 @@
+import { serviceReviewEligible } from "../lib/serviceReviewEligibility";
 import { restrictedOperations } from "../lib/subscriptionOperations";
 import { clientSchedulingEvents, currentClientLocation, clientVisibleService } from "../lib/clientSchedulingEvents";
 import { query } from "../_generated/server";
@@ -140,6 +141,11 @@ export const getClientServices = query({
     );
     const visibleJobs = [];
     for (const job of jobs) if (await clientVisibleService(ctx, job, context.clientUser._id)) visibleJobs.push(job);
+    const reviewStates = new Map<string, { reviewSubmitted: boolean; reviewAvailable: boolean }>();
+    for (const job of visibleJobs) {
+      const prior=await ctx.db.query("clientFeedback").withIndex("by_job_reviewer",q=>q.eq("jobId",job._id).eq("authenticatedClientUserId",context.clientUser._id)).unique();
+      reviewStates.set(String(job._id),{reviewSubmitted:!!prior,reviewAvailable:!prior && await serviceReviewEligible(ctx,job,context.clientUser)});
+    }
     const project = (job: any) => {
       const property: any = job.propertyId
         ? propertyById.get(String(job.propertyId))
@@ -155,6 +161,7 @@ export const getClientServices = query({
         scheduledDate: job.scheduledDate,
         startTime: job.startTime,
         completedAt: job.completedAt,
+        ...reviewStates.get(String(job._id)),
         providerName: providerName(context, job),
         locationName: property?.name ?? account?.clientName,
         locationAddress: property?.address ?? account?.serviceAddress,

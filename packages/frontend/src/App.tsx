@@ -1,3 +1,4 @@
+import { PublicReviewPage } from "@/pages/public/PublicReviewPage";
 import { WorkspaceRestrictionProvider, RestrictedOperationPage, blocksRestrictedRoute } from "@/components/shared/RestrictedWorkspace";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Route, Switch, Redirect, useLocation } from "wouter";
@@ -238,6 +239,8 @@ function StaffAuthApp() {
       </>
     );
   }
+
+  if (pathname.startsWith("/c/review/")) return <><Analytics/><ErrorBoundary><Route path="/c/review/:publicId" component={PublicReviewPage}/></ErrorBoundary></>;
 
   if (pathname.startsWith("/c/")) {
     return (

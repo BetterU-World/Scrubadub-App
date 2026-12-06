@@ -1,4 +1,5 @@
-import { FEEDBACK_CONSENT_VERSION, FEEDBACK_PUBLICATION_SCOPE, hasPublicationConsent, validPublicDisplayName } from "../lib/feedbackConsent";
+import { feedbackContent, feedbackCompany } from "../lib/feedbackModel";
+import { hasPublicationConsent } from "../lib/feedbackConsent";
 import { restrictedOperations, requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { publicText, publicEmail } from "../lib/publicIntakeValidation";
 import { mutation } from "../_generated/server";
@@ -893,13 +894,7 @@ export const submitClientFeedbackByToken = mutation({
   returns: v.object({ ok: v.boolean() }),
   handler: async (ctx, args) => {
     if (!/^[a-f0-9]{40}$/.test(args.token)) throw new Error("Invalid or expired link");
-    for (const [value, max] of [[args.comment, 1000], [args.contactName, 200], [args.contactEmail, 200]] as const) {
-      if (value !== undefined && (value.length > max || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value))) throw new Error("Invalid feedback input");
-    }
-    if (args.contactEmail?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(args.contactEmail.trim())) throw new Error("Invalid email");
-    const publicDisplayName = args.publicDisplayName?.trim();
-    if (args.publicDisplayName !== undefined && (!publicDisplayName || !validPublicDisplayName(publicDisplayName))) throw new Error("Invalid public display name");
-    if (args.publicationConsent === true && !publicDisplayName) throw new Error("Public display name required");
+    const content = feedbackContent(args);
     // Rate limit: 3 public form submissions per 10 min per token
     await checkRateLimit(ctx, {
       key: `t:${args.token}:submitClientFeedback`,
@@ -921,22 +916,7 @@ export const submitClientFeedbackByToken = mutation({
     }
 
     await ctx.db.insert("clientFeedback", {
-      publicationConsent: args.publicationConsent === true,
-      ...(args.publicationConsent === true ? {
-        publicationConsentAt: Date.now(), publicationConsentVersion: FEEDBACK_CONSENT_VERSION,
-        publicationScope: FEEDBACK_PUBLICATION_SCOPE, publicDisplayName,
-      } : {}),
-      clientRequestId: request._id,
-      createdAt: Date.now(),
-      rating: args.rating,
-      comment: args.comment ? args.comment.trim().slice(0, 1000) : undefined,
-      contactName: args.contactName
-        ? args.contactName.trim().slice(0, 200)
-        : undefined,
-      contactEmail: args.contactEmail
-        ? args.contactEmail.trim().slice(0, 200)
-        : undefined,
-      status: "new",
+      ...content, clientRequestId:request._id, companyId:request.companyId, source:"request_link", verification:"unverified",
     });
 
     return { ok: true };
@@ -960,8 +940,7 @@ export const markFeedbackReviewed = mutation({
     if (!feedback) throw new Error("Feedback not found");
 
     // Verify ownership via the linked request
-    const request = await ctx.db.get(feedback.clientRequestId);
-    if (!request || request.companyId !== user.companyId) {
+    if (await feedbackCompany(ctx, feedback) !== user.companyId) {
       throw new Error("Access denied");
     }
 
@@ -989,8 +968,7 @@ export const toggleFeedbackFeaturedOnSite = mutation({
     const feedback = await ctx.db.get(args.feedbackId);
     if (!feedback) throw new Error("Feedback not found");
 
-    const request = await ctx.db.get(feedback.clientRequestId);
-    if (!request || request.companyId !== user.companyId) {
+    if (await feedbackCompany(ctx, feedback) !== user.companyId) {
       throw new Error("Access denied");
     }
 

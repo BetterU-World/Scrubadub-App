@@ -2,6 +2,7 @@
   "trailingSlash": false,
   "git": {
     "deploymentEnabled": {
+      "codex/universal-review-collection": false,
       "codex/feedback-consent-foundation": false,
       "codex/billing-shadow-notice-correction": false,
       "codex/legal-publication-infrastructure": false,

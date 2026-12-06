@@ -1,3 +1,4 @@
+import { feedbackSource, feedbackCompany } from "../lib/feedbackModel";
 import { publicBrandingUrl } from "../lib/micrositeMedia";
 import { restrictedOperations } from "../lib/subscriptionOperations";
 import { query } from "../_generated/server";
@@ -627,11 +628,13 @@ export const listClientFeedback = query({
     sessionToken: v.string(),
     status: v.optional(v.union(v.literal("new"), v.literal("reviewed"))),
     limit: v.optional(v.number()),
+    source: v.optional(v.union(feedbackSource, v.literal("legacy"))),
   },
   handler: async (ctx, args) => {
     const user = await requireOwnerSession(ctx, args.sessionToken, args.userId);
     const companyId = user.companyId;
 
+    const cap=Math.max(1,Math.min(200,Math.floor(args.limit??200)));
     // Get all company requests
     const requests = await ctx.db
       .query("clientRequests")
@@ -640,19 +643,22 @@ export const listClientFeedback = query({
 
     const requestMap = new Map(requests.map((r) => [r._id, r]));
 
-    // Fetch feedback scoped to this company's requests via index
-    const feedbackPerRequest = await Promise.all(
-      requests.map((r) =>
-        ctx.db
-          .query("clientFeedback")
-          .withIndex("by_clientRequestId_createdAt", (q) =>
-            q.eq("clientRequestId", r._id),
-          )
-          .order("desc")
-          .collect(),
-      ),
-    );
-    let companyFeedback = feedbackPerRequest.flat();
+    // Legacy rows have no tenant column; resolve ownership through their request.
+    // Exclude native rows at the index so they cannot hide older legacy matches.
+    const status=args.status;
+    const feedbackPerRequest = args.source && args.source!=="legacy" ? [] : await Promise.all(requests.map(r=>
+      (status ? ctx.db.query("clientFeedback").withIndex("by_request_company_status_createdAt",q=>q.eq("clientRequestId",r._id).eq("companyId",undefined).eq("status",status))
+        :ctx.db.query("clientFeedback").withIndex("by_request_company_createdAt",q=>q.eq("clientRequestId",r._id).eq("companyId",undefined)))
+      .order("desc").take(cap)));
+    const directQuery=ctx.db.query("clientFeedback");
+    const direct=args.source==="legacy"?[]:await (args.source
+      ? args.status?directQuery.withIndex("by_company_source_status_createdAt",q=>q.eq("companyId",companyId).eq("source",args.source as "request_link"|"company_link"|"client_service").eq("status",args.status!))
+        :directQuery.withIndex("by_company_source_createdAt",q=>q.eq("companyId",companyId).eq("source",args.source as "request_link"|"company_link"|"client_service"))
+      :args.status?directQuery.withIndex("by_company_status_createdAt",q=>q.eq("companyId",companyId).eq("status",args.status!))
+        :directQuery.withIndex("by_company_createdAt",q=>q.eq("companyId",companyId))).order("desc").take(cap);
+    const owned = []; for(const f of direct) if(await feedbackCompany(ctx,f)===companyId) owned.push(f);
+    let companyFeedback = [...owned, ...feedbackPerRequest.flat().filter(f => f.companyId === undefined)];
+    if (args.source) companyFeedback = companyFeedback.filter(f => (f.source ?? "legacy") === args.source);
 
     if (args.status) {
       companyFeedback = companyFeedback.filter((f) => f.status === args.status);
@@ -661,23 +667,21 @@ export const listClientFeedback = query({
     // Sort all results newest-first
     companyFeedback.sort((a, b) => b.createdAt - a.createdAt);
 
-    const limited = args.limit
-      ? companyFeedback.slice(0, args.limit)
-      : companyFeedback;
+    const limited = companyFeedback.slice(0, cap);
 
-    return limited.map((f) => {
-      const req = requestMap.get(f.clientRequestId);
+    return Promise.all(limited.map(async (f) => {
+      const req = f.clientRequestId ? requestMap.get(f.clientRequestId) ?? await ctx.db.get(f.clientRequestId) : undefined;
       return {
         ...f,
-        requesterName: req?.requesterName ?? "Unknown",
-        requesterEmail: req?.requesterEmail ?? "",
+        requesterName: req?.requesterName ?? f.contactName ?? "",
+        requesterEmail: req?.requesterEmail ?? f.contactEmail ?? "",
         requestSummary: req
           ? [req.propertySnapshot?.address, req.requestedDate]
               .filter(Boolean)
               .join(" — ") || "Request"
-          : "Unknown request",
+          : "",
       };
-    });
+    }));
   },
 });
 

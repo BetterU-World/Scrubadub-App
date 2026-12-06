@@ -1,4 +1,34 @@
 {
+  "reviews": {
+    "alreadyReviewedHelp": "Ya se envió una reseña para este servicio. Tus nuevos cambios no se guardaron. Las reseñas no se pueden editar aquí.",
+    "historyLimit": "Se muestran hasta 200 entradas recientes que coinciden con los filtros.",
+    "collectionTitle": "Enlace permanente de reseñas de la empresa",
+    "collectionHelp": "Activa este enlace para recopilar comentarios desde tu web, tarjetas, facturas, mensajes a clientes o códigos QR. No cambia al cambiar el nombre de tu empresa o la dirección del sitio. No publica tu micrositio ni afecta los enlaces de solicitudes.",
+    "enabled": "La recopilación pública está activada",
+    "disabled": "La recopilación pública está desactivada",
+    "ineligible": "La recopilación no está disponible con el estado de acceso actual de la empresa.",
+    "enable": "Activar recopilación pública",
+    "disable": "Desactivar recopilación pública",
+    "open": "Abrir página de reseñas",
+    "updateFailed": "No se pudo actualizar. Inténtalo de nuevo.",
+    "copyFailed": "No se pudo copiar. Selecciona la URL y cópiala manualmente.",
+    "unavailable": "La recopilación de reseñas no está disponible",
+    "unavailableHelp": "Contacta a tu empresa de limpieza para compartir tus comentarios de otra forma.",
+    "publicUnverified": "Este formulario público no verifica tu identidad ni confirma un servicio realizado.",
+    "reviewerName": "Tu nombre (privado salvo que elijas un nombre público abajo)",
+    "sourceFilter": "Origen de los comentarios",
+    "allSources": "Todos los orígenes",
+    "sources": {
+      "company_link": "Enlace público de la empresa",
+      "client_service": "Reseña de servicio autenticada",
+      "request_link": "Comentarios de una solicitud",
+      "legacy": "Origen anterior o desconocido"
+    },
+    "verified": "Servicio aprobado verificado",
+    "submitted": "Reseña enviada",
+    "reviewService": "Opinar sobre este servicio",
+    "serviceUnavailable": "Este servicio no reúne los requisitos para una reseña en este momento."
+  },
   "publicFeedback": {
     "title": "Comparte tu opinión",
     "expired": "Este enlace de comentarios no está disponible",

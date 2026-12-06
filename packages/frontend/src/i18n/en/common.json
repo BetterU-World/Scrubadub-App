@@ -1,4 +1,34 @@
 {
+  "reviews": {
+    "alreadyReviewedHelp": "A review was already submitted for this service. Your new changes were not saved. Reviews cannot be edited here.",
+    "historyLimit": "Showing up to 200 recent matching entries.",
+    "collectionTitle": "Permanent company review link",
+    "collectionHelp": "Activate this link to collect feedback from your website, business cards, invoices, customer messages, or QR codes. It stays the same when your business name or site address changes. It does not publish your microsite or affect request-specific links.",
+    "enabled": "Public collection is enabled",
+    "disabled": "Public collection is disabled",
+    "ineligible": "Review collection is unavailable for this company’s current access status.",
+    "enable": "Enable public collection",
+    "disable": "Disable public collection",
+    "open": "Open review page",
+    "updateFailed": "Could not update collection. Please try again.",
+    "copyFailed": "Could not copy the link. Select the URL and copy it manually.",
+    "unavailable": "Review collection is unavailable",
+    "unavailableHelp": "Contact your cleaning company for another way to share feedback.",
+    "publicUnverified": "This public form does not verify your identity or confirm a completed service.",
+    "reviewerName": "Your name (private unless you choose a public name below)",
+    "sourceFilter": "Collection source",
+    "allSources": "All sources",
+    "sources": {
+      "company_link": "Public company link",
+      "client_service": "Authenticated service review",
+      "request_link": "Request-specific feedback",
+      "legacy": "Legacy / unknown source"
+    },
+    "verified": "Verified approved service",
+    "submitted": "Review submitted",
+    "reviewService": "Review this service",
+    "serviceUnavailable": "This service is not currently eligible for a review."
+  },
   "publicFeedback": {
     "title": "Share your feedback",
     "expired": "This feedback link is unavailable",

@@ -1,3 +1,4 @@
+import type { FeedbackInput } from "../../../../../convex/lib/feedbackModel";
 import { useState, type FormEvent } from "react";
 import { useParams } from "wouter";
 import { useQuery, useMutation } from "convex/react";
@@ -6,6 +7,7 @@ import { api } from "../../../../../convex/_generated/api";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher";
 import { Star } from "lucide-react";
+import { reviewErrorCode } from "../../lib/reviewError";
 
 export function ClientPortalPage() {
   const { token = "" } = useParams<{ token: string }>();
@@ -59,7 +61,19 @@ export function ClientPortalPage() {
   );
 }
 
-export function FeedbackSection({ token }: { token: string }) {
+export function FeedbackSection({
+  token,
+  onSubmit,
+  requireName = false,
+  hideContact = false,
+  embedded = false,
+}: {
+  token?: string;
+  onSubmit?: (input: FeedbackInput) => Promise<unknown>;
+  requireName?: boolean;
+  hideContact?: boolean;
+  embedded?: boolean;
+}) {
   const { t } = useTranslation();
   const submit = useMutation(
     api.mutations.clientRequests.submitClientFeedbackByToken,
@@ -72,6 +86,7 @@ export function FeedbackSection({ token }: { token: string }) {
   const [displayName, setDisplayName] = useState("");
   const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [alreadyReviewed, setAlreadyReviewed] = useState(false);
   const [error, setError] = useState("");
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -82,22 +97,34 @@ export function FeedbackSection({ token }: { token: string }) {
     setBusy(true);
     setError("");
     try {
-      await submit({
-        token,
+      const input: FeedbackInput = {
         rating,
         comment: comment.trim() || undefined,
         contactName: contactName.trim() || undefined,
         contactEmail: contactEmail.trim() || undefined,
         publicationConsent: consent,
         publicDisplayName: consent ? displayName.trim() : undefined,
-      });
+      };
+      if (onSubmit) await onSubmit(input);
+      else await submit({ ...input, token: token! });
       setSubmitted(true);
-    } catch {
-      setError(t("publicFeedback.failed"));
+    } catch (error) {
+      if (reviewErrorCode(error) === "REVIEW_ALREADY_SUBMITTED") {
+        setAlreadyReviewed(true);
+      } else {
+        setError(t("publicFeedback.failed"));
+      }
     } finally {
       setBusy(false);
     }
   };
+  if (alreadyReviewed)
+    return (
+      <div className={embedded ? "space-y-2" : "card"} role="status">
+        <h2 className="text-lg font-semibold">{t("reviews.submitted")}</h2>
+        <p>{t("reviews.alreadyReviewedHelp")}</p>
+      </div>
+    );
   if (submitted)
     return (
       <div className="card" role="status">
@@ -106,7 +133,10 @@ export function FeedbackSection({ token }: { token: string }) {
       </div>
     );
   return (
-    <form onSubmit={handleSubmit} className="card space-y-5">
+    <form
+      onSubmit={handleSubmit}
+      className={embedded ? "space-y-5" : "card space-y-5"}
+    >
       <p className="text-sm text-gray-600">{t("publicFeedback.privateHelp")}</p>
       <fieldset disabled={busy} className="space-y-5">
         <fieldset>
@@ -123,7 +153,7 @@ export function FeedbackSection({ token }: { token: string }) {
                 aria-pressed={rating === star}
                 aria-label={t("publicFeedback.stars", { count: star })}
                 onClick={() => setRating(star)}
-                className="flex h-11 w-11 items-center justify-center rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-600"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-600"
               >
                 <Star
                   aria-hidden="true"
@@ -150,33 +180,42 @@ export function FeedbackSection({ token }: { token: string }) {
             onChange={(e) => setComment(e.target.value)}
           />
         </div>
-        <div>
-          <label htmlFor="feedback-name" className="block font-medium">
-            {t("publicFeedback.contactName")}
-          </label>
-          <input
-            id="feedback-name"
-            className="input-field mt-1"
-            autoComplete="name"
-            maxLength={200}
-            value={contactName}
-            onChange={(e) => setContactName(e.target.value)}
-          />
-        </div>
-        <div>
-          <label htmlFor="feedback-email" className="block font-medium">
-            {t("publicFeedback.contactEmail")}
-          </label>
-          <input
-            id="feedback-email"
-            className="input-field mt-1"
-            type="email"
-            autoComplete="email"
-            maxLength={200}
-            value={contactEmail}
-            onChange={(e) => setContactEmail(e.target.value)}
-          />
-        </div>
+        {!hideContact && (
+          <>
+            <div>
+              <label htmlFor="feedback-name" className="block font-medium">
+                {t(
+                  requireName
+                    ? "reviews.reviewerName"
+                    : "publicFeedback.contactName",
+                )}
+              </label>
+              <input
+                id="feedback-name"
+                className="input-field mt-1"
+                autoComplete="name"
+                maxLength={200}
+                required={requireName}
+                value={contactName}
+                onChange={(e) => setContactName(e.target.value)}
+              />
+            </div>
+            <div>
+              <label htmlFor="feedback-email" className="block font-medium">
+                {t("publicFeedback.contactEmail")}
+              </label>
+              <input
+                id="feedback-email"
+                className="input-field mt-1"
+                type="email"
+                autoComplete="email"
+                maxLength={200}
+                value={contactEmail}
+                onChange={(e) => setContactEmail(e.target.value)}
+              />
+            </div>
+          </>
+        )}
         <div className="rounded-lg border border-gray-200 p-3">
           <label className="flex min-h-11 items-start gap-3">
             <input
