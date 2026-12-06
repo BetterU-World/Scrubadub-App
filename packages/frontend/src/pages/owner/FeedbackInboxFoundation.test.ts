@@ -1,12 +1,24 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
+import { getFunctionName } from "convex/server";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import i18n from "@/i18n";
 import { FeedbackInboxPage } from "./FeedbackInboxPage";
 const mocks = vi.hoisted(() => ({ rows: [] as any[] }));
 vi.mock("convex/react", () => ({
-  useQuery: () => mocks.rows,
+  useQuery: (ref: any) =>
+    getFunctionName(ref) === "reviewRequests:dashboard"
+      ? {
+          eligible: true,
+          collectionEnabled: false,
+          enabled: false,
+          delayHours: 24,
+          deliveryBlocker: "communication_foundation_required",
+          candidates: [],
+          history: [],
+        }
+      : mocks.rows,
   useMutation: () => vi.fn(),
 }));
 vi.mock("@/hooks/useAuth", () => ({
@@ -67,6 +79,7 @@ describe("Reviews & Feedback owner presentation", () => {
       expect(publishButtons).toHaveLength(2);
       expect(publishButtons.map((b) => b.disabled)).toEqual([true, false]);
       expect(doc.body.textContent).toContain("A. Customer");
+      expect(doc.body.textContent).toContain(i18n.t("reviewRequests.blocked"));
       await i18n.changeLanguage("en");
     },
   );
