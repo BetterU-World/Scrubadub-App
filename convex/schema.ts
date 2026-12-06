@@ -1,3 +1,4 @@
+import { feedbackSource } from "./lib/feedbackModel";
 import { feedbackConsentFields } from "./lib/feedbackConsent";
 import { executionAdmission } from "./lib/subscriptionOperationModel";
 import { legalTables, checkoutLegalReferences } from "./lib/legalModel";
@@ -2539,10 +2540,21 @@ export default defineSchema({
     createdAt: v.number(),
   }).index("by_roleVisibility", ["roleVisibility"]),
 
-  // Client Feedback (from portal)
+  companyReviewLinks: defineTable({ companyId: v.id("companies"), publicId: v.string(), enabled: v.boolean(), createdAt: v.number() })
+    .index("by_companyId", ["companyId"]).index("by_publicId", ["publicId"]),
+
+  // Client Feedback (all collection paths; legacy rows retain their request ownership)
   clientFeedback: defineTable({
     ...feedbackConsentFields,
-    clientRequestId: v.id("clientRequests"),
+    clientRequestId: v.optional(v.id("clientRequests")),
+    companyId: v.optional(v.id("companies")),
+    source: v.optional(feedbackSource),
+    clientRelationshipId: v.optional(v.id("clientRelationships")),
+    authenticatedClientUserId: v.optional(v.id("clientUsers")),
+    jobId: v.optional(v.id("jobs")),
+    verification: v.optional(v.union(v.literal("unverified"), v.literal("approved_service"))),
+    submissionKey: v.optional(v.string()),
+    submissionFingerprint: v.optional(v.string()),
     createdAt: v.number(),
     rating: v.number(),
     comment: v.optional(v.string()),
@@ -2559,7 +2571,17 @@ export default defineSchema({
     ])
     .index("by_request_status_featured_consent_createdAt", [
       "clientRequestId", "status", "featuredOnSite", "publicationConsent", "createdAt",
-    ]),
+    ])
+    .index("by_request_company_createdAt", ["clientRequestId", "companyId", "createdAt"])
+    .index("by_request_company_status_createdAt", ["clientRequestId", "companyId", "status", "createdAt"])
+    .index("by_company_createdAt", ["companyId", "createdAt"])
+    .index("by_company_source_createdAt", ["companyId", "source", "createdAt"])
+    .index("by_company_status_createdAt", ["companyId", "status", "createdAt"])
+    .index("by_company_source_status_createdAt", ["companyId", "source", "status", "createdAt"])
+    .index("by_company_publication_createdAt", ["companyId", "status", "featuredOnSite", "publicationConsent", "createdAt"])
+    .index("by_job_reviewer", ["jobId", "authenticatedClientUserId"])
+    .index("by_company_submission", ["companyId", "submissionKey"])
+    .index("by_company_fingerprint_createdAt", ["companyId", "submissionFingerprint", "createdAt"]),
 
   // Cleaner Availability (weekly recurring)
   cleanerAvailability: defineTable({
