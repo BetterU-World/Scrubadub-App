@@ -8,7 +8,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { ReferencePhotos } from "./ReferencePhotos";
 
 type Props = {
-  ids?: Id<"referencePhotoAssets">[]; label: string; total: number; onChange: (ids: Id<"referencePhotoAssets">[]) => void; onPendingChange: (pending: boolean) => void;
+  referenceRevisionId?: Id<"checklistRevisions"> | null; ids?: Id<"referencePhotoAssets">[]; label: string; total: number; onChange: (ids: Id<"referencePhotoAssets">[]) => void; onPendingChange: (pending: boolean) => void;
 };
 export function ReferencePhotoControls(props: Props) {
   const { t } = useTranslation(); const [open, setOpen] = useState(false);
@@ -16,7 +16,7 @@ export function ReferencePhotoControls(props: Props) {
     {open && <ReferencePhotoUpload {...props} />}
   </details>;
 }
-function ReferencePhotoUpload({ ids = [], label, total, onChange, onPendingChange }: Props) {
+function ReferencePhotoUpload({ referenceRevisionId, ids = [], label, total, onChange, onPendingChange }: Props) {
   const { t } = useTranslation(); const { sessionToken } = useAuth();
   const begin = useMutation(api.referencePhotos.begin), finish = useMutation(api.referencePhotos.finish);
   const [pending, setPending] = useState(false); const [error, setError] = useState("");
@@ -46,7 +46,7 @@ function ReferencePhotoUpload({ ids = [], label, total, onChange, onPendingChang
   }
   return <section className="space-y-3 rounded-lg border border-gray-200 bg-white p-3">
     <p className="text-sm font-medium">{t("referencePhotos.optional")}</p><p className="text-xs text-gray-500">{t("referencePhotos.help")}</p>
-    <ReferencePhotos assetIds={ids} taskLabel={label} expanded={showPreview} />
+    <ReferencePhotos assetIds={ids} taskLabel={label} expanded={showPreview} context={{ kind: "configuration", revisionId: referenceRevisionId ?? undefined }} />
     {ids.map((id, index) => <div key={id} className="flex flex-wrap items-center gap-2 text-sm"><span>{t("referencePhotos.number", { number: index + 1 })}</span>
       <button type="button" className="btn-secondary touch-target" disabled={index === 0} onClick={() => { const next = [...ids]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; onChange(next); }}>{t("referencePhotos.moveEarlier")}</button>
       <button type="button" className="btn-secondary touch-target" disabled={index === ids.length - 1} onClick={() => { const next = [...ids]; [next[index], next[index + 1]] = [next[index + 1], next[index]]; onChange(next); }}>{t("referencePhotos.moveLater")}</button>

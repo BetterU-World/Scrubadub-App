@@ -208,6 +208,7 @@ try {
     await evaluate('(()=>{const scope=document.getElementById("scheduled-requirements");const buttons=Array.from(scope.querySelectorAll("button[aria-expanded]"));buttons.at(-1).click()})()');
     await wait('window.qaReferenceReads?.some(item=>item.context.kind==="configuration")');
     if(!(await evaluate('window.qaReferenceReads.some(item=>item.context.kind==="job"&&item.assetIds[0]==="reference-a")&&window.qaReferenceReads.some(item=>item.context.kind==="configuration"&&item.assetIds[0]==="reference-b")')))throw Error('Saved/current references not distinct');
+    if(!(await evaluate('window.qaReferenceReads.filter(item=>item.context.kind==="configuration").every(item=>!!item.context.revisionId)')))throw Error('Configuration preview missing revision resource');
     await shot('saved-current-references-'+lang+'-'+width);
     await evaluate('localStorage.removeItem("scrubadub_form_job")');
     await send('Page.navigate',{url:origin+'/checklist-qa?references=1&view=worker&lang='+lang});

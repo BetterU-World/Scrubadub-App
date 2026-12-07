@@ -37,21 +37,21 @@ function PropertyService({ propertyId, propertyName, active, service, onEditingC
   const effective = useQuery(api.propertyStandards.effective, args);
   const save = useMutation(api.propertyStandards.save); const reset = useMutation(api.propertyStandards.reset);
   const { restricted } = useWorkspaceRestriction();
-  const [session, setSession] = useState<{ initial: ChecklistEdit; version: string; creating: boolean } | null>(null);
+  const [session, setSession] = useState<{ initial: ChecklistEdit; revisionId: Id<"checklistRevisions"> | null; version: string; creating: boolean } | null>(null);
   const [preview, setPreview] = useState(false); const [resetVersion, setResetVersion] = useState<typeof effective | null>(null);
   const [pending, setPending] = useState(false); const lock = useRef(false);
   const [message, setMessage] = useState(""); const [error, setError] = useState("");
   if (!effective) return <PageLoader />;
   const propertyActive = effective.propertyActive ?? active;
   const closeEditor = () => { setSession(null); onEditingChange(false); };
-  const edit = () => { setSession({ initial: effective.content, version: effective.version, creating: effective.source !== "property" }); onEditingChange(true); setError(""); setMessage(""); };
+  const edit = () => { setSession({ initial: effective.content, revisionId: effective.revisionId, version: effective.version, creating: effective.source !== "property" }); onEditingChange(true); setError(""); setMessage(""); };
   return <div className="space-y-4">
     {restricted && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{t("restrictedWorkspace.actionBody")}</p>}
     {session ? <>
       <div className="rounded-lg border border-primary-200 bg-primary-50 p-4"><p className="font-semibold break-words">{propertyName} · {t(`checklists.job.${service}`)}</p><p className="mt-1 text-sm">{t("propertyStandards.activation")}</p></div>
-      <ChecklistEditor key={session.version} initial={session.initial} lockApplicability allowUnchangedSave={session.creating} saveDisabled={restricted} onCancel={closeEditor}
-        recovery={{ latest: effective.content, hasNewerVersion: effective.version !== session.version, canReloadLatest: propertyActive,
-          onReloadLatest: () => setSession({ initial: effective.content, version: effective.version, creating: effective.source !== "property" }) }}
+      <ChecklistEditor key={session.version} initial={session.initial} referenceRevisionId={session.revisionId} lockApplicability allowUnchangedSave={session.creating} saveDisabled={restricted} onCancel={closeEditor}
+        recovery={{ referenceRevisionId: effective.revisionId, latest: effective.content, hasNewerVersion: effective.version !== session.version, canReloadLatest: propertyActive,
+          onReloadLatest: () => setSession({ initial: effective.content, revisionId: effective.revisionId, version: effective.version, creating: effective.source !== "property" }) }}
         onSave={async content => { await save({ ...args, expectedVersion: session.version, content }); closeEditor(); setMessage(t("propertyStandards.saved")); }} />
     </> : <>
       <section className="card space-y-4">
@@ -61,7 +61,7 @@ function PropertyService({ propertyId, propertyName, active, service, onEditingC
         <div className="flex flex-wrap gap-2"><button className="btn-secondary touch-target" onClick={() => setPreview(value => !value)}>{t(preview ? "common.close" : "checklists.preview")}</button>
           <button className="btn-primary touch-target" disabled={!propertyActive || restricted || pending} onClick={edit}>{t(effective.source === "property" ? "checklists.edit" : "checklists.customize")}</button>
           {effective.overrideDefinitionId && <button className="btn-secondary touch-target" disabled={restricted || pending} onClick={() => { setResetVersion(effective); setError(""); }}>{t("propertyStandards.reset")}</button>}</div>
-        {preview && <ChecklistPreview sections={effective.content.sections} requiresPropertyConditionCheck={effective.requiresPropertyConditionCheck} />}
+        {preview && <ChecklistPreview sections={effective.content.sections} referenceContext={{ kind: "configuration", revisionId: effective.revisionId ?? undefined }} requiresPropertyConditionCheck={effective.requiresPropertyConditionCheck} />}
       </section>
       <p className="text-sm text-gray-600">{t("propertyStandards.futureHelp")}</p><Link href="/jobs" className="inline-block py-2 text-sm font-medium text-primary-700">{t("propertyStandards.viewJobs")}</Link>
     </>}

@@ -68,7 +68,7 @@ async function staged(s: S, actor = "owner") {
 function withRefs(ids: Id<"referencePhotoAssets">[]): ChecklistEdit {
   const value = content(); value.sections[0].tasks[0].referencePhotoIds = ids; return value;
 }
-const urls = (s: S, assetIds: Id<"referencePhotoAssets">[], actor = "owner", context: { kind: "configuration" } | { kind: "job"; jobId: Id<"jobs"> } | { kind: "form"; formId: Id<"forms"> } = { kind: "configuration" }) =>
+const urls = (s: S, assetIds: Id<"referencePhotoAssets">[], actor = "owner", context: { kind: "configuration"; revisionId?: Id<"checklistRevisions"> } | { kind: "job"; jobId: Id<"jobs"> } | { kind: "form"; formId: Id<"forms"> } = { kind: "configuration" }) =>
   s.t.query(api.referencePhotos.urls, { ...s.auth(actor), context, assetIds });
 const revision = async (s: S, definitionId: Id<"checklistDefinitions">) => (await s.t.query(api.queries.checklistDefinitions.get, { ...s.auth(), definitionId })).revision;
 const publish = (s: S, definitionId: Id<"checklistDefinitions">, value: ChecklistEdit, expectedRevisionId: Id<"checklistRevisions">) =>
@@ -79,11 +79,11 @@ describe("reference uploads and lifecycle", () => {
     const s = await setup(), asset = await staged(s, actor);
     expect(await s.t.run(ctx => ctx.db.query("checklistDefinitions").collect())).toEqual([]);
     expect((await urls(s, [asset.assetId], actor))[0].url).toBeTruthy();
-    if (actor === "manager") expect((await urls(s, [asset.assetId]))[0].url).toBeNull();
+    if (actor === "manager") await expect(urls(s, [asset.assetId])).rejects.toThrow("included");
     const created = await s.t.mutation(api.mutations.checklistDefinitions.create, { ...s.auth(actor), content: withRefs([asset.assetId]) });
     expect((await revision(s, created.definitionId)).sections[0].tasks[0].referencePhotoIds).toEqual([asset.assetId]);
     expect((await s.t.run(ctx => ctx.db.get(asset.assetId)))?.state).toBe("published");
-    expect((await urls(s, [asset.assetId], "manager"))[0].url).toBeTruthy();
+    expect((await urls(s, [asset.assetId], "manager", { kind: "configuration", revisionId: created.revisionId }))[0].url).toBeTruthy();
     expect(await s.t.mutation(api.referencePhotos.finish, asset.args)).toBe(asset.assetId);
     const other = await s.t.run(ctx => ctx.storage.store(new Blob([png])));
     await expect(s.t.mutation(api.referencePhotos.finish, { ...asset.args, storageId: other })).rejects.toThrow("cannot be replaced");
@@ -104,7 +104,7 @@ describe("reference uploads and lifecycle", () => {
     const s = await setup(), foreign = await staged(s, "foreign"), manager = await staged(s, "manager");
     await expect(s.create(withRefs([foreign.assetId]))).rejects.toThrow("Reference");
     await expect(s.create(withRefs([manager.assetId]))).rejects.toThrow("Reference");
-    expect((await urls(s, [foreign.assetId]))[0].url).toBeNull();
+    await expect(urls(s, [foreign.assetId])).rejects.toThrow("included");
     const first = await s.t.mutation(api.referencePhotos.begin, { ...s.auth(), mimeType: "image/png" });
     const second = await s.t.mutation(api.referencePhotos.begin, { ...s.auth(), mimeType: "image/png" });
     const storageId = await s.t.run(ctx => ctx.storage.store(new Blob([png], { type: "image/png" })));
@@ -219,7 +219,7 @@ describe("reference context reads and execution", () => {
     await expect(urls(s, [alias], "foreign", context)).rejects.toThrow("accept");
     await s.t.mutation(api.mutations.partners.acceptSharedJob, { ...s.auth("foreign"), sharedJobId: shared.sharedJobId });
     expect((await urls(s, [alias], "foreign", context))[0].url).toBeTruthy();
-    expect((await urls(s, [alias], "foreign"))[0].url).toBeNull();
+    await expect(urls(s, [alias], "foreign")).rejects.toThrow("included");
     for (const id of [a.assetId, unrelated.assetId]) await expect(urls(s, [id], "foreign", context)).rejects.toThrow("not included");
     await expect(s.t.mutation(api.mutations.checklistDefinitions.create, { ...s.auth("foreign"), content: withRefs([alias]) })).rejects.toThrow("Reference");
     await s.t.mutation(api.mutations.checklistDefinitions.archive, { ...s.auth(), definitionId: definition.definitionId });
@@ -259,7 +259,7 @@ describe("reference boundary regressions", () => {
     expect((await s.t.run(ctx => ctx.db.get(asset.assetId)))?.state).toBe("staged");
     const storageId = await s.t.run(async ctx => { const id = await ctx.storage.store(new Blob([png])); await ctx.db.patch(id, { contentType: pending.contentType }); await ctx.db.patch(pending.intentId, { expiresAt: Date.now() - 1 }); return id; });
     await expect(s.t.mutation(api.referencePhotos.finish, { ...s.auth(), assetId: pending.assetId, intentId: pending.intentId, storageId })).rejects.toThrow("unavailable");
-    expect((await urls(s, [pending.assetId]))[0].url).toBeNull();
+    await expect(urls(s, [pending.assetId])).rejects.toThrow("included");
   });
   it("bounds original reservations across all uploaders without scanning aliases", async () => {
     const s = await setup();
@@ -279,5 +279,55 @@ describe("reference boundary regressions", () => {
     expect((await urls(s, [asset.assetId], "worker", { kind: "form", formId }))[0].url).toBeTruthy();
     await s.t.run(ctx => ctx.db.patch(member, { active: false, removedAt: Date.now() }));
     await expect(urls(s, [asset.assetId], "worker", { kind: "form", formId })).rejects.toThrow("denied");
+  });
+});
+
+describe("configuration resource authorization", () => {
+  it("rejects a published original ID without a configuration revision context", async () => {
+    const s = await setup(), asset = await staged(s); await s.create(withRefs([asset.assetId]));
+    await expect(urls(s, [asset.assetId], "manager")).rejects.toThrow("included");
+  });
+});
+
+describe("configuration revision membership", () => {
+  it("allows authorized revision members and own staged drafts, rejects unrelated published/foreign IDs and revision IDs", async () => {
+    const s = await setup(), a = await staged(s), b = await staged(s, "manager"), foreign = await staged(s, "foreign");
+    const first = await s.create(withRefs([a.assetId]));
+    const other = await s.t.mutation(api.mutations.checklistDefinitions.create, { ...s.auth("manager"), content: withRefs([b.assetId]) });
+    const foreignDefinition = await s.t.mutation(api.mutations.checklistDefinitions.create, { ...s.auth("foreign"), content: withRefs([foreign.assetId]) });
+    const context = { kind: "configuration" as const, revisionId: first.revisionId };
+    expect((await urls(s, [a.assetId], "manager", context))[0].url).toBeTruthy();
+    await expect(urls(s, [b.assetId], "manager", context)).rejects.toThrow("included"); // even the uploader's published original needs membership
+    await expect(urls(s, [a.assetId], "manager", { kind: "configuration", revisionId: other.revisionId })).rejects.toThrow("included");
+    await expect(urls(s, [foreign.assetId], "manager", context)).rejects.toThrow("included");
+    await expect(urls(s, [foreign.assetId], "manager", { kind: "configuration", revisionId: foreignDefinition.revisionId })).rejects.toThrow("access denied");
+    const draft = await staged(s, "manager");
+    expect((await urls(s, [draft.assetId], "manager"))[0].url).toBeTruthy();
+    expect((await urls(s, [a.assetId, draft.assetId], "manager", context)).every(row => row.url)).toBe(true);
+    await expect(urls(s, [draft.assetId], "owner", context)).rejects.toThrow("included");
+    for (const actor of ["worker", "limited", "foreign"]) await expect(urls(s, [a.assetId], actor, context)).rejects.toThrow();
+  });
+  it("keeps archived historical company and independent property revisions readable under existing getRevision policy", async () => {
+    const s = await setup(), a = await staged(s), b = await staged(s);
+    const company = await s.create(withRefs([a.assetId])); await s.bind(company.definitionId);
+    const inherited = await s.t.query(api.propertyStandards.effective, s.propertyArgs("manager"));
+    expect(inherited.revisionId).toBe(company.revisionId);
+    expect((await urls(s, [a.assetId], "manager", { kind: "configuration", revisionId: inherited.revisionId! }))[0].url).toBeTruthy();
+    await s.t.mutation(api.propertyStandards.save, { ...s.propertyArgs("manager"), expectedVersion: inherited.version, content: inherited.content });
+    const property = await s.t.query(api.propertyStandards.effective, s.propertyArgs());
+    const edited = structuredClone(property.content); edited.sections[0].tasks[0].referencePhotoIds = [b.assetId];
+    await s.t.mutation(api.propertyStandards.save, { ...s.propertyArgs(), expectedVersion: property.version, content: edited });
+    const latest = await s.t.query(api.propertyStandards.effective, s.propertyArgs());
+    expect((await urls(s, [b.assetId], "manager", { kind: "configuration", revisionId: latest.revisionId! }))[0].url).toBeTruthy();
+    await expect(urls(s, [b.assetId], "manager", { kind: "configuration", revisionId: company.revisionId })).rejects.toThrow("included");
+    await s.t.mutation(api.propertyStandards.reset, { ...s.propertyArgs(), expectedDefinitionId: latest.overrideDefinitionId!, expectedVersion: latest.version });
+    const oldCompany = await revision(s, company.definitionId); oldCompany.sections[0].tasks[0].referencePhotoIds = [];
+    await publish(s, company.definitionId, oldCompany, oldCompany._id);
+    await s.t.mutation(api.mutations.checklistDefinitions.archive, { ...s.auth(), definitionId: company.definitionId });
+    for (const context of [{ definitionId: company.definitionId, revisionId: company.revisionId }, { definitionId: property.definitionId!, revisionId: property.revisionId! }]) {
+      await s.t.query(api.queries.checklistDefinitions.getRevision, { ...s.auth("manager"), ...context });
+      expect((await urls(s, [a.assetId], "manager", { kind: "configuration", revisionId: context.revisionId }))[0].url).toBeTruthy();
+    }
+    expect((await urls(s, [b.assetId], "manager", { kind: "configuration", revisionId: latest.revisionId! }))[0].url).toBeTruthy();
   });
 });

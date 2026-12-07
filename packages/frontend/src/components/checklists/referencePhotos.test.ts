@@ -75,10 +75,14 @@ describe("optional reference controls", () => {
     const save = vi.fn(async (_content: ChecklistEdit, _expected: Id<"checklistRevisions">) => { throw Error("Checklist revision changed"); }), done = vi.fn();
     const render = async (initial: ChecklistEdit, revisionId: string) => act(async () => root.render(h(ExistingEditor, { initial, revisionId: revisionId as Id<"checklistRevisions">, save, done })));
     await render(content, "old"); await openControls(); await select();
+    expect(mocks.query.mock.calls.at(-1)?.[1].context).toEqual({ kind: "configuration", revisionId: "old" });
     await render({ ...withRefs([b]), name: "Other manager" }, "new"); await click("checklists.save");
     expect(save.mock.calls[0][0].sections[0].tasks[0].referencePhotoIds).toEqual([a]);
     expect(save.mock.calls[0][1]).toBe("old"); await click("checklists.inspectLatest");
     expect(host.querySelector('[aria-label="' + translate("checklists.latestReadOnly") + '"]')?.textContent).toContain("Other manager");
+    await act(async () => { const latest = host.querySelector('[aria-label="' + translate("checklists.latestReadOnly") + '"]')!; (latest.querySelector("button[aria-expanded]") as HTMLButtonElement).click(); });
+    expect(mocks.query.mock.calls.some(call => call[1].context.revisionId === "new" && call[1].assetIds[0] === b)).toBe(true);
+    expect(mocks.query.mock.calls.some(call => call[1].context.revisionId === "old" && call[1].assetIds[0] === a)).toBe(true);
     await click("checklists.reloadLatest"); await act(async () => { const dialog = document.querySelector('[role="dialog"]')!; Array.from(dialog.querySelectorAll("button")).find(item => item.textContent === translate("common.cancel"))!.click(); });
     await click("checklists.save"); expect(save.mock.calls[1][0].sections[0].tasks[0].referencePhotoIds).toEqual([a]);
     await click("common.cancel"); expect(done).not.toHaveBeenCalled();
@@ -103,7 +107,7 @@ describe("contextual read-only gallery", () => {
     await act(async () => { opener.focus(); opener.click(); }); expect(document.querySelector('[role="dialog"]')).not.toBeNull();
     await click("referencePhotos.next"); expect(document.querySelector('[role="dialog"] img')?.getAttribute("src")).toBe("/asset-b.png");
     await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-    expect(document.querySelector('[role="dialog"]')).toBeNull(); expect(document.activeElement).toBe(opener);
+    expect(document.querySelector('[role="dialog"]')).toBeNull(); await vi.waitFor(() => expect(document.activeElement).toBe(opener));
   });
   it("handles null URLs and image failures without adding checklist requirements", async () => {
     mocks.query.mockReturnValue([{ assetId: a, url: null }, { assetId: b, url: "/missing.png" }]);

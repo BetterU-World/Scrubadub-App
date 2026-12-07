@@ -1,6 +1,6 @@
 import { v, type Infer } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { requireChecklistManager } from "./lib/checklistDefinitions";
+import { ownedChecklist, ownedChecklistRevision, requireChecklistManager } from "./lib/checklistDefinitions";
 import { requireVerifiedStaffSession } from "./lib/sessionAuth";
 import { requireSubscriptionOperation } from "./lib/subscriptionOperations";
 import { issueAttachmentUpload } from "./attachmentUploads";
@@ -48,7 +48,7 @@ export const finish = mutation({
   },
 });
 
-const context = v.union(v.object({ kind: v.literal("configuration") }), v.object({ kind: v.literal("job"), jobId: v.id("jobs") }), v.object({ kind: v.literal("form"), formId: v.id("forms") }));
+const context = v.union(v.object({ kind: v.literal("configuration"), revisionId: v.optional(v.id("checklistRevisions")) }), v.object({ kind: v.literal("job"), jobId: v.id("jobs") }), v.object({ kind: v.literal("form"), formId: v.id("forms") }));
 export type ReferenceReadContext = Infer<typeof context>;
 export const urls = query({
   args: { sessionToken: v.string(), context, assetIds: v.array(v.id("referencePhotoAssets")) },
@@ -57,6 +57,22 @@ export const urls = query({
     if (args.assetIds.length > REFERENCE_LIMITS.perTask || new Set(args.assetIds).size !== args.assetIds.length) throw new Error("Invalid reference photo request");
     if (args.context.kind === "configuration") {
       const user = await requireChecklistManager(ctx, args.sessionToken);
+      // A revision is an explicit resource, with exactly the existing getRevision read policy.
+      const revision = args.context.revisionId ? await ctx.db.get(args.context.revisionId) : null;
+      if (args.context.revisionId) {
+        if (!revision) throw new Error("Checklist revision not found or access denied");
+        const definition = await ownedChecklist(ctx, user.companyId, revision.definitionId);
+        await ownedChecklistRevision(ctx, definition, revision._id);
+      }
+      const included = new Set(revision ? referenceIds(revision.sections) : []);
+      for (const id of args.assetIds) {
+        const asset = await ctx.db.get(id);
+        // Staged previews are uploader-only, even inside another authorized revision.
+        if (!asset || asset.companyId !== user.companyId || asset.scopeJobId ||
+          !(asset.state === "published" && included.has(id) || asset.state === "staged" && asset.createdByUserId === user._id)) {
+          throw new Error("Reference is not included in this configuration context");
+        }
+      }
       return referenceUrls(ctx, user.companyId, args.assetIds, { uploaderId: user._id });
     }
     const user = await requireVerifiedStaffSession(ctx, args.sessionToken);

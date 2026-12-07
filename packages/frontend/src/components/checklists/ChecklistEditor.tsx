@@ -1,3 +1,4 @@
+import type { Id } from "../../../../../convex/_generated/dataModel";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from "lucide-react";
@@ -8,9 +9,9 @@ import { ReferencePhotoControls } from "./ReferencePhotoControls";
 import { ReferencePhotos } from "./ReferencePhotos";
 import { JOB_TYPES, PROPERTY_TYPES, checklistPayload, duplicateSection, makeChecklistDraft, moveTask, newSection, newTask, reorder } from "./checklistEditorModel";
 
-export function ChecklistEditor({ initial, onSave, onCancel, recovery, lockApplicability = false, allowUnchangedSave = false, saveDisabled = false }: {
-  initial?: ChecklistEdit; onSave: (content: ChecklistEdit) => Promise<void>; onCancel: () => void;
-  recovery?: { latest: ChecklistEdit; hasNewerVersion: boolean; canReloadLatest: boolean; onReloadLatest: () => void };
+export function ChecklistEditor({ initial, onSave, onCancel, recovery, lockApplicability = false, allowUnchangedSave = false, saveDisabled = false, referenceRevisionId }: {
+  referenceRevisionId?: Id<"checklistRevisions"> | null; initial?: ChecklistEdit; onSave: (content: ChecklistEdit) => Promise<void>; onCancel: () => void;
+  recovery?: { referenceRevisionId?: Id<"checklistRevisions"> | null; latest: ChecklistEdit; hasNewerVersion: boolean; canReloadLatest: boolean; onReloadLatest: () => void };
   lockApplicability?: boolean;
   allowUnchangedSave?: boolean;
   saveDisabled?: boolean;
@@ -68,7 +69,7 @@ export function ChecklistEditor({ initial, onSave, onCancel, recovery, lockAppli
       {inspectLatest && <section className="max-h-96 overflow-y-auto rounded-lg border border-gray-200 bg-white p-4 space-y-4" aria-label={t("checklists.latestReadOnly")}>
         <h2 className="font-semibold break-words">{recovery.latest.name}</h2><p className="text-xs text-gray-500">{t("checklists.latestReadOnly")}</p>
         <p className="text-sm text-gray-600">{recovery.latest.applicability.jobTypes.map(type => t(`checklists.job.${type}`)).join(", ")} · {recovery.latest.applicability.propertyTypes.map(type => t(`checklists.property.${type}`)).join(", ")}</p>
-        {recovery.latest.sections.map((section, index) => <div key={section.key ?? index}><h3 className="font-medium break-words">{section.label}</h3><ul className="mt-2 space-y-2 text-sm">{section.tasks.map((task, taskIndex) => <li key={task.key ?? taskIndex} className="break-words"><p>{task.label}</p>{task.instructions && <p className="whitespace-pre-wrap text-gray-600">{task.instructions}</p>}<ReferencePhotos assetIds={task.referencePhotoIds} taskLabel={task.label} /><p className="text-xs text-gray-500">{t(task.completionRequired ? "checklists.completionRequired" : "checklists.optionalTask")}{task.photoRequired ? ` · ${t("checklists.photoNeeded")}` : ""} · {t(task.notesAllowed ? "checklists.notesAllowed" : "checklists.notesNotAllowed")}</p></li>)}</ul></div>)}
+        {recovery.latest.sections.map((section, index) => <div key={section.key ?? index}><h3 className="font-medium break-words">{section.label}</h3><ul className="mt-2 space-y-2 text-sm">{section.tasks.map((task, taskIndex) => <li key={task.key ?? taskIndex} className="break-words"><p>{task.label}</p>{task.instructions && <p className="whitespace-pre-wrap text-gray-600">{task.instructions}</p>}<ReferencePhotos assetIds={task.referencePhotoIds} taskLabel={task.label} context={{ kind: "configuration", revisionId: recovery.referenceRevisionId ?? undefined }} /><p className="text-xs text-gray-500">{t(task.completionRequired ? "checklists.completionRequired" : "checklists.optionalTask")}{task.photoRequired ? ` · ${t("checklists.photoNeeded")}` : ""} · {t(task.notesAllowed ? "checklists.notesAllowed" : "checklists.notesNotAllowed")}</p></li>)}</ul></div>)}
       </section>}
     </aside>}
     <fieldset disabled={pending} className="min-w-0 space-y-5">
@@ -104,7 +105,7 @@ export function ChecklistEditor({ initial, onSave, onCancel, recovery, lockAppli
                 {(["completionRequired", "photoRequired", "notesAllowed"] as const).map(policy => <label key={policy} className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={task[policy]} onChange={event => update({ [policy]: event.target.checked })} />{t(`checklists.${policy}`)}</label>)}
                 {task.photoRequired && !task.completionRequired && <p className="text-sm text-amber-800">{t("checklists.optionalPhotoHelp")}</p>}
                 <label className="block text-sm">{t("checklists.moveTo")}<select className="input-field mt-1 w-full" value={section.clientId} onChange={event => setDraft(current => moveTask(current, section.clientId, task.clientId, event.target.value))}>{draft.sections.map(destination => <option key={destination.clientId} value={destination.clientId}>{destination.label || t("checklists.section")} ({draft.sections.indexOf(destination) + 1})</option>)}</select></label>
-                <ReferencePhotoControls ids={task.referencePhotoIds} label={task.label} total={referenceCount} onChange={referencePhotoIds => update({ referencePhotoIds })} onPendingChange={active => setPendingUploads(count => Math.max(0, count + (active ? 1 : -1)))} />
+                <ReferencePhotoControls referenceRevisionId={referenceRevisionId} ids={task.referencePhotoIds} label={task.label} total={referenceCount} onChange={referencePhotoIds => update({ referencePhotoIds })} onPendingChange={active => setPendingUploads(count => Math.max(0, count + (active ? 1 : -1)))} />
                 <div className="flex flex-wrap gap-2"><button type="button" className="btn-secondary touch-target" onClick={() => setDraft({ ...draft, sections: draft.sections.map(item => item.clientId === section.clientId ? { ...item, tasks: [...item.tasks.slice(0, taskIndex + 1), { ...task, key: null, clientId: crypto.randomUUID() }, ...item.tasks.slice(taskIndex + 1)] } : item) })}>{t("checklists.duplicateTask")}</button>
                   <button type="button" className="btn-secondary touch-target text-red-700" onClick={() => setRemove(() => () => setDraft(current => ({ ...current, sections: current.sections.map(item => item.clientId === section.clientId ? { ...item, tasks: item.tasks.filter(row => row.clientId !== task.clientId) } : item) })))}>{t("checklists.removeTask")}</button></div>
               </div>
