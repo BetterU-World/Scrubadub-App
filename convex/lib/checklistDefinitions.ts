@@ -5,6 +5,7 @@ import type { ChecklistEdit } from "./checklistDefinitionModel";
 import type { ChecklistContent } from "./checklistDefinitionModel";
 import { requireOwnerOrManagerCapability } from "./sessionAuth";
 import { logAudit } from "./helpers";
+import { publishReferencePhotos } from "./referencePhotos";
 
 export const requireChecklistManager = (ctx: QueryCtx | MutationCtx, sessionToken: string, userId?: Id<"users">) =>
   requireOwnerOrManagerCapability(ctx, sessionToken, userId, "canManageBusinessConfiguration");
@@ -31,6 +32,7 @@ export async function currentChecklistRevision(ctx: QueryCtx | MutationCtx, defi
 /** Only this module inserts initial revisions; there is no revision update/delete API. */
 export async function insertChecklist(ctx: MutationCtx, user: { _id: Id<"users">; companyId: Id<"companies"> },
   content: ChecklistContent, provenance: Pick<Doc<"checklistDefinitions">, "starter" | "source" | "scopePropertyId" | "systemSourceDigest"> = {}) {
+  await publishReferencePhotos(ctx, user, content);
   const now = Date.now();
   const { sections: _sections, ...summary } = content;
   const definitionId = await ctx.db.insert("checklistDefinitions", {
@@ -52,6 +54,7 @@ export async function publishChecklistRevision(ctx: MutationCtx, user: { _id: Id
     if (definition.currentRevisionId !== expectedRevisionId) throw new Error("Checklist revision changed; refresh before publishing");
     const parent = await currentChecklistRevision(ctx, definition);
     const content = validateChecklistEdit(input, parent);
+    await publishReferencePhotos(ctx, user, content);
     if (definition.scopePropertyId) {
       const property = await ctx.db.get(definition.scopePropertyId);
       if (!property || property.companyId !== user.companyId || !property.active || content.purpose !== "execution" ||

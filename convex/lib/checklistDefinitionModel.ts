@@ -1,5 +1,6 @@
 import { defineTable } from "convex/server";
 import { v, type Infer } from "convex/values";
+import { referencePhotoIds } from "./referencePhotoModel";
 
 export const checklistPurpose = v.union(v.literal("execution"), v.literal("inspection"), v.literal("add_on"));
 export const checklistJobType = v.union(
@@ -15,6 +16,7 @@ export const checklistApplicability = v.object({
   variantKey: v.optional(v.string()),
 });
 const taskFields = {
+  referencePhotoIds,
   label: v.string(), instructions: v.optional(v.string()),
   completionRequired: v.boolean(), photoRequired: v.boolean(), notesAllowed: v.boolean(),
 };

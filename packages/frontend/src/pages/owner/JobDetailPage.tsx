@@ -1,3 +1,4 @@
+import { ReferencePhotos } from "@/components/checklists/ReferencePhotos";
 import { JobRequirementsPanel } from "@/components/checklists/JobRequirementsPanel";
 import { ExistingWorkReview, useWorkspaceRestriction } from "@/components/shared/RestrictedWorkspace";
 import { AssignmentSummary } from "@/components/AssignmentSummary";
@@ -493,13 +494,14 @@ export function JobDetailPage() {
                     <h4 className="text-sm font-medium text-gray-700 mb-2">{section}</h4>
                     <div className="space-y-1">
                       {items.map((item) => (
-                        <div key={item._id} className={`flex items-center gap-2 text-sm py-1 ${item.isRedFlag ? "text-red-600" : ""}`}>
+                        <div key={item._id} className={`flex flex-wrap items-center gap-2 text-sm py-1 ${item.isRedFlag ? "text-red-600" : ""}`}>
                           <span>{item.completed ? "\u2713" : "\u25CB"}</span>
                           <span className={item.completed ? "text-gray-700" : "text-gray-400"}>
                             {item.itemName}
                           </span>
                           {item.isRedFlag && <Flag className="w-3 h-3 text-red-500" />}
                           {item.note && <span className="text-xs text-gray-400">— {item.note}</span>}
+                          {item.referencePhotoIds?.length ? <div className="w-full"><ReferencePhotos assetIds={item.referencePhotoIds} taskLabel={item.itemName} context={{ kind: "form", formId: job.form!._id }} /></div> : null}
                         </div>
                       ))}
                     </div>

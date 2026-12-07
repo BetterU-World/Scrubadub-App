@@ -31,7 +31,7 @@ function JobRequirements({ jobId, hasForm }: { jobId: Id<"jobs">; hasForm: boole
     <div><h2 className="text-lg font-semibold">{t("jobRequirements.title")}</h2><p className="mt-1 text-sm text-gray-600">{saved ? t("jobRequirements.savedHelp") : t(hasForm ? "jobRequirements.legacyPrepared" : "jobRequirements.legacy")}</p></div>
     {saved && <><p className="text-sm font-medium text-primary-700">{t(`propertyStandards.source.${saved.source}`)}</p><p className="text-xs text-gray-500">{t("jobRequirements.savedAt", { date: new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(saved.capturedAt) })}</p>
       <button className="btn-secondary touch-target" onClick={() => setExpanded(value => !value)}>{t(expanded ? "common.close" : "jobRequirements.viewSaved")}</button>
-      {expanded && <ChecklistPreview sections={saved.sections} requiresPropertyConditionCheck={saved.requiresPropertyConditionCheck} />}</>}
+      {expanded && <ChecklistPreview sections={saved.sections} requiresPropertyConditionCheck={saved.requiresPropertyConditionCheck} referenceContext={{ kind: "job", jobId }} />}</>}
     {preview.reason && <p className="text-sm text-gray-500">{t(`jobRequirements.unavailable.${preview.reason}`)}</p>}
     {!preview.reason && preview.applicable && canSchedule && <>
       <p className="text-sm text-gray-600">{t(preview.differs ? "jobRequirements.newAvailable" : "jobRequirements.upToDate")}</p>
@@ -39,7 +39,7 @@ function JobRequirements({ jobId, hasForm }: { jobId: Id<"jobs">; hasForm: boole
       {reviewing && <div className="space-y-4 rounded-lg border border-primary-200 bg-primary-50/40 p-4">
         <div><h3 className="font-semibold">{t("jobRequirements.currentStandard")}</h3><p className="mt-1 text-sm text-primary-700">{t(`propertyStandards.source.${preview.applicable.source}`)}</p><p className="break-words font-medium">{preview.applicable.source === "system" ? t("propertyStandards.systemName") : preview.applicable.name}</p></div>
         <p className="text-sm text-gray-600">{t("jobRequirements.updateHelp")}</p>
-        <details><summary className="cursor-pointer py-2 text-sm font-medium">{t("checklists.preview")}</summary><ChecklistPreview sections={preview.applicable.sections} requiresPropertyConditionCheck={preview.applicable.requiresPropertyConditionCheck} /></details>
+        <details><summary className="cursor-pointer py-2 text-sm font-medium">{t("checklists.preview")}</summary><ChecklistPreview sections={preview.applicable.sections} referenceContext={{ kind: "configuration", revisionId: preview.applicable.revisionId ?? undefined }} requiresPropertyConditionCheck={preview.applicable.requiresPropertyConditionCheck} /></details>
         <button className="btn-primary touch-target" disabled={pending} onClick={() => setConfirmation({ snapshotId: saved?.snapshotId ?? null, version: preview.applicable!.version, requestId: crypto.randomUUID() })}>{t("jobRequirements.update")}</button>
       </div>}
     </>}

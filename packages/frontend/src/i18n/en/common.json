@@ -5950,5 +5950,30 @@
       "activity": "Updates are available only for jobs on a later day that have not started. Same-day, submitted and rework jobs cannot be updated.",
       "evidence": "This job already has a prepared checklist or execution evidence. Its requirements cannot be updated."
     }
+  },
+  "referencePhotos": {
+    "title": "Reference photos ({{count}})",
+    "optional": "Reference photos (optional)",
+    "help": "Visual instructions only. These photos are not proof of completed work.",
+    "loading": "Loading reference photos…",
+    "unavailable": "Reference image unavailable. You can continue with the checklist.",
+    "open": "Open reference {{number}} for {{task}}",
+    "image": "Reference {{number}} for {{task}}",
+    "viewer": "Task reference photos",
+    "previous": "Previous",
+    "next": "Next",
+    "number": "Photo {{number}}",
+    "moveEarlier": "Move earlier",
+    "moveLater": "Move later",
+    "remove": "Remove reference",
+    "add": "Add reference photo",
+    "limits": "Up to 4 per task and 100 references per checklist. JPEG, PNG or WebP, up to 10 MB each.",
+    "invalid": "Choose a JPEG, PNG or WebP image between 1 byte and 10 MB.",
+    "limit": "Reference photo limit reached. Remove a reference before adding another.",
+    "uploading": "Uploading reference photo…",
+    "cancelUpload": "Cancel upload",
+    "uploadFailed": "Could not upload the reference photo. Select the image again to retry.",
+    "waitUploads": "Finish or cancel reference uploads before saving.",
+    "publishFailed": "Reference photos could not be saved. Finish uploads and remove unavailable references, then try again."
   }
 }

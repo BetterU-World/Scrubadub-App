@@ -2,6 +2,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { ChecklistContent } from "./checklistDefinitionModel";
 import { defaultCompatibility, resolveChecklistDefault } from "./checklistDefaultResolution";
+import { transferReferencePhotos } from "./referencePhotos";
 import { getFormTemplate } from "./constants";
 import { isPropertyConditionSection, jobRequiresPropertyConditionCheck } from "./propertyConditionRequirements";
 
@@ -120,6 +121,7 @@ async function legacyMaterializedSections(ctx: Ctx, job: Doc<"jobs">): Promise<S
     }
     section.tasks.push({ key: item.taskKey ?? `shared-task-${item._id}`, label: item.itemName,
       ...(item.instructions ? { instructions: item.instructions } : {}),
+      ...(item.referencePhotoIds?.length ? { referencePhotoIds: item.referencePhotoIds } : {}),
       completionRequired: item.completionRequired ?? true, photoRequired: item.photoRequired ?? false, notesAllowed: item.notesAllowed ?? true });
   }
   return sections;
@@ -138,7 +140,8 @@ export async function captureJobRequirements(ctx: MutationCtx, jobId: Id<"jobs">
     const materialized = captured ? null : await legacyMaterializedSections(ctx, options.sharedSource);
     // Legacy source jobs are not backfilled. Resolve only for this new shared copy.
     const resolved = captured || materialized ? null : await resolveExecutionRequirements(ctx, options.sharedSource);
-    fields = { source: "shared" as const, bodyId: await storeRequirementBody(ctx, job.companyId, captured?.sections ?? materialized ?? resolved!.sections),
+    const transferred = await transferReferencePhotos(ctx, options.sharedSource, job, captured?.sections ?? materialized ?? resolved!.sections, options.actorId);
+    fields = { source: "shared" as const, bodyId: await storeRequirementBody(ctx, job.companyId, transferred),
       sharedSourceSnapshotId: captured?.snapshot._id,
       propertyType: captured?.snapshot.propertyType ?? resolved?.propertyType,
       requiresPropertyConditionCheck: captured?.snapshot.requiresPropertyConditionCheck ?? jobRequiresPropertyConditionCheck(options.sharedSource) };

@@ -1,4 +1,5 @@
 import { checklistTables } from "./lib/checklistDefinitionModel";
+import { referenceTables, referencePhotoIds } from "./lib/referencePhotoModel";
 import { executionRequirementsTables } from "./lib/executionRequirementsModel";
 import {testimonialSelection} from "./lib/testimonialSelection";
 import { displayFields } from "./lib/testimonialDisplayModel";
@@ -43,6 +44,7 @@ import {
 
 export default defineSchema({
   ...checklistTables,
+  ...referenceTables,
   ...executionRequirementsTables,
   ...requestTables,
   ...invitationTables,
@@ -1277,6 +1279,7 @@ export default defineSchema({
     .index("by_cleanerId", ["cleanerId"]),
 
   formItems: defineTable({
+    referencePhotoIds,
     sectionKey: v.optional(v.string()), taskKey: v.optional(v.string()),
     instructions: v.optional(v.string()), completionRequired: v.optional(v.boolean()),
     photoRequired: v.optional(v.boolean()), notesAllowed: v.optional(v.boolean()),

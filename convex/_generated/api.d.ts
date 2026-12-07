@@ -172,6 +172,8 @@ import type * as lib_publicIntakeValidation from "../lib/publicIntakeValidation.
 import type * as lib_publicTestimonials from "../lib/publicTestimonials.js";
 import type * as lib_qaFixture from "../lib/qaFixture.js";
 import type * as lib_rateLimit from "../lib/rateLimit.js";
+import type * as lib_referencePhotoModel from "../lib/referencePhotoModel.js";
+import type * as lib_referencePhotos from "../lib/referencePhotos.js";
 import type * as lib_relationshipDiagnostics from "../lib/relationshipDiagnostics.js";
 import type * as lib_requestContext from "../lib/requestContext.js";
 import type * as lib_reviewInvitation from "../lib/reviewInvitation.js";
@@ -365,6 +367,7 @@ import type * as queries_teams from "../queries/teams.js";
 import type * as queries_walkthroughs from "../queries/walkthroughs.js";
 import type * as queries_workers from "../queries/workers.js";
 import type * as rateLimitInternal from "../rateLimitInternal.js";
+import type * as referencePhotos from "../referencePhotos.js";
 import type * as resourceUploads from "../resourceUploads.js";
 import type * as reviewInvitationActions from "../reviewInvitationActions.js";
 import type * as reviewInvitationDelivery from "../reviewInvitationDelivery.js";
@@ -560,6 +563,8 @@ declare const fullApi: ApiFromModules<{
   "lib/publicTestimonials": typeof lib_publicTestimonials;
   "lib/qaFixture": typeof lib_qaFixture;
   "lib/rateLimit": typeof lib_rateLimit;
+  "lib/referencePhotoModel": typeof lib_referencePhotoModel;
+  "lib/referencePhotos": typeof lib_referencePhotos;
   "lib/relationshipDiagnostics": typeof lib_relationshipDiagnostics;
   "lib/requestContext": typeof lib_requestContext;
   "lib/reviewInvitation": typeof lib_reviewInvitation;
@@ -753,6 +758,7 @@ declare const fullApi: ApiFromModules<{
   "queries/walkthroughs": typeof queries_walkthroughs;
   "queries/workers": typeof queries_workers;
   rateLimitInternal: typeof rateLimitInternal;
+  referencePhotos: typeof referencePhotos;
   resourceUploads: typeof resourceUploads;
   reviewInvitationActions: typeof reviewInvitationActions;
   reviewInvitationDelivery: typeof reviewInvitationDelivery;

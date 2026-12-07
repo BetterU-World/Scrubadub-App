@@ -16,7 +16,7 @@ import type { ChecklistContent } from "./lib/checklistDefinitionModel";
 // Database object field order is not a semantic checklist difference.
 async function comparisonDigest(sections: ChecklistContent["sections"]) {
   const value = sections.map(section => [section.key, section.label, section.propertyConditionCheck ?? false,
-    section.tasks.map(task => [task.key, task.label, task.instructions ?? "", task.completionRequired, task.photoRequired, task.notesAllowed])]);
+    section.tasks.map(task => [task.key, task.label, task.instructions ?? "", task.completionRequired, task.photoRequired, task.notesAllowed, task.referencePhotoIds ?? []])]);
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(value)));
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -75,7 +75,7 @@ export const refresh = mutation({
 export const previewRefresh = query({
   args: { sessionToken: v.string(), userId: v.optional(v.id("users")), jobId: v.id("jobs"), refreshMinute: v.number() },
   returns: v.object({ reason: v.union(v.null(), v.literal("permission"), v.literal("subscription"), v.literal("shared"), v.literal("activity"), v.literal("evidence")),
-    applicable: v.union(v.null(), v.object({ source: requirementSource, name: v.string(), sections: v.array(checklistSection), version: v.string(), requiresPropertyConditionCheck: v.boolean() })), differs: v.boolean() }),
+    applicable: v.union(v.null(), v.object({ source: requirementSource, revisionId: v.union(v.id("checklistRevisions"), v.null()), name: v.string(), sections: v.array(checklistSection), version: v.string(), requiresPropertyConditionCheck: v.boolean() })), differs: v.boolean() }),
   handler: async (ctx, args) => {
     const user = await requireChecklistManager(ctx, args.sessionToken, args.userId);
     const job = await ctx.db.get(args.jobId);
@@ -87,7 +87,7 @@ export const previewRefresh = query({
     const saved = await readCapturedRequirements(ctx, job);
     const differs = !saved || saved.snapshot.source !== resolved.source || saved.snapshot.revisionId !== resolved.revision?._id ||
       await comparisonDigest(saved.sections) !== await comparisonDigest(resolved.sections);
-    return { reason: null, applicable: { source: resolved.source, name: resolved.revision?.name ?? "SCRUB", sections: resolved.sections,
+    return { reason: null, applicable: { source: resolved.source, revisionId: resolved.revision?._id ?? null, name: resolved.revision?.name ?? "SCRUB", sections: resolved.sections,
       version: JSON.stringify([resolved.source, resolved.revision?._id ?? null, await comparisonDigest(resolved.sections)]), requiresPropertyConditionCheck: job.requiresPropertyConditionCheck ?? true }, differs };
   },
 });

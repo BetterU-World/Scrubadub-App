@@ -1,3 +1,4 @@
+import { ChecklistPreview } from "@/components/checklists/ChecklistPreview";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { useTranslation } from "react-i18next";
@@ -19,7 +20,7 @@ function DefinitionPreview({ definitionId, auth, done }: { definitionId: Id<"che
   const record = useQuery(api.queries.checklistDefinitions.get, { ...auth, definitionId });
   if (!record) return <PageLoader />;
   return <div className="mx-auto max-w-3xl space-y-5"><button className="btn-secondary" onClick={done}>{t("checklists.back")}</button><h1 className="text-2xl font-bold">{record.revision.name}</h1>
-    {record.revision.sections.map(section => <section key={section.key} className="card"><h2 className="mb-3 font-semibold">{section.label}</h2><ul className="space-y-3">{section.tasks.map(task => <li key={task.key} className="break-words text-sm"><p>{task.label}</p>{task.instructions && <p className="mt-1 whitespace-pre-wrap text-gray-500">{task.instructions}</p>}<p className="mt-1 text-xs text-gray-500">{task.completionRequired ? t("checklists.completionRequired") : t("checklists.optionalTask")}{task.photoRequired ? ` · ${t("checklists.photoNeeded")}` : ""}</p></li>)}</ul></section>)}
+    <ChecklistPreview sections={record.revision.sections} referenceContext={{ kind: "configuration", revisionId: record.revision._id }} />
   </div>;
 }
 function DefinitionEditor({ definitionId, auth, done }: { definitionId: Id<"checklistDefinitions">; auth: Auth; done: () => void }) {
@@ -41,9 +42,9 @@ export function ExistingEditor({ initial, revisionId, save, done, canReloadLates
 }) {
   // A reactive query must not replace unsaved edits or advance their expected parent.
   const [session, setSession] = useState(() => ({ initial, revisionId }));
-  return <ChecklistEditor key={session.revisionId} initial={session.initial}
+  return <ChecklistEditor key={session.revisionId} initial={session.initial} referenceRevisionId={session.revisionId}
     onSave={content => save(content, session.revisionId)} onCancel={done}
-    recovery={{ latest: initial, hasNewerVersion: revisionId !== session.revisionId, canReloadLatest,
+    recovery={{ referenceRevisionId: revisionId, latest: initial, hasNewerVersion: revisionId !== session.revisionId, canReloadLatest,
       onReloadLatest: () => setSession({ initial, revisionId }) }} />;
 }
 export function ChecklistLibraryPage() {

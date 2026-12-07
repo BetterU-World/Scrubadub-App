@@ -1,3 +1,5 @@
+import referenceA from "./reference-a.png";
+import referenceB from "./reference-b.png";
 // Browser-only synthetic data. Backend authorization and transactions are tested
 // independently in convex/lib/__tests__/checklistExecution.test.ts.
 import { useState, useSyncExternalStore } from "react";
@@ -17,6 +19,8 @@ const content = {
     { key: null, label: "Extra polish when time allows", completionRequired: false, photoRequired: false, notesAllowed: false },
   ] }, { key: null, label: "Kitchen", tasks: [{ key: null, label: "Check the pantry door", completionRequired: true, photoRequired: false, notesAllowed: true }] }],
 };
+const referenceQA = new URLSearchParams(location.search).has("references");
+if (referenceQA) (content.sections[0].tasks[0] as any).referencePhotoIds = ["reference-a", "reference-b"];
 const definitions: any[] = [];
 const revisions = new Map<string, any>();
 const defaults: any[] = [];
@@ -39,10 +43,11 @@ const items: any[] = sections.flatMap((section: any) => section.tasks.map((task:
 let propertyCopy: any = null;
 let propertyVersion = 1;
 const companyOriginal = structuredClone(revisions.get(definitions[0].currentRevisionId));
-const effectiveProperty = () => ({ source: propertyCopy ? "property" : "company", content: propertyCopy ?? { ...companyOriginal, applicability: { jobTypes: ["standard"], propertyTypes: ["office"] } },
+const effectiveProperty = () => ({ source: propertyCopy ? "property" : "company", definitionId: propertyCopy ? "property-copy" : companyOriginal.definitionId, revisionId: propertyCopy ? `property-revision-${propertyVersion}` : companyOriginal._id, content: propertyCopy ?? { ...companyOriginal, applicability: { jobTypes: ["standard"], propertyTypes: ["office"] } },
   version: `property-${propertyVersion}`, overrideDefinitionId: propertyCopy ? "property-copy" : null, inheritedSource: "company", inheritedName: companyOriginal.name, invalidOverride: false, requiresPropertyConditionCheck: true });
 let savedRequirements: any = { snapshotId: "saved-initial", source: "company", capturedAt: Date.now() - 86400000, requiresPropertyConditionCheck: true,
   sections: [{ key: "saved-section", label: "Saved checklist", tasks: [{ key: "saved-task", label: "Saved job requirement", completionRequired: true, photoRequired: false, notesAllowed: true }] }] };
+if (referenceQA) savedRequirements.sections[0].tasks[0].referencePhotoIds = ["reference-a"];
 let refreshStale = false;
 (window as any).qaPropertyState = () => ({ propertyCopy, propertyVersion, companyOriginal, savedRequirements });
 (window as any).qaMakeRefreshStale = () => { refreshStale = true; notify(); };
@@ -50,10 +55,11 @@ export function useQuery(reference: any, args: any) {
   useSyncExternalStore(subscribe, () => version);
   if (args === "skip") return undefined;
   switch (getFunctionName(reference)) {
+    case "referencePhotos:urls": { if(args.context.kind === "configuration") { const included = revisions.get(args.context.revisionId)?.sections.flatMap((section: any) => section.tasks.flatMap((task: any) => task.referencePhotoIds ?? [])) ?? []; if(args.assetIds.some((id: string) => id !== "reference-upload" && !included.includes(id))) throw Error("Fixture reference missing revision membership"); } (window as any).qaReferenceReads = [...((window as any).qaReferenceReads ?? []), args]; return args.assetIds.map((assetId: string) => ({ assetId, url: assetId === "reference-b" ? referenceB : referenceA })); }
     case "propertyStandards:services": return ["standard", "deep_clean"];
     case "propertyStandards:effective": return effectiveProperty();
     case "jobRequirements:get": return savedRequirements;
-    case "jobRequirements:previewRefresh": return { reason: refreshStale ? "evidence" : null, differs: true, applicable: refreshStale ? null : { ...effectiveProperty().content, source: effectiveProperty().source, version: `applicable-${propertyVersion}`, requiresPropertyConditionCheck: true } };
+    case "jobRequirements:previewRefresh": return { reason: refreshStale ? "evidence" : null, differs: true, applicable: refreshStale ? null : { ...effectiveProperty().content, revisionId: effectiveProperty().revisionId, source: effectiveProperty().source, version: `applicable-${propertyVersion}`, requiresPropertyConditionCheck: true } };
     case "queries/checklistDefinitions:listStarters": return CHECKLIST_STARTERS;
     case "queries/checklistDefinitions:starterCopies": return definitions.filter(item => item.starter).map(definition => ({ starterKey: definition.starter.key, definition }));
     case "queries/checklistDefinitions:listDefaults": return defaults.map(item => ({ ...item, name: definitions.find(row => row._id === item.definitionId)?.name, status: "valid" }));
@@ -81,11 +87,13 @@ export function useMutation(reference: any) {
   const name = getFunctionName(reference);
   if (!mutations.has(name)) mutations.set(name, async args => {
     let result: any = null;
-    if (name === "propertyStandards:save") {
+    if (name === "referencePhotos:begin") { result = { assetId: "reference-upload", intentId: "reference-intent", uploadUrl: location.origin + "/fixture-upload", contentType: "image/png; scrub-attachment=fixture" }; (window as any).qaReferenceBegin = args; }
+    else if (name === "referencePhotos:finish") { result = args.assetId; (window as any).qaReferenceFinish = args; }
+    else if (name === "propertyStandards:save") {
       if (args.expectedVersion !== `property-${propertyVersion}`) throw Error("Checklist revision changed");
       const normalized = validateChecklistEdit(args.content, effectiveProperty().content);
       propertyCopy = propertyCopy ? normalized : validateChecklistEdit({ ...normalized, sections: normalized.sections.map(section => ({ ...section, key: null, tasks: section.tasks.map(task => ({ ...task, key: null })) })) });
-      propertyVersion++; (window as any).qaPropertySaved = args;
+      propertyVersion++; revisions.set(`property-revision-${propertyVersion}`, structuredClone(propertyCopy)); (window as any).qaPropertySaved = args;
     } else if (name === "propertyStandards:reset") {
       if (args.expectedVersion !== `property-${propertyVersion}`) throw Error("Checklist revision changed");
       propertyCopy = null; propertyVersion++; (window as any).qaPropertyReset = args;

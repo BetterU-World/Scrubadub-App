@@ -1,4 +1,5 @@
 import type { ChecklistContent, ChecklistEdit } from "./checklistDefinitionModel";
+import { REFERENCE_LIMITS } from "./referencePhotoModel";
 
 export const CHECKLIST_LIMITS = {
   sections: 200, tasks: 2000, labelCharacters: 200, instructionCharacters: 4000,
@@ -29,9 +30,11 @@ export function validateChecklistEdit(input: ChecklistEdit, parent?: ChecklistCo
   if (input.applicability.variantKey !== undefined && !/^[a-z][a-z0-9_-]{0,79}$/.test(input.applicability.variantKey)) throw new Error("Invalid checklist variant key");
   if (!input.sections.length || input.sections.length > CHECKLIST_LIMITS.sections) throw new Error("Checklist must contain 1–200 sections");
   const taskCount = input.sections.reduce((total, section) => total + section.tasks.length, 0);
+  if (input.sections.reduce((total, section) => total + section.tasks.reduce((count, task) => count + (task.referencePhotoIds?.length ?? 0), 0), 0) > REFERENCE_LIMITS.perChecklist) throw new Error("Checklist exceeds reference photo association limit");
   if (taskCount > CHECKLIST_LIMITS.tasks) throw new Error("Checklist exceeds 2000 tasks");
   const oldSections = new Set(parent?.sections.map(section => section.key));
   const oldTasks = new Set(parent?.sections.flatMap(section => section.tasks.map(task => task.key)));
+  const previousReferences = new Map(parent?.sections.flatMap(section => section.tasks.map(task => [task.key, task.referencePhotoIds] as const)));
   const keys = new Set<string>();
   function identity(key: string | null, previous: Set<string>) {
     if (key !== null && !previous.has(key)) throw new Error("Unknown checklist element key; new elements must use null");
@@ -49,11 +52,14 @@ export function validateChecklistEdit(input: ChecklistEdit, parent?: ChecklistCo
       tasks: (() => {
         if (!section.tasks.length) throw new Error("Checklist sections must contain at least one task");
         return section.tasks.map(task => {
+          const references = task.referencePhotoIds ?? (task.key ? previousReferences.get(task.key) : undefined);
+          if (references && (!Array.isArray(references) || references.length > REFERENCE_LIMITS.perTask || new Set(references).size !== references.length)) throw new Error("Invalid reference photo associations");
           if ([task.completionRequired, task.photoRequired, task.notesAllowed].some(value => typeof value !== "boolean")) throw new Error("Invalid task requirement policy");
           const instructions = task.instructions?.trim();
           if (instructions && instructions.length > CHECKLIST_LIMITS.instructionCharacters) throw new Error("Task instructions exceed 4000 characters");
           return {
             key: identity(task.key, oldTasks), label: label(task.label),
+            ...(references?.length ? { referencePhotoIds: [...references] } : {}),
             ...(instructions ? { instructions } : {}),
             completionRequired: task.completionRequired, photoRequired: task.photoRequired, notesAllowed: task.notesAllowed,
           };
@@ -61,6 +67,7 @@ export function validateChecklistEdit(input: ChecklistEdit, parent?: ChecklistCo
       })(),
     })),
   };
+  if (content.sections.reduce((total, section) => total + section.tasks.reduce((count, task) => count + (task.referencePhotoIds?.length ?? 0), 0), 0) > REFERENCE_LIMITS.perChecklist) throw new Error("Checklist exceeds reference photo association limit");
   if (new TextEncoder().encode(JSON.stringify(content)).byteLength > CHECKLIST_LIMITS.contentBytes) throw new Error("Checklist content exceeds 512 KiB");
   return content;
 }

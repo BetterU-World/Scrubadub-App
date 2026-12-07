@@ -6,8 +6,9 @@ import type { Doc } from "../../../../../convex/_generated/dataModel";
 import { useAttachmentUpload } from "@/hooks/useAttachmentUpload";
 import { getStaffSessionToken } from "@/hooks/useAuth";
 import { taskNeedsPhoto } from "../../../../../convex/lib/checklistTaskPolicies";
+import { ReferencePhotos } from "./ReferencePhotos";
 
-/** Reference images are a later package. These photos are task completion evidence. */
+/** Read-only references and separately attributed task completion evidence. */
 export function TaskRequirementDetails({ item, onPendingChange }: {
   item: Doc<"formItems"> & { photoUrl?: string | null }; onPendingChange?: (pending: boolean) => void;
 }) {
@@ -30,6 +31,7 @@ export function TaskRequirementDetails({ item, onPendingChange }: {
   return <div className="space-y-2">
     {item.completionRequired === false && <p className="text-xs text-gray-500">{t("checklists.optionalTask")}</p>}
     {item.instructions && <p className="whitespace-pre-wrap break-words text-sm text-gray-600">{item.instructions}</p>}
+    <ReferencePhotos assetIds={item.referencePhotoIds} taskLabel={item.itemName} context={{ kind: "form", formId: item.formId }} />
     {item.photoRequired && <p className={`text-xs font-medium ${needsPhoto ? "text-amber-800" : "text-green-700"}`}>{t(needsPhoto ? "checklists.photoNeeded" : "checklists.photoAttached")}</p>}
     {item.photoUrl && <a href={item.photoUrl} target="_blank" rel="noreferrer" className="inline-block"><img className="h-24 w-32 rounded-lg border object-cover" src={item.photoUrl} alt={t("checklists.photoFor", { label: item.itemName })} loading="lazy" /></a>}
     {(item.photoRequired || item.photoStorageId) && <label className={`btn-secondary touch-target inline-flex cursor-pointer items-center ${pending ? "opacity-50" : ""}`}>
