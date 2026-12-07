@@ -5965,5 +5965,30 @@
       "activity": "Solo se pueden actualizar trabajos de un día posterior que no hayan comenzado. No se pueden actualizar trabajos del mismo día, enviados o con retrabajo.",
       "evidence": "Este trabajo ya tiene una lista preparada o evidencia de ejecución. Sus requisitos no se pueden actualizar."
     }
+  },
+  "referencePhotos": {
+    "title": "Fotos de referencia ({{count}})",
+    "optional": "Fotos de referencia (opcionales)",
+    "help": "Solo instrucciones visuales. Estas fotos no demuestran que el trabajo se haya completado.",
+    "loading": "Cargando fotos de referencia…",
+    "unavailable": "Imagen de referencia no disponible. Puedes continuar con la lista.",
+    "open": "Abrir referencia {{number}} de {{task}}",
+    "image": "Referencia {{number}} de {{task}}",
+    "viewer": "Fotos de referencia de la tarea",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "number": "Foto {{number}}",
+    "moveEarlier": "Mover antes",
+    "moveLater": "Mover después",
+    "remove": "Quitar referencia",
+    "add": "Agregar foto de referencia",
+    "limits": "Hasta 4 por tarea y 100 referencias por lista. JPEG, PNG o WebP, de hasta 10 MB cada una.",
+    "invalid": "Elige una imagen JPEG, PNG o WebP de entre 1 byte y 10 MB.",
+    "limit": "Se alcanzó el límite de fotos de referencia. Quita una antes de agregar otra.",
+    "uploading": "Subiendo foto de referencia…",
+    "cancelUpload": "Cancelar carga",
+    "uploadFailed": "No se pudo subir la foto de referencia. Vuelve a seleccionar la imagen para reintentar.",
+    "waitUploads": "Termina o cancela las cargas de referencia antes de guardar.",
+    "publishFailed": "No se pudieron guardar las fotos de referencia. Termina las cargas y quita las referencias no disponibles; luego inténtalo de nuevo."
   }
 }

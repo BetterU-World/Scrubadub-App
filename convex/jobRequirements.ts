@@ -16,7 +16,7 @@ import type { ChecklistContent } from "./lib/checklistDefinitionModel";
 // Database object field order is not a semantic checklist difference.
 async function comparisonDigest(sections: ChecklistContent["sections"]) {
   const value = sections.map(section => [section.key, section.label, section.propertyConditionCheck ?? false,
-    section.tasks.map(task => [task.key, task.label, task.instructions ?? "", task.completionRequired, task.photoRequired, task.notesAllowed])]);
+    section.tasks.map(task => [task.key, task.label, task.instructions ?? "", task.completionRequired, task.photoRequired, task.notesAllowed, task.referencePhotoIds ?? []])]);
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(value)));
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }

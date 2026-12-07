@@ -36,7 +36,7 @@ export async function ensureJobExecutionForm(
       if (section.propertyConditionCheck && !captured.snapshot.requiresPropertyConditionCheck) continue;
       for (const task of section.tasks) await ctx.db.insert("formItems", {
         formId, section: section.label, sectionKey: section.key, itemName: task.label, taskKey: task.key,
-        instructions: task.instructions, completionRequired: task.completionRequired, photoRequired: task.photoRequired, notesAllowed: task.notesAllowed,
+        instructions: task.instructions, referencePhotoIds: task.referencePhotoIds, completionRequired: task.completionRequired, photoRequired: task.photoRequired, notesAllowed: task.notesAllowed,
         completed: false, isRedFlag: false, order: order++,
       });
     }
@@ -65,7 +65,7 @@ export async function ensureJobExecutionForm(
       for (const task of section.tasks) {
         await ctx.db.insert("formItems", {
           formId, section: section.label, sectionKey: section.key, itemName: task.label, taskKey: task.key,
-          instructions: task.instructions, completionRequired: task.completionRequired,
+          instructions: task.instructions, referencePhotoIds: task.referencePhotoIds, completionRequired: task.completionRequired,
           photoRequired: task.photoRequired, notesAllowed: task.notesAllowed,
           completed: false, isRedFlag: false, order: order++,
         });

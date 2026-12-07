@@ -9,6 +9,7 @@ import { hasManagerPermission } from "./auth";
 import { isUserAssignedToJob } from "./teams";
 
 export const attachmentTarget = v.union(
+  v.object({ kind: v.literal("checklistReference"), assetId: v.id("referencePhotoAssets") }),
   v.object({ kind: v.literal("formPhoto"), formId: v.id("forms") }),
   v.object({ kind: v.literal("formItemPhoto"), itemId: v.id("formItems") }),
   v.object({ kind: v.literal("inspectionPhoto"), jobId: v.id("jobs") }),
@@ -20,6 +21,7 @@ type Ctx = QueryCtx | MutationCtx;
 export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
 
 export function attachmentTargetKey(target: AttachmentTarget): string {
+  if (target.kind === "checklistReference") return `${target.kind}:${target.assetId}`;
   if (target.kind === "onboardingPdf") {
     const key = target.documentKey.trim();
     if (!key || key.length > 120) throw new Error("Invalid document key");
@@ -30,6 +32,13 @@ export function attachmentTargetKey(target: AttachmentTarget): string {
 
 /** The same current resource policy is checked at issuance and inside the commit. */
 export async function authorizeAttachment(ctx: Ctx, sessionToken: string, target: AttachmentTarget) {
+  if (target.kind === "checklistReference") {
+    const user = await requireOwnerOrManagerCapability(ctx, sessionToken, undefined, "canManageBusinessConfiguration");
+    await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
+    const asset = await ctx.db.get(target.assetId);
+    if (!asset || asset.companyId !== user.companyId || asset.createdByUserId !== user._id || asset.state !== "pending" || asset.scopeJobId) throw new Error("Reference upload unavailable");
+    return user;
+  }
   if (target.kind === "onboardingPdf") {
     attachmentTargetKey(target);
     const user = await requireOwnerOrManagerCapability(ctx, sessionToken, undefined, "canManageDocuments");
