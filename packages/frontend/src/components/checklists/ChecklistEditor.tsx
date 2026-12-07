@@ -6,9 +6,12 @@ import { CHECKLIST_LIMITS } from "../../../../../convex/lib/checklistDefinitionV
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { JOB_TYPES, PROPERTY_TYPES, checklistPayload, duplicateSection, makeChecklistDraft, moveTask, newSection, newTask, reorder } from "./checklistEditorModel";
 
-export function ChecklistEditor({ initial, onSave, onCancel, recovery }: {
+export function ChecklistEditor({ initial, onSave, onCancel, recovery, lockApplicability = false, allowUnchangedSave = false, saveDisabled = false }: {
   initial?: ChecklistEdit; onSave: (content: ChecklistEdit) => Promise<void>; onCancel: () => void;
   recovery?: { latest: ChecklistEdit; hasNewerVersion: boolean; canReloadLatest: boolean; onReloadLatest: () => void };
+  lockApplicability?: boolean;
+  allowUnchangedSave?: boolean;
+  saveDisabled?: boolean;
 }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState(() => makeChecklistDraft(initial));
@@ -37,7 +40,7 @@ export function ChecklistEditor({ initial, onSave, onCancel, recovery }: {
     return () => { window.removeEventListener("beforeunload", unload); document.removeEventListener("click", click, true); };
   }, [dirty]);
   async function save() {
-    if (lock.current) return;
+    if (lock.current || saveDisabled) return;
     lock.current = true; setPending(true); setError("");
     try { await onSave(checklistPayload(draft)); }
     catch (reason) {
@@ -51,7 +54,7 @@ export function ChecklistEditor({ initial, onSave, onCancel, recovery }: {
       <button type="button" className="btn-secondary touch-target px-3" aria-label={t("checklists.moveDown", { label })} disabled={index === length - 1} onClick={() => change(1)}><ArrowDown className="h-4 w-4" /></button></>;
   }
   return <div className="mx-auto max-w-4xl space-y-5 pb-24">
-    <div><h1 className="text-2xl font-bold">{t(initial ? "checklists.edit" : "checklists.create")}</h1><p className="mt-2 text-sm text-gray-600">{t("checklists.saveHelp")}</p></div>
+    <div><h1 className="text-2xl font-bold">{t(initial ? "checklists.edit" : "checklists.create")}</h1><p className="mt-2 text-sm text-gray-600">{t(lockApplicability ? "propertyStandards.futureHelp" : "checklists.saveHelp")}</p></div>
     {recovery && (conflicted || recovery.hasNewerVersion) && <aside className="rounded-lg border border-amber-300 bg-amber-50 p-4 space-y-3" aria-label={t("checklists.newerVersion")}>
       <p role="status" className="text-sm text-amber-950">{t("checklists.conflict")}</p>
       <div className="flex flex-wrap gap-2"><button type="button" className="btn-secondary touch-target" disabled={!recovery.hasNewerVersion || pending} onClick={() => setInspectLatest(value => !value)}>{t(inspectLatest ? "checklists.hideLatest" : "checklists.inspectLatest")}</button>
@@ -67,7 +70,7 @@ export function ChecklistEditor({ initial, onSave, onCancel, recovery }: {
     <fieldset disabled={pending} className="min-w-0 space-y-5">
       <section className="card space-y-4">
         <label className="block font-medium">{t("checklists.name")}<input className="input-field mt-1 w-full" maxLength={200} value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
-        <details><summary className="cursor-pointer py-2 font-medium">{t("checklists.applicability")}</summary>
+        {!lockApplicability && <details><summary className="cursor-pointer py-2 font-medium">{t("checklists.applicability")}</summary>
           <p className="my-2 text-sm text-gray-600">{t("checklists.applicabilityHelp")}</p>
           <div className="grid gap-5 sm:grid-cols-2">{([JOB_TYPES, PROPERTY_TYPES] as const).map((choices, group) => <fieldset key={group} className="min-w-0"><legend className="font-medium">{t(group ? "checklists.properties" : "checklists.services")}</legend>
             {choices.map(value => {
@@ -75,7 +78,7 @@ export function ChecklistEditor({ initial, onSave, onCancel, recovery }: {
               const selected = draft.applicability[field] as string[];
               return <label key={value} className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={selected.includes(value)} onChange={event => setDraft({ ...draft, applicability: { ...draft.applicability, [field]: event.target.checked ? [...selected, value] : selected.filter(item => item !== value) } })} />{t(`checklists.${group ? "property" : "job"}.${value}`)}</label>;
             })}</fieldset>)}</div>
-        </details>
+        </details>}
       </section>
       {draft.sections.map((section, sectionIndex) => <section key={section.clientId} className="card min-w-0 space-y-4" aria-label={section.label || t("checklists.section")}>
         <div className="flex flex-wrap items-end gap-2">
@@ -111,7 +114,7 @@ export function ChecklistEditor({ initial, onSave, onCancel, recovery }: {
     <div className="sticky bottom-0 flex flex-wrap items-center justify-end gap-3 rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
       <span className="mr-auto text-sm text-gray-500">{dirty ? t("checklists.unsaved") : t("checklists.noChanges")}</span>
       <button type="button" disabled={pending} className="btn-secondary touch-target" onClick={() => dirty ? setDiscard(() => onCancel) : onCancel()}>{t("common.cancel")}</button>
-      <button type="button" disabled={pending || !dirty} className="btn-primary touch-target" onClick={save}>{t(pending ? "checklists.saving" : "checklists.save")}</button>
+      <button type="button" disabled={pending || saveDisabled || (!dirty && !allowUnchangedSave)} className="btn-primary touch-target" onClick={save}>{t(pending ? "checklists.saving" : "checklists.save")}</button>
     </div>
     <ConfirmDialog open={discard !== null} onOpenChange={open => { if (!open) setDiscard(null); }} title={t("checklists.discardTitle")} description={t("checklists.discardHelp")} confirmLabel={t("checklists.discard")} onConfirm={() => { discard?.(); setDiscard(null); }} />
     <ConfirmDialog open={remove !== null} onOpenChange={open => { if (!open) setRemove(null); }} title={t("checklists.removeTitle")} description={t("checklists.removeHelp")} confirmLabel={t("checklists.remove")} onConfirm={() => { remove?.(); setRemove(null); }} />

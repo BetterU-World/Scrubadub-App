@@ -1,3 +1,4 @@
+import { PropertyStandardsPanel } from "@/components/checklists/PropertyStandardsPanel";
 import { useSimpleFeedbackState } from "@/components/ui/FeedbackProvider";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "convex/react";
@@ -53,13 +54,15 @@ import {
 } from "lucide-react";
 import { CalendarSyncTab } from "@/components/owner/CalendarSyncTab";
 
-type Tab = "details" | "inventory" | "history" | "calendar";
+type Tab = "details" | "inventory" | "history" | "calendar" | "standards";
 
 export function PropertyDetailPage() {
   const params = useParams<{ id: string }>();
   const [, setLocation] = useLocation();
   const { user, sessionToken } = useAuth();
   const { t } = useTranslation();
+  const [standardsEditing, setStandardsEditing] = useState(false);
+  const canConfigureStandards = user?.role === "owner" || user?.role === "manager" && user.canManageBusinessConfiguration === true;
   const [activeTab, setActiveTab] = useState<Tab>("details");
   const [toast, setToast] = useSimpleFeedbackState();
   const [toggling, setToggling] = useState(false);
@@ -139,9 +142,9 @@ export function PropertyDetailPage() {
         </div>}
       </div>
       {/* Tabs */}
-      <div className="flex border-b border-gray-200 mb-6">
+      <div className="flex flex-wrap border-b border-gray-200 mb-6">
         <button
-          onClick={() => setActiveTab("details")}
+          disabled={standardsEditing} onClick={() => setActiveTab("details")}
           className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
             activeTab === "details"
               ? "border-primary-600 text-primary-600"
@@ -151,7 +154,7 @@ export function PropertyDetailPage() {
           {t("properties.details")}
         </button>
         {canManageProperty && <button
-          onClick={() => setActiveTab("inventory")}
+          disabled={standardsEditing} onClick={() => setActiveTab("inventory")}
           className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
             activeTab === "inventory"
               ? "border-primary-600 text-primary-600"
@@ -162,7 +165,7 @@ export function PropertyDetailPage() {
           {t("properties.inventory.title")}
         </button>}
         {(user?.role === "owner" || user?.canSeeAllJobs) && <button
-          onClick={() => setActiveTab("history")}
+          disabled={standardsEditing} onClick={() => setActiveTab("history")}
           className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
             activeTab === "history"
               ? "border-primary-600 text-primary-600"
@@ -173,7 +176,7 @@ export function PropertyDetailPage() {
           {t("properties.history")}
         </button>}
         {user?.role === "owner" && <button
-          onClick={() => setActiveTab("calendar")}
+          disabled={standardsEditing} onClick={() => setActiveTab("calendar")}
           className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
             activeTab === "calendar"
               ? "border-primary-600 text-primary-600"
@@ -183,8 +186,10 @@ export function PropertyDetailPage() {
           <Calendar className="w-4 h-4" />
           Calendar Sync
         </button>}
+        {canConfigureStandards && <button disabled={standardsEditing} onClick={() => setActiveTab("standards")} className={`px-4 py-2 min-h-11 text-sm font-medium border-b-2 ${activeTab === "standards" ? "border-primary-600 text-primary-600" : "border-transparent text-gray-500"}`}>{t("propertyStandards.title")}</button>}
       </div>
 
+      {activeTab === "standards" && canConfigureStandards && <PropertyStandardsPanel key={property._id} propertyId={property._id} propertyName={property.name} active={property.active} onEditingChange={setStandardsEditing} />}
       {activeTab === "details" && <DetailsTab property={property} canOpenClient={canManageProperty} />}
       {activeTab === "inventory" && canManageProperty && (
         <InventoryTab

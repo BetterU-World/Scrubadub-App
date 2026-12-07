@@ -59,7 +59,7 @@
     "save": "Save changes",
     "saving": "Saving…",
     "saved": "Changes saved.",
-    "saveHelp": "Changes apply to forms created later. Existing checklists and work history stay unchanged.",
+    "saveHelp": "New jobs use the updated standard. Already scheduled jobs keep their saved requirements unless you update them. Existing forms and work history stay unchanged.",
     "unsaved": "Unsaved changes",
     "noChanges": "No unsaved changes",
     "discardTitle": "Discard unsaved changes?",
@@ -96,7 +96,7 @@
     "saveDefault": "Save default",
     "invalidDefault": "“{{name}}” is archived, unavailable or no longer applicable. New forms will use SCRUB’s default.",
     "unavailable": "Unavailable checklist",
-    "transitionalHelp": "Applies when a job first receives a form. Forms already created stay unchanged. Property-specific standards come later.",
+    "transitionalHelp": "New jobs use the applicable standard when scheduled. Older jobs without saved requirements choose a checklist when their first form is prepared. Existing forms stay unchanged.",
     "loading": "Loading…",
     "loadMore": "Load more company checklists",
     "optionalTask": "Completion optional",
@@ -5903,5 +5903,52 @@
   "qr": "QR",
   "hideQr": "Hide QR",
   "caption": "Caption"
-}
+},
+  "propertyStandards": {
+    "title": "Cleaning standards",
+    "optional": "Ready to use. Customize only when this property needs something different.",
+    "photoOptional": "Photo optional",
+    "source": {
+      "system": "SCRUB default",
+      "company": "Company default",
+      "property": "Customized for this property",
+      "shared": "Requirements shared by your partner"
+    },
+    "systemName": "SCRUB cleaning checklist",
+    "activation": "Save applies your independent checklist to this property and service. Cancel leaves the current standard unchanged.",
+    "fallback": "The previous customization is unavailable for this service. The standard shown here is the effective fallback.",
+    "inactive": "Restore this property before changing its checklist.",
+    "reset": "Reset customization",
+    "resetHelp": "This property will use {{standard}} for this service.",
+    "resetHistory": "The independent checklist stays in history. Reset removes its connection to this property; it does not delete saved work.",
+    "futureHelp": "New jobs will use these cleaning standards. Already scheduled jobs keep their saved requirements unless you update them.",
+    "viewJobs": "View scheduled jobs",
+    "saved": "Property cleaning standards saved.",
+    "resetDone": "This property now uses its inherited standard.",
+    "changed": "The standard changed while you were reviewing it. Review the current standard and try again."
+  },
+  "jobRequirements": {
+    "title": "Cleaning requirements",
+    "savedHelp": "These requirements were saved when this job was scheduled or explicitly updated. Changes to property or company standards do not change them automatically.",
+    "legacy": "This older job has no saved requirements yet. Its checklist is chosen when the execution form is first prepared, unless you deliberately update this eligible job.",
+    "legacyPrepared": "This older job already has a prepared checklist. Its existing form remains authoritative and cannot be refreshed.",
+    "savedAt": "Saved: {{date}}",
+    "viewSaved": "View saved checklist",
+    "newAvailable": "A newer checklist or a different standard is available for this job.",
+    "upToDate": "The saved requirements match the currently applicable standard.",
+    "reviewUpdate": "Review current standard",
+    "currentStandard": "Standard available now",
+    "updateHelp": "Review the currently applicable checklist below. Updating replaces this job’s saved cleaning requirements. This is not a task-by-task comparison.",
+    "update": "Update cleaning requirements",
+    "confirmHelp": "Use the currently applicable standard for this job? Its previous saved requirements remain in history. Assignments, schedule and pricing stay unchanged. Eligibility is checked again when you confirm.",
+    "updated": "Cleaning requirements updated for this job.",
+    "changed": "We could not confirm the update. The job or its standard may have changed. Review the saved requirements and current standard before trying again.",
+    "unavailable": {
+      "permission": "Updating requires configuration and scheduling permission.",
+      "subscription": "Updates are currently unavailable for this workspace.",
+      "shared": "Partner requirements stay as shared. The receiving company cannot replace them.",
+      "activity": "Updates are available only for jobs on a later day that have not started. Same-day, submitted and rework jobs cannot be updated.",
+      "evidence": "This job already has a prepared checklist or execution evidence. Its requirements cannot be updated."
+    }
+  }
 }

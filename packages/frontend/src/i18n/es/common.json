@@ -59,7 +59,7 @@
     "save": "Guardar cambios",
     "saving": "Guardando…",
     "saved": "Cambios guardados.",
-    "saveHelp": "Los cambios se aplican a formularios nuevos. Las listas existentes y el historial no cambian.",
+    "saveHelp": "Los trabajos nuevos usan el estándar actualizado. Los ya programados conservan sus requisitos guardados, a menos que los actualices. Los formularios existentes y el historial no cambian.",
     "unsaved": "Cambios sin guardar",
     "noChanges": "No hay cambios pendientes",
     "discardTitle": "¿Descartar los cambios?",
@@ -96,7 +96,7 @@
     "saveDefault": "Guardar selección",
     "invalidDefault": "«{{name}}» está archivada, no está disponible o ya no es compatible. Los formularios nuevos usarán la lista de SCRUB.",
     "unavailable": "Lista no disponible",
-    "transitionalHelp": "Se aplica al crear el primer formulario del trabajo. Los formularios existentes no cambian. Los estándares por propiedad llegarán después.",
+    "transitionalHelp": "Los trabajos nuevos usan el estándar aplicable al programarlos. Los trabajos anteriores sin requisitos guardados eligen una lista al preparar su primer formulario. Los formularios existentes no cambian.",
     "loading": "Cargando…",
     "loadMore": "Cargar más listas de la empresa",
     "optionalTask": "Completar es opcional",
@@ -5918,5 +5918,52 @@
   "qr": "QR",
   "hideQr": "Ocultar QR",
   "caption": "Texto"
-}
+},
+  "propertyStandards": {
+    "title": "Estándares de limpieza",
+    "optional": "Listo para usar. Personaliza solo si esta propiedad necesita algo diferente.",
+    "photoOptional": "Foto opcional",
+    "source": {
+      "system": "Estándar de SCRUB",
+      "company": "Estándar de la empresa",
+      "property": "Personalizado para esta propiedad",
+      "shared": "Requisitos compartidos por tu socio"
+    },
+    "systemName": "Lista de limpieza de SCRUB",
+    "activation": "Guardar aplica tu lista independiente a esta propiedad y servicio. Cancelar no cambia el estándar actual.",
+    "fallback": "La personalización anterior no está disponible para este servicio. Aquí se muestra el estándar que se aplica ahora.",
+    "inactive": "Restaura esta propiedad antes de cambiar su lista.",
+    "reset": "Restablecer personalización",
+    "resetHelp": "Esta propiedad usará {{standard}} para este servicio.",
+    "resetHistory": "La lista independiente permanece en el historial. Restablecer elimina su vínculo con esta propiedad; no elimina trabajos guardados.",
+    "futureHelp": "Los trabajos nuevos usarán estos estándares de limpieza. Los trabajos ya programados conservan sus requisitos guardados, a menos que los actualices.",
+    "viewJobs": "Ver trabajos programados",
+    "saved": "Se guardaron los estándares de limpieza de la propiedad.",
+    "resetDone": "Esta propiedad ahora usa su estándar heredado.",
+    "changed": "El estándar cambió mientras lo revisabas. Revisa el estándar actual e inténtalo de nuevo."
+  },
+  "jobRequirements": {
+    "title": "Requisitos de limpieza",
+    "savedHelp": "Estos requisitos se guardaron al programar este trabajo o al actualizarlos expresamente. Los cambios en los estándares de la propiedad o empresa no los modifican automáticamente.",
+    "legacy": "Este trabajo anterior aún no tiene requisitos guardados. Su lista se elige al preparar por primera vez el formulario de ejecución, a menos que actualices expresamente este trabajo elegible.",
+    "legacyPrepared": "Este trabajo anterior ya tiene una lista preparada. Su formulario existente sigue siendo la referencia y no se puede actualizar.",
+    "savedAt": "Guardado: {{date}}",
+    "viewSaved": "Ver lista guardada",
+    "newAvailable": "Hay una lista más reciente o un estándar diferente disponible para este trabajo.",
+    "upToDate": "Los requisitos guardados coinciden con el estándar que se aplica actualmente.",
+    "reviewUpdate": "Revisar estándar actual",
+    "currentStandard": "Estándar disponible ahora",
+    "updateHelp": "Revisa la lista que se aplica actualmente. Actualizar reemplaza los requisitos de limpieza guardados de este trabajo. No es una comparación tarea por tarea.",
+    "update": "Actualizar requisitos de limpieza",
+    "confirmHelp": "¿Usar el estándar actual para este trabajo? Los requisitos anteriores permanecen en el historial. Las asignaciones, el horario y los precios no cambian. La elegibilidad se comprueba de nuevo al confirmar.",
+    "updated": "Se actualizaron los requisitos de limpieza de este trabajo.",
+    "changed": "No pudimos confirmar la actualización. El trabajo o su estándar pueden haber cambiado. Revisa los requisitos guardados y el estándar actual antes de intentarlo de nuevo.",
+    "unavailable": {
+      "permission": "Actualizar requiere permisos de configuración y programación.",
+      "subscription": "Las actualizaciones no están disponibles actualmente para este espacio de trabajo.",
+      "shared": "Los requisitos del socio se conservan tal como se compartieron. La empresa receptora no puede reemplazarlos.",
+      "activity": "Solo se pueden actualizar trabajos de un día posterior que no hayan comenzado. No se pueden actualizar trabajos del mismo día, enviados o con retrabajo.",
+      "evidence": "Este trabajo ya tiene una lista preparada o evidencia de ejecución. Sus requisitos no se pueden actualizar."
+    }
+  }
 }

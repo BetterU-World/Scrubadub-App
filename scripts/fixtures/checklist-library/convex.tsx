@@ -36,10 +36,24 @@ const items: any[] = sections.flatMap((section: any) => section.tasks.map((task:
   _id: crypto.randomUUID(), formId: "form", section: section.label, sectionKey: section.key, itemName: task.label, taskKey: task.key,
   ...task, completed: false, isRedFlag: false,
 })));
+let propertyCopy: any = null;
+let propertyVersion = 1;
+const companyOriginal = structuredClone(revisions.get(definitions[0].currentRevisionId));
+const effectiveProperty = () => ({ source: propertyCopy ? "property" : "company", content: propertyCopy ?? { ...companyOriginal, applicability: { jobTypes: ["standard"], propertyTypes: ["office"] } },
+  version: `property-${propertyVersion}`, overrideDefinitionId: propertyCopy ? "property-copy" : null, inheritedSource: "company", inheritedName: companyOriginal.name, invalidOverride: false, requiresPropertyConditionCheck: true });
+let savedRequirements: any = { snapshotId: "saved-initial", source: "company", capturedAt: Date.now() - 86400000, requiresPropertyConditionCheck: true,
+  sections: [{ key: "saved-section", label: "Saved checklist", tasks: [{ key: "saved-task", label: "Saved job requirement", completionRequired: true, photoRequired: false, notesAllowed: true }] }] };
+let refreshStale = false;
+(window as any).qaPropertyState = () => ({ propertyCopy, propertyVersion, companyOriginal, savedRequirements });
+(window as any).qaMakeRefreshStale = () => { refreshStale = true; notify(); };
 export function useQuery(reference: any, args: any) {
   useSyncExternalStore(subscribe, () => version);
   if (args === "skip") return undefined;
   switch (getFunctionName(reference)) {
+    case "propertyStandards:services": return ["standard", "deep_clean"];
+    case "propertyStandards:effective": return effectiveProperty();
+    case "jobRequirements:get": return savedRequirements;
+    case "jobRequirements:previewRefresh": return { reason: refreshStale ? "evidence" : null, differs: true, applicable: refreshStale ? null : { ...effectiveProperty().content, source: effectiveProperty().source, version: `applicable-${propertyVersion}`, requiresPropertyConditionCheck: true } };
     case "queries/checklistDefinitions:listStarters": return CHECKLIST_STARTERS;
     case "queries/checklistDefinitions:starterCopies": return definitions.filter(item => item.starter).map(definition => ({ starterKey: definition.starter.key, definition }));
     case "queries/checklistDefinitions:listDefaults": return defaults.map(item => ({ ...item, name: definitions.find(row => row._id === item.definitionId)?.name, status: "valid" }));
@@ -67,7 +81,19 @@ export function useMutation(reference: any) {
   const name = getFunctionName(reference);
   if (!mutations.has(name)) mutations.set(name, async args => {
     let result: any = null;
-    if (name.endsWith(":activateStarter")) {
+    if (name === "propertyStandards:save") {
+      if (args.expectedVersion !== `property-${propertyVersion}`) throw Error("Checklist revision changed");
+      const normalized = validateChecklistEdit(args.content, effectiveProperty().content);
+      propertyCopy = propertyCopy ? normalized : validateChecklistEdit({ ...normalized, sections: normalized.sections.map(section => ({ ...section, key: null, tasks: section.tasks.map(task => ({ ...task, key: null })) })) });
+      propertyVersion++; (window as any).qaPropertySaved = args;
+    } else if (name === "propertyStandards:reset") {
+      if (args.expectedVersion !== `property-${propertyVersion}`) throw Error("Checklist revision changed");
+      propertyCopy = null; propertyVersion++; (window as any).qaPropertyReset = args;
+    } else if (name === "jobRequirements:refresh") {
+      if (refreshStale || args.expectedSnapshotId !== savedRequirements.snapshotId || args.expectedApplicableVersion !== `applicable-${propertyVersion}`) throw Error("Job requirements changed");
+      savedRequirements = { ...savedRequirements, snapshotId: crypto.randomUUID(), source: effectiveProperty().source, sections: structuredClone(effectiveProperty().content.sections), capturedAt: Date.now() };
+      (window as any).qaRequirementsRefreshed = args;
+    } else if (name.endsWith(":activateStarter")) {
       const starter = CHECKLIST_STARTERS.find(item => item.key === args.starterKey)!;
       const old = definitions.find(item => item.starter?.key === starter.key);
       result = old ? { definitionId: old._id, revisionId: old.currentRevisionId } : insert(starter.content, { key: starter.key, version: starter.version });

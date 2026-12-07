@@ -54,6 +54,59 @@ async function setup() {
 }
 
 describe("property standards", () => {
+  it("gives configuration-only managers a bounded minimal property selector without broad property access", async () => {
+    const s = await setup();
+    await s.t.run(ctx => ctx.db.patch(s.users.manager, { canManageSchedule: false }));
+    const page = await s.t.query(api.propertyStandards.listProperties, { ...s.auth("manager"), paginationOpts: { cursor: null, numItems: 1 } });
+    expect(page.page).toHaveLength(1); expect(Object.keys(page.page[0]).sort()).toEqual(["_id", "active", "name"]);
+    await expect(s.t.query(api.queries.properties.get, { ...s.auth("manager"), userId: s.users.manager, propertyId: s.property })).rejects.toThrow("permission");
+    await expect(s.t.query(api.propertyStandards.listProperties, { ...s.auth("worker"), paginationOpts: { cursor: null, numItems: 1 } })).rejects.toThrow();
+    await expect(s.t.query(api.propertyStandards.listProperties, { ...s.auth(), paginationOpts: { cursor: null, numItems: 51 } })).rejects.toThrow("page size");
+    const foreign = await s.t.query(api.propertyStandards.listProperties, { ...s.auth("foreign"), paginationOpts: { cursor: null, numItems: 20 } }); expect(foreign.page).toEqual([]);
+  });
+  it("keeps preview read-only and activates an independent property copy only on deliberate save", async () => {
+    const s = await setup(); const source = await s.create(); await s.bind(source.definitionId);
+    const before = await s.t.run(ctx => ctx.db.query("checklistDefinitions").collect());
+    const opened = await s.t.query(api.propertyStandards.effective, s.propertyArgs());
+    expect(await s.t.run(ctx => ctx.db.query("checklistDefinitions").collect())).toEqual(before);
+    const edited = { ...opened.content, name: "Property team", sections: opened.content.sections.map(section => ({ ...section, tasks: section.tasks.map(task => ({ ...task, label: "Property task" })) })) };
+    const args = { ...s.propertyArgs("manager"), expectedVersion: opened.version, content: edited };
+    const results = await Promise.allSettled([s.t.mutation(api.propertyStandards.save, args), s.t.mutation(api.propertyStandards.save, args)]);
+    expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter(result => result.status === "rejected")).toHaveLength(1);
+    const saved = await s.t.query(api.propertyStandards.effective, s.propertyArgs());
+    expect(saved.source).toBe("property"); expect(saved.content.sections[0].tasks[0].label).toBe("Property task");
+    expect(saved.content.sections[0].key).not.toBe(opened.content.sections[0].key);
+    const original = await s.t.query(api.queries.checklistDefinitions.get, { ...s.auth(), definitionId: source.definitionId });
+    expect(original.revision.sections[0].tasks[0].label).toBe("Original requirement");
+    await s.t.mutation(api.propertyStandards.save, { ...s.propertyArgs(), expectedVersion: saved.version, content: { ...saved.content, name: "Property edited again" } });
+    await expect(s.t.mutation(api.propertyStandards.reset, { ...s.propertyArgs(), expectedDefinitionId: saved.overrideDefinitionId!, expectedVersion: saved.version })).rejects.toThrow("revision changed");
+    const latest = await s.t.query(api.propertyStandards.effective, s.propertyArgs());
+    await s.t.mutation(api.propertyStandards.reset, { ...s.propertyArgs(), expectedDefinitionId: latest.overrideDefinitionId!, expectedVersion: latest.version });
+    expect((await s.t.query(api.propertyStandards.effective, s.propertyArgs())).source).toBe("company");
+  });
+  it("offers relevant property services without a taxonomy cross product", async () => {
+    const s = await setup(); const args = { ...s.auth(), propertyId: s.property };
+    expect(await s.t.query(api.propertyStandards.services, args)).toEqual(["standard", "deep_clean"]);
+    await s.job({ type: "maintenance" });
+    expect(await s.t.query(api.propertyStandards.services, args)).toEqual(["standard", "deep_clean", "maintenance"]);
+    await s.t.run(ctx => ctx.db.patch(s.property, { type: "vacation_rental" }));
+    expect(await s.t.query(api.propertyStandards.services, args)).toContain("turnover");
+  });
+  it.each(["worker", "limited", "foreign"])("rejects %s save and service-list configuration access", async actor => {
+    const s = await setup(); const current = await s.t.query(api.propertyStandards.effective, s.propertyArgs());
+    await expect(s.t.mutation(api.propertyStandards.save, { ...s.propertyArgs(actor), expectedVersion: current.version, content: current.content })).rejects.toThrow();
+    await expect(s.t.query(api.propertyStandards.services, { ...s.auth(actor), propertyId: s.property })).rejects.toThrow();
+  });
+  it("rejects outdated inherited content, tampered applicability, and saving after an archive", async () => {
+    const s = await setup(); const first = await s.t.query(api.propertyStandards.effective, s.propertyArgs());
+    const source = await s.create(); await s.bind(source.definitionId);
+    await expect(s.t.mutation(api.propertyStandards.save, { ...s.propertyArgs(), expectedVersion: first.version, content: first.content })).rejects.toThrow("revision changed");
+    const current = await s.t.query(api.propertyStandards.effective, s.propertyArgs());
+    await expect(s.t.mutation(api.propertyStandards.save, { ...s.propertyArgs(), expectedVersion: current.version, content: { ...current.content, applicability: { jobTypes: ["maintenance"], propertyTypes: ["office"] } } })).rejects.toThrow("applicability");
+    await s.t.run(ctx => ctx.db.patch(s.property, { active: false }));
+    await expect(s.t.mutation(api.propertyStandards.save, { ...s.propertyArgs(), expectedVersion: current.version, content: current.content })).rejects.toThrow();
+  });
   it("copies the effective revision independently, scopes library visibility, and resets to company then system", async () => {
     const s = await setup(); const source = await s.create(); await s.bind(source.definitionId);
     const initial = await s.t.query(api.propertyStandards.effective, s.propertyArgs()); expect(initial.source).toBe("company");
@@ -206,6 +259,28 @@ describe("immutable requirements capture and materialization", () => {
 });
 
 describe("explicit future refresh", () => {
+  it("previews frozen versus applicable requirements and rejects stale standards or newly materialized forms", async () => {
+    const s = await setup(); const jobId = await s.job();
+    const args = { ...s.auth(), jobId, refreshMinute: 1 };
+    const before = await s.t.query(api.jobRequirements.previewRefresh, args); expect(before.reason).toBeNull(); expect(before.differs).toBe(false);
+    const current = await s.captured(jobId);
+    const source = await s.create(); await s.bind(source.definitionId);
+    const next = await s.t.query(api.jobRequirements.previewRefresh, args); expect(next.differs).toBe(true); expect(next.applicable?.source).toBe("company");
+    const refreshArgs = { ...s.auth(), jobId, expectedSnapshotId: current!.snapshot._id, requestId: "preview-update-0001", expectedApplicableVersion: before.applicable!.version };
+    await expect(s.t.mutation(api.jobRequirements.refresh, refreshArgs)).rejects.toThrow("changed");
+    expect(await s.captured(jobId)).toEqual(current);
+    await s.materialize(jobId);
+    expect((await s.t.query(api.jobRequirements.previewRefresh, args)).reason).toBe("evidence");
+    await expect(s.t.mutation(api.jobRequirements.refresh, { ...refreshArgs, expectedApplicableVersion: next.applicable!.version })).rejects.toThrow("forms");
+  });
+  it("keeps refresh preview and mutation permissions aligned", async () => {
+    const s = await setup(); const jobId = await s.job();
+    await s.t.run(ctx => ctx.db.patch(s.users.limited, { canManageBusinessConfiguration: true }));
+    expect((await s.t.query(api.jobRequirements.previewRefresh, { ...s.auth("limited"), jobId, refreshMinute: 1 })).reason).toBe("permission");
+    await expect(s.refresh(jobId, "limited")).rejects.toThrow();
+    const sameDay = await s.job({ scheduledDate: "2000-01-01" });
+    expect((await s.t.query(api.jobRequirements.previewRefresh, { ...s.auth(), jobId: sameDay, refreshMinute: 1 })).reason).toBe("activity");
+  });
   it("retains immutable history, changes only the pointer, and is retry-safe with optimistic concurrency", async () => {
     const s = await setup(); const job = await s.job(); const prior = await s.t.run(ctx => ctx.db.get(job)); const source = await s.create(); await s.bind(source.definitionId);
     const next = await s.refresh(job, "manager"); const current = (await s.t.run(ctx => ctx.db.get(job)))!;
@@ -221,6 +296,7 @@ describe("explicit future refresh", () => {
   it.each(["worker", "limited", "foreign"])("rejects %s snapshot inspection", async who => {
     const s = await setup(); const jobId = await s.job();
     await expect(s.t.query(api.jobRequirements.get, { ...s.auth(who), jobId })).rejects.toThrow();
+    await expect(s.t.query(api.jobRequirements.previewRefresh, { ...s.auth(who), jobId, refreshMinute: 1 })).rejects.toThrow();
     expect((await s.t.query(api.jobRequirements.get, { ...s.auth(), jobId }))?.source).toBe("system");
   });
   it.each([
@@ -258,6 +334,8 @@ describe("authorized shared operational transfer", () => {
     await s.t.run(ctx => ctx.db.insert("ownerConnections", { companyAId: s.company, companyBId: s.foreign, status: "active", createdAt: 1 }));
     const shared = await s.t.mutation(api.mutations.partners.shareJob, { ...s.auth(), jobId: job, toCompanyId: s.foreign, sharePackage: false });
     const transferred = await s.captured(shared.copiedJobId); expect(transferred?.snapshot.source).toBe("shared");
+    const refreshPreview = await s.t.query(api.jobRequirements.previewRefresh, { ...s.auth("foreign"), jobId: shared.copiedJobId, refreshMinute: 1 });
+    expect(refreshPreview).toEqual({ reason: "shared", applicable: null, differs: false });
     expect(transferred?.snapshot.definitionId).toBeUndefined(); expect(transferred?.snapshot.revisionId).toBeUndefined();
     expect(JSON.stringify(transferred)).not.toContain("Private company catalog name");
     expect(transferred?.sections).toEqual((await s.captured(job))?.sections);

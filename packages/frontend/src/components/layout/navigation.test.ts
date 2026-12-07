@@ -68,6 +68,7 @@ describe("role mobile navigation", () => {
     expect(delegated).not.toContain("/inventory-templates");
     expect(delegated).not.toContain("/owner/settings/add-ons");
     expect(delegated).not.toContain("/owner/settings/checklists");
+    expect(delegated).not.toContain("/owner/settings/property-standards");
 
     const configurationOnly = hrefs(getMoreNavItemsForRole("manager", true));
     expect(configurationOnly).toEqual(expect.arrayContaining([
@@ -75,6 +76,8 @@ describe("role mobile navigation", () => {
       "/owner/settings/checklists",
     ]));
     expect(configurationOnly).not.toContain("/clients");
+    expect(configurationOnly).toContain("/owner/settings/property-standards");
+    expect(configurationOnly).not.toContain("/properties");
 
     const salesOnly = hrefs(getMoreNavItemsForRole("manager", false, false, false, true));
     expect(salesOnly).toContain("/owner/settings/documents");

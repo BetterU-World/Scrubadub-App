@@ -3,7 +3,7 @@ import { v } from "convex/values";
 import { checklistEdit, checklistWriteResult, checklistJobType, checklistPropertyType } from "../lib/checklistDefinitionModel";
 import { defaultCompatibility } from "../lib/checklistDefaultResolution";
 import { copyChecklistContent, validateChecklistEdit } from "../lib/checklistDefinitionValidation";
-import { currentChecklistRevision, insertChecklist, ownedChecklist, ownedChecklistRevision, requireChecklistManager } from "../lib/checklistDefinitions";
+import { currentChecklistRevision, insertChecklist, publishChecklistRevision, ownedChecklist, ownedChecklistRevision, requireChecklistManager } from "../lib/checklistDefinitions";
 import { CHECKLIST_STARTERS } from "../lib/checklistStarters";
 import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { logAudit } from "../lib/helpers";
@@ -52,27 +52,7 @@ export const publishRevision = mutation({
   handler: async (ctx, args) => {
     const user = await requireChecklistManager(ctx, args.sessionToken, args.userId);
     await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
-    const definition = await ownedChecklist(ctx, user.companyId, args.definitionId);
-    if (definition.state !== "active") throw new Error("Restore the checklist before editing it");
-    if (definition.currentRevisionId !== args.expectedRevisionId) throw new Error("Checklist revision changed; refresh before publishing");
-    const parent = await currentChecklistRevision(ctx, definition);
-    const content = validateChecklistEdit(args.content, parent);
-    if (definition.scopePropertyId) {
-      const property = await ctx.db.get(definition.scopePropertyId);
-      if (!property || property.companyId !== user.companyId || !property.active || content.purpose !== "execution" ||
-        !content.applicability.propertyTypes.includes(property.type)) throw new Error("Invalid property checklist applicability");
-    }
-    const now = Date.now();
-    const revisionId = await ctx.db.insert("checklistRevisions", {
-      companyId: user.companyId, definitionId: definition._id, number: parent.number + 1,
-      parentRevisionId: parent._id, ...content, createdByUserId: user._id, createdAt: now,
-    });
-    const { sections: _sections, ...summary } = content;
-    await ctx.db.patch(definition._id, { ...summary, currentRevisionId: revisionId, updatedByUserId: user._id, updatedAt: now });
-    await logAudit(ctx, { companyId: user.companyId, userId: user._id, action: "publish_checklist_revision",
-      entityType: "checklist_definition", entityId: definition._id,
-      details: JSON.stringify({ revisionId, parentRevisionId: parent._id }) });
-    return { definitionId: definition._id, revisionId };
+    return publishChecklistRevision(ctx, user, args.definitionId, args.expectedRevisionId, args.content);
   },
 });
 

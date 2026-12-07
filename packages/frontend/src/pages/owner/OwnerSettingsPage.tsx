@@ -81,6 +81,7 @@ export function OwnerSettingsPage() {
           <SectionHeading id="settings-services-heading">{t("settings.groups.servicesPricing")}</SectionHeading>
           <SettingsLink href="/owner/settings/add-ons" icon={Tags} title={t("settings.addOns")} description={t("settings.addOnsDesc")} />
           <SettingsLink href="/owner/settings/checklists" icon={ClipboardCheck} title={t("checklists.title")} description={t("checklists.settingsHelp")} />
+          <SettingsLink href="/owner/settings/property-standards" icon={ClipboardCheck} title={t("propertyStandards.title")} description={t("propertyStandards.optional")} />
         </section>
 
         <section aria-labelledby="settings-team-heading">

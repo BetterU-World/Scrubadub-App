@@ -31,7 +31,7 @@ export async function ownedProperty(ctx: Ctx, companyId: Id<"companies">, proper
   return property;
 }
 
-export async function resolveExecutionRequirements(ctx: Ctx, context: RequirementContext) {
+export async function resolveExecutionRequirements(ctx: Ctx, context: RequirementContext, options: { ignoreProperty?: boolean } = {}) {
   if (context.sharedFromJobId) {
     // Only used by the already-authorized onward-share path for legacy sources.
     // Their server-created location snapshot is operational context, never a
@@ -48,7 +48,7 @@ export async function resolveExecutionRequirements(ctx: Ctx, context: Requiremen
     // The account is explicitly commercial; it does not imply the narrower office subtype.
     if (!property) propertyType = "commercial";
   }
-  if (property?.active) {
+  if (property?.active && !options.ignoreProperty) {
     const binding = await ctx.db.query("propertyChecklistBindings").withIndex("by_companyId_propertyId_jobType", q =>
       q.eq("companyId", context.companyId).eq("propertyId", property._id).eq("jobType", context.type)).unique();
     const definition = binding ? await ctx.db.get(binding.definitionId) : null;
