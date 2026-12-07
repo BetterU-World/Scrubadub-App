@@ -20,6 +20,8 @@ export const executionRequirementsTables = {
     capturedByUserId: v.optional(v.id("users")), previousSnapshotId: v.optional(v.id("jobExecutionSnapshots")),
     definitionId: v.optional(v.id("checklistDefinitions")), revisionId: v.optional(v.id("checklistRevisions")),
     bodyId: v.optional(v.id("executionRequirementBodies")),
+    baseRevisionId: v.optional(v.id("checklistRevisions")),
+    addOnRevisions: v.optional(v.array(v.object({ sectionKey: v.string(), revisionId: v.id("checklistRevisions") }))),
     sharedSourceSnapshotId: v.optional(v.id("jobExecutionSnapshots")),
     // Per-job retry key, not supplied for creation. History remains immutable.
     refreshRequestId: v.optional(v.string()),

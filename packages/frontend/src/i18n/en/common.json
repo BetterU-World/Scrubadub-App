@@ -5975,5 +5975,15 @@
     "uploadFailed": "Could not upload the reference photo. Select the image again to retry.",
     "waitUploads": "Finish or cancel reference uploads before saving.",
     "publishFailed": "Reference photos could not be saved. Finish uploads and remove unavailable references, then try again."
+  },
+  "addonChecklists": {
+    "optional": "Cleaning checklist — optional",
+    "attached": "Attached",
+    "none": "Not configured",
+    "help": "These tasks are added to new jobs that include this operational add-on. Existing saved jobs keep their requirements until an eligible explicit update. Quantity describes scope; tasks are not repeated per unit.",
+    "remove": "Remove checklist association",
+    "removeHelp": "New jobs will stop using this checklist. Saved jobs, reference photos and historical forms stay unchanged.",
+    "section": "Add-on · {{name}}",
+    "quoteOnly": "Changes to this quote update pricing only. They do not change the job’s cleaning checklist."
   }
 }

@@ -24,6 +24,7 @@ import type * as actions_stripeConnect from "../actions/stripeConnect.js";
 import type * as actions_stripePayouts from "../actions/stripePayouts.js";
 import type * as actions_subscriptionNotices from "../actions/subscriptionNotices.js";
 import type * as actions_subscriptionRecovery from "../actions/subscriptionRecovery.js";
+import type * as addOnChecklists from "../addOnChecklists.js";
 import type * as adminHub from "../adminHub.js";
 import type * as adminHubData from "../adminHubData.js";
 import type * as adminPresence from "../adminPresence.js";
@@ -57,6 +58,7 @@ import type * as legacyAttachmentInventory from "../legacyAttachmentInventory.js
 import type * as legalDocuments from "../legalDocuments.js";
 import type * as lib___tests___calendarSnapshotFixtures from "../lib/__tests__/calendarSnapshotFixtures.js";
 import type * as lib_acceptedProposalAddOnSnapshots from "../lib/acceptedProposalAddOnSnapshots.js";
+import type * as lib_addOnRequirements from "../lib/addOnRequirements.js";
 import type * as lib_adminHubModel from "../lib/adminHubModel.js";
 import type * as lib_adminPresenceSchema from "../lib/adminPresenceSchema.js";
 import type * as lib_applicationAvailability from "../lib/applicationAvailability.js";
@@ -415,6 +417,7 @@ declare const fullApi: ApiFromModules<{
   "actions/stripePayouts": typeof actions_stripePayouts;
   "actions/subscriptionNotices": typeof actions_subscriptionNotices;
   "actions/subscriptionRecovery": typeof actions_subscriptionRecovery;
+  addOnChecklists: typeof addOnChecklists;
   adminHub: typeof adminHub;
   adminHubData: typeof adminHubData;
   adminPresence: typeof adminPresence;
@@ -448,6 +451,7 @@ declare const fullApi: ApiFromModules<{
   legalDocuments: typeof legalDocuments;
   "lib/__tests__/calendarSnapshotFixtures": typeof lib___tests___calendarSnapshotFixtures;
   "lib/acceptedProposalAddOnSnapshots": typeof lib_acceptedProposalAddOnSnapshots;
+  "lib/addOnRequirements": typeof lib_addOnRequirements;
   "lib/adminHubModel": typeof lib_adminHubModel;
   "lib/adminPresenceSchema": typeof lib_adminPresenceSchema;
   "lib/applicationAvailability": typeof lib_applicationAvailability;

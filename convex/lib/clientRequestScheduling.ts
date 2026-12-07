@@ -1,3 +1,4 @@
+import { copyAcceptedProposalAddOnSnapshots } from "./acceptedProposalAddOnSnapshots";
 import { captureJobRequirements } from "./executionRequirements";
 import { requireSubscriptionOperation } from "./subscriptionOperations";
 import { recordClientSchedulingEvent } from "./clientSchedulingEvents";
@@ -141,6 +142,7 @@ export async function createJobFromClientRequest(
     }
   }
   const offerConsent = offer?.status === "accepted" ? { source: offer.acceptedByClientUserId ? "client_in_app" : "owner_reported_outside", acceptedAt: offer.respondedAt, acceptedAmountCents: offer.snapshot.totalCents, clientUserId: offer.acceptedByClientUserId, recordedByUserId: offer.outsideRecordedByUserId, evidenceNote: offer.outsideEvidenceNote, offerId: offer._id } : undefined;
+  const acceptedAddOns = acceptedProposal ? (await copyAcceptedProposalAddOnSnapshots(ctx, acceptedProposal._id, request.companyId)).snapshots : undefined;
   const jobId = await ctx.db.insert("jobs", {
     companyId: request.companyId,
     clientRelationshipId: validated.relationship._id,
@@ -155,6 +157,7 @@ export async function createJobFromClientRequest(
     durationMinutes: schedule.durationMinutes,
     sourceClientRequestId: request._id,
     sourceProposalId: acceptedProposal?._id,
+    acceptedProposalAddOnSnapshots: acceptedAddOns,
     customerChargeCents: offerConsent ? offer.snapshot.totalCents : proposalPrice?.snapshot.totalCents,
     customerPricingStatus: validated.commercialAccountId ? undefined : offer ? (offerConsent ? "accepted" : "awaiting_acceptance") : proposalPrice ? "accepted" : "pending",
     customerPricingSource: offer ? offer.source : proposalPrice ? "accepted_proposal" : acceptedProposal ? "legacy_unknown" : undefined,
@@ -168,9 +171,10 @@ export async function createJobFromClientRequest(
     requireConfirmation: false,
     acceptanceStatus: "accepted",
     reworkCount: 0,
-    requiredAddOnSnapshots: request.requestedAddOnSnapshots?.map(
+    requiredAddOnSnapshots: (acceptedAddOns ?? request.requestedAddOnSnapshots)?.map(
       (item: any, index: number) => ({
-        snapshotId: `request:${request._id}:${index}`,
+        snapshotId: item.snapshotId ?? `request:${request._id}:${index}`,
+        sourceCompanyAddOnId: item.sourceCompanyAddOnId,
         name: item.name,
         quantity: item.quantity,
         unitLabel: item.unitLabel,

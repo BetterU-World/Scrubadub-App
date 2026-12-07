@@ -480,7 +480,7 @@ export function CleaningFormPage() {
             return (
               <div key={group.key} className="card">
                 <div className="flex items-center justify-between mb-2">
-                  <h3 className="font-medium text-sm">{section}</h3>
+                  <h3 className="font-medium text-sm">{group.items[0]?.addOn && <span>{t("addonChecklists.section", { name: group.items[0].addOn.name })}{group.items[0].addOn.quantity !== undefined ? ` ×${group.items[0].addOn.quantity} ${group.items[0].addOn.unitLabel ?? ""}` : ""} · </span>}{section}</h3>
                   <span className="text-xs text-gray-400">{done}/{items.length}</span>
                 </div>
                 <div className="space-y-1">
@@ -584,7 +584,7 @@ export function CleaningFormPage() {
             const items = group.items;
           return (
             <div key={group.key}>
-              <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-2">{section}</h2>
+              <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-2">{group.items[0]?.addOn && <span>{t("addonChecklists.section", { name: group.items[0].addOn.name })}{group.items[0].addOn.quantity !== undefined ? ` ×${group.items[0].addOn.quantity} ${group.items[0].addOn.unitLabel ?? ""}` : ""} · </span>}{section}</h2>
               <div className="space-y-2">
                 {items.map((item) => (
                   <div

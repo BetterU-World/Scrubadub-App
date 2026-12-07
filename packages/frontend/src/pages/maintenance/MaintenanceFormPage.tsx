@@ -136,7 +136,7 @@ export function MaintenanceFormPage() {
 
       {/* Checklist */}
       <div className="space-y-2 mb-6">
-        {groupExecutionSections(formItems).map(group => <section key={group.key} className="space-y-2"><h2 className="font-semibold">{group.label}</h2>{group.items.map((item) => (
+        {groupExecutionSections(formItems).map(group => <section key={group.key} className="space-y-2"><h2 className="font-semibold">{group.items[0]?.addOn && <span>{t("addonChecklists.section", { name: group.items[0].addOn.name })}{group.items[0].addOn.quantity !== undefined ? ` ×${group.items[0].addOn.quantity} ${group.items[0].addOn.unitLabel ?? ""}` : ""} · </span>}{group.label}</h2>{group.items.map((item) => (
           <div key={item._id} className="card py-3 px-4">
             <div className="flex items-center gap-3">
               <button

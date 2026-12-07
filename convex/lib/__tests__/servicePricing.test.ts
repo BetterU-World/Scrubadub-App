@@ -1,3 +1,5 @@
+import { readCapturedRequirements } from "../executionRequirements";
+import { ensureJobExecutionForm } from "../jobExecutionForm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { convexTest } from "convex-test";
 import schema from "../../schema";
@@ -186,5 +188,51 @@ describe("residential pricing foundation", () => {
     expect(await s.t.run((ctx) => resolveJobInvoiceablePricing(ctx, jobId, s.company))).toMatchObject({ reason: "add_ons_unconfirmed" });
     await s.t.mutation(offers.confirmDeliveredAddOns, { ...s.ownerAuth, jobId, expectedRevision: 2 });
     expect(await s.t.run((ctx) => resolveJobInvoiceablePricing(ctx, jobId, s.company))).toMatchObject({ ok: true, totalCents: 12000 });
+  });
+});
+
+// SEV2-04 investigation: characterize the existing protected commercial boundary.
+describe("SEV2-04 scope decision evidence", () => {
+  it.each(["confirmed", "approved"] as const)("permits detached add-on replacement on a %s job with frozen requirements/form", async status => {
+    const s = await setup();
+    await s.t.run(async ctx => {
+      const catalogId = await ctx.db.insert("companyAddOns", { companyId: s.company, name: "Oven", pricingMethod: "flat", priceCents: 2000, isActive: true, isPublic: true, displayOrder: 0, createdByUserId: s.owner, createdAt: 1, updatedAt: 1 });
+      await ctx.db.patch(s.request, { requestedAddOnSnapshots: [{ sourceCompanyAddOnId: catalogId, name: "Oven", pricingMethod: "flat", priceCents: 2000 }] });
+    });
+    const oven = await s.t.run(async ctx => (await ctx.db.get(s.request))!.requestedAddOnSnapshots![0].sourceCompanyAddOnId);
+    const windows = await s.t.run(ctx => ctx.db.insert("companyAddOns", { companyId: s.company, name: "Windows", pricingMethod: "per_unit", priceCents: 300, unitLabel: "window", isActive: true, isPublic: true, displayOrder: 1, createdByUserId: s.owner, createdAt: 1, updatedAt: 1 }));
+    for (const [id, name] of [[oven, "Oven execution task"], [windows, "Windows execution task"]] as const) await s.t.mutation(api.addOnChecklists.save, { ...s.ownerAuth, addOnId: id, expectedDefinitionId: null, expectedRevisionId: null, content: { name, purpose: "add_on", applicability: { jobTypes: ["standard"], propertyTypes: ["residential"] }, sections: [{ key: null, label: name, tasks: [{ key: null, label: name, completionRequired: true, photoRequired: true, notesAllowed: true }] }] } });
+    const { jobId } = await s.t.mutation(schedule, scheduleArgs(s));
+    const formId = await s.t.run(async ctx => {
+      const job = (await ctx.db.get(jobId))!;
+      const formId = await ensureJobExecutionForm(ctx, job, s.worker);
+      await ctx.db.patch(jobId, { status });
+      const task = (await ctx.db.query("formItems").withIndex("by_formId", q=>q.eq("formId",formId)).collect()).at(-1)!;
+      const photoStorageId=await ctx.storage.store(new Blob(["synthetic retained evidence"]));
+      await ctx.db.patch(task._id,{completed:true,photoStorageId,note:"Retained execution note",completionConfirmation:{method:"individual",confirmedById:s.worker,confirmedAt:1}}); return formId;
+    });
+    const before = await s.t.run(async ctx => ({ job: await ctx.db.get(jobId), form: await ctx.db.get(formId), items: await ctx.db.query("formItems").withIndex("by_formId", q => q.eq("formId", formId)).collect() }));
+    const first = await s.t.mutation(offers.issue, { ...s.managerAuth, jobId, expectedRevision: 0, baseChargeCents: 10000, addOns: [{ name: "Oven", amountCents: 2000 }] });
+    await s.t.mutation(offers.recordOutsideAcceptance, { ...s.managerAuth, offerId: first, expectedRevision: 1, evidenceNote: "Synthetic client acceptance" });
+    const second = await s.t.mutation(offers.issue, { ...s.managerAuth, jobId, expectedRevision: 1, baseChargeCents: 10000, addOns: [{ name: "Windows", amountCents: 3000, quantity: 10, unitLabel: "window" }] });
+    await s.t.mutation(offers.recordOutsideAcceptance, { ...s.managerAuth, offerId: second, expectedRevision: 2, evidenceNote: "Synthetic revised acceptance" });
+    await s.t.mutation(offers.confirmDeliveredAddOns, { ...s.managerAuth, jobId, expectedRevision: 2 });
+    const after = await s.t.run(async ctx => ({ job: await ctx.db.get(jobId), form: await ctx.db.get(formId), items: await ctx.db.query("formItems").withIndex("by_formId", q => q.eq("formId", formId)).collect() }));
+    expect(after.job?.customerPricingSnapshot?.addOns[0]).toMatchObject({ name: "Windows", quantity: 10 });
+    expect(after.job?.customerPricingSnapshot?.addOns[0]).not.toHaveProperty("sourceCompanyAddOnId");
+    expect(after.job?.customerAddOnsFinalizedRevision).toBe(2);
+    expect(after.job?.executionSnapshotId).toBe(before.job?.executionSnapshotId);
+    expect(after.job?.requiredAddOnSnapshots).toEqual(before.job?.requiredAddOnSnapshots);
+    expect(after.job?.requiredAddOnSnapshots?.[0].name).toBe("Oven");
+    expect(after.form).toEqual(before.form); expect(after.items).toEqual(before.items);
+    expect(after.items.some(item=>item.itemName === "Oven execution task")).toBe(true); expect(after.items.some(item=>item.itemName === "Windows execution task")).toBe(false);
+    expect(after.job?.customerChargeCents).toBe(13000);
+    if(status === "approved") expect(await s.t.run(ctx=>resolveJobInvoiceablePricing(ctx,jobId,s.company))).toMatchObject({ok:true,totalCents:13000});
+    const nextRequest=await s.t.run(ctx=>ctx.db.insert("clientRequests",{companyId:s.company,clientRelationshipId:s.relationship,originClientUserId:s.client,propertyId:s.property,source:"authenticated_client",status:"new",requesterName:"Client",requesterEmail:"price-client@test.dev",requestedService:"Standard Clean",requestedDate:"2030-01-15",propertySnapshot:{address:"1 Main St"},requestedAddOnSnapshots:[{sourceCompanyAddOnId:windows,name:"Windows",pricingMethod:"per_unit",priceCents:300,quantity:10,unitLabel:"window"}],createdAt:1}));
+    const next=await s.t.mutation(schedule,{...scheduleArgs(s),requestId:nextRequest});
+    const capture=await s.t.run(async ctx=>readCapturedRequirements(ctx,(await ctx.db.get(next.jobId))!));
+    expect(capture?.sections.some(section=>section.tasks.some(task=>task.label === "Windows execution task"))).toBe(true);
+    await expect(s.t.query(api.queries.checklistDefinitions.list, { ...s.managerAuth, purpose: "execution", state: "active", paginationOpts: { cursor: null, numItems: 1 } })).rejects.toThrow();
+    expect(await s.t.run(ctx => ctx.db.get(s.manager))).not.toHaveProperty("canManageBusinessConfiguration");
   });
 });

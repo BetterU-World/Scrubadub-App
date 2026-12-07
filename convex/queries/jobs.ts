@@ -23,7 +23,7 @@ function workerSafeJob(job: any) {
     customerAddOnsFinalizedAt: _addOnsAt, customerAddOnsFinalizedByUserId: _addOnsActor,
     property, ...safe } = job;
   const { contactName: _contactName, contactPhone: _contactPhone, contactEmail: _contactEmail, ...safeProperty } = property ?? {};
-  return { ...safe, ...(property ? { property: safeProperty } : {}), requiredAddOns: requiredAddOnSnapshots ?? operationalAddOnSnapshots(acceptedProposalAddOnSnapshots) };
+  return { ...safe, ...(property ? { property: safeProperty } : {}), requiredAddOns: (requiredAddOnSnapshots ?? operationalAddOnSnapshots(acceptedProposalAddOnSnapshots)).map((line: { snapshotId: string; name: string; quantity?: number; unitLabel?: string; executionRequirement?: "every_job" | "first_job" }) => ({ snapshotId: line.snapshotId, name: line.name, quantity: line.quantity, unitLabel: line.unitLabel, executionRequirement: line.executionRequirement })) };
 }
 
 async function isManagerPersonallyAssigned(ctx: any, job: any, userId: any) {

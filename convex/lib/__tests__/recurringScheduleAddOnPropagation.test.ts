@@ -1,3 +1,4 @@
+import { readCapturedRequirements } from "../executionRequirements";
 import { beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -123,4 +124,20 @@ describe("recurring schedule and shared-job add-on propagation", () => {
     expect(en.addOnPropagation.every_job).toBeTruthy();
     expect(es.addOnPropagation.first_job).toBeTruthy();
   });
+});
+
+describe("configured mini checklist recurring capture",()=>{
+ it("captures every/first-job operational selections after filtering and retains them after catalog edits",async()=>{
+  const s=await setup();const ids=await s.t.run(async ctx=>{
+   const result=[];for(const name of ["Recurring","First"]){const id=await ctx.db.insert("companyAddOns",{companyId:s.companyId,name,pricingMethod:"flat",priceCents:500,isActive:true,isPublic:false,displayOrder:0,createdByUserId:s.ownerId,createdAt:1,updatedAt:1});result.push(id);}const proposal=(await ctx.db.get(s.proposalId))!;await ctx.db.patch(s.proposalId,{addOnLineItems:proposal.addOnLineItems!.map((line,index)=>({...line,sourceType:"catalog" as const,sourceCompanyAddOnId:result[index]}))});return result;
+  });
+  for(const [index,id]of ids.entries())await s.t.mutation(api.addOnChecklists.save,{...s.ownerAuth,addOnId:id,expectedDefinitionId:null,expectedRevisionId:null,content:{name:"Mini "+index,purpose:"add_on",applicability:{jobTypes:["standard"],propertyTypes:["commercial"]},sections:[{key:null,label:"Mini",tasks:[{key:null,label:"Operational "+index,completionRequired:true,photoRequired:false,notesAllowed:true}]}]}});
+  const scheduleId=await createSchedule(s,[{sourceProposalLineItemId:"every",executionApplicability:"every_job"},{sourceProposalLineItemId:"first",executionApplicability:"first_job"}]);
+  await s.t.mutation(api.mutations.commercialSchedules.generateCommercialJobsFromSchedule,{...s.ownerAuth,commercialScheduleId:scheduleId,startDate:"2030-01-07",endDate:"2030-01-21"});
+  const captures=await s.t.run(async ctx=>{const jobs=await ctx.db.query("jobs").withIndex("by_commercialSchedule",q=>q.eq("commercialScheduleId",scheduleId)).collect();return Promise.all(jobs.map(async job=>({job,capture:await readCapturedRequirements(ctx,job)})));});
+  expect(captures).toHaveLength(3);expect(captures.every(row=>row.capture?.sections.some(section=>section.tasks.some(task=>task.label==="Operational 0")))).toBe(true);
+  expect(captures.filter(row=>row.capture?.sections.some(section=>section.tasks.some(task=>task.label==="Operational 1")))).toHaveLength(1);
+  await s.t.run(ctx=>ctx.db.patch(ids[0],{isActive:false,archivedAt:2}));
+  const after=await s.t.run(ctx=>readCapturedRequirements(ctx,captures[0].job));expect(after).toEqual(captures[0].capture);
+ });
 });

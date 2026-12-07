@@ -411,8 +411,7 @@ export const generateCommercialJobsFromSchedule = mutation({
       propertyId: schedule.propertyId,
       commercialAccountId: account._id,
     });
-    const preparedRequirements = serviceDates.some(date => !existingDates.has(date))
-      ? await prepareJobRequirements(ctx, { companyId: schedule.companyId, propertyId: schedule.propertyId, commercialAccountId: account._id, type: "standard" }) : undefined;
+    const preparedBySelection = new Map<string, Awaited<ReturnType<typeof prepareJobRequirements>>>();
     for (const scheduledDate of serviceDates) {
       if (existingDates.has(scheduledDate)) {
         skippedDuplicateCount += 1;
@@ -424,6 +423,9 @@ export const generateCommercialJobsFromSchedule = mutation({
         : [];
       const recurringItems = (schedule.acceptedProposalAddOnSnapshots ?? []).filter((item: any) => item.executionApplicability === "every_job");
       const jobAddOns = [...recurringItems, ...firstJobItems].map((item: any) => ({ ...item, snapshotId: crypto.randomUUID() }));
+      const selectionKey = JSON.stringify(jobAddOns.map((line: any) => [line.sourceCompanyAddOnId ?? null, line.sourceProposalLineItemId, line.name, line.quantity ?? null, line.unitLabel ?? null]));
+      let preparedRequirements = preparedBySelection.get(selectionKey);
+      if (!preparedRequirements) { preparedRequirements = await prepareJobRequirements(ctx, { companyId: schedule.companyId, propertyId: schedule.propertyId, commercialAccountId: account._id, type: "standard", acceptedProposalAddOnSnapshots: jobAddOns }); preparedBySelection.set(selectionKey, preparedRequirements); }
       const jobId = await ctx.db.insert("jobs", {
         companyId: schedule.companyId,
         clientRelationshipId: account.clientRelationshipId,
