@@ -59,6 +59,8 @@ export const updateItem = mutation({
     const form = await requireEditable(ctx, item.formId);
     const { user } = await requireAdmittedJobExecutor(ctx, args.sessionToken, form.jobId, args.userId);
 
+    if (args.note !== undefined && item.notesAllowed === false) throw new Error("Notes are not allowed for this task");
+
     if (args.photoStorageId) await consumeAttachmentUpload(ctx, args.sessionToken, { kind: "formItemPhoto", itemId: args.itemId }, args.photoStorageId, args.uploadIntentId);
     else if (args.uploadIntentId) throw new Error("Attachment file required");
 
@@ -105,7 +107,7 @@ export const markAllComplete = mutation({
 });
 
 export const confirmSection = mutation({
-  args: { formId: v.id("forms"), section: v.string(), userId: v.optional(v.id("users")), sessionToken: v.string() },
+  args: { formId: v.id("forms"), section: v.string(), sectionKey: v.optional(v.string()), userId: v.optional(v.id("users")), sessionToken: v.string() },
   returns: v.object({ completedCount: v.number() }),
   handler: async (ctx, args) => {
     const form = await requireEditable(ctx, args.formId);
@@ -118,9 +120,11 @@ export const confirmSection = mutation({
         profile.workerStatus !== "active" || profile.fastModeEligible !== true) {
       throw new Error("Fast Mode eligibility required");
     }
-    const items = await ctx.db.query("formItems")
-      .withIndex("by_formId_section", q => q.eq("formId", form._id).eq("section", args.section)).take(1001);
-    if (items.length > 1000) throw new Error("Checklist section is too large to confirm");
+    if (form.definitionRevisionId && !args.sectionKey) throw new Error("Refresh the customized checklist before confirming a section");
+    const items = args.sectionKey
+      ? await ctx.db.query("formItems").withIndex("by_formId_sectionKey", q => q.eq("formId", form._id).eq("sectionKey", args.sectionKey)).take(2001)
+      : await ctx.db.query("formItems").withIndex("by_formId_section", q => q.eq("formId", form._id).eq("section", args.section)).take(1001);
+    if (items.length > (args.sectionKey ? 2000 : 1000)) throw new Error("Checklist section is too large to confirm");
     if (!items.length) throw new Error("Checklist section not found");
     const unfinished = items.filter(item => !item.completed);
     const confirmedAt = Date.now();
@@ -133,7 +137,7 @@ export const confirmSection = mutation({
       companyId: job.companyId, userId: user._id, action: "confirm_checklist_section",
       entityType: "form", entityId: form._id,
       details: JSON.stringify({ method: "section", jobId: job._id, formId: form._id,
-        section: args.section, confirmedAt, completedCount: unfinished.length }),
+        section: items[0].section, ...(args.sectionKey ? { sectionKey: args.sectionKey } : {}), confirmedAt, completedCount: unfinished.length }),
     });
     return { completedCount: unfinished.length };
   },

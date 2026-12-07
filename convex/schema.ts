@@ -1247,6 +1247,8 @@ export default defineSchema({
     .index("by_commercialSchedule", ["commercialScheduleId"]),
 
   forms: defineTable({
+    definitionId: v.optional(v.id("checklistDefinitions")),
+    definitionRevisionId: v.optional(v.id("checklistRevisions")),
     jobId: v.id("jobs"),
     companyId: v.id("companies"),
     cleanerId: v.id("users"),
@@ -1270,6 +1272,9 @@ export default defineSchema({
     .index("by_cleanerId", ["cleanerId"]),
 
   formItems: defineTable({
+    sectionKey: v.optional(v.string()), taskKey: v.optional(v.string()),
+    instructions: v.optional(v.string()), completionRequired: v.optional(v.boolean()),
+    photoRequired: v.optional(v.boolean()), notesAllowed: v.optional(v.boolean()),
     completionConfirmation: v.optional(v.object({
       method: v.union(v.literal("individual"), v.literal("section")),
       confirmedById: v.id("users"),
@@ -1285,7 +1290,8 @@ export default defineSchema({
     order: v.number(),
   })
     .index("by_formId", ["formId"])
-    .index("by_formId_section", ["formId", "section"]),
+    .index("by_formId_section", ["formId", "section"])
+    .index("by_formId_sectionKey", ["formId", "sectionKey"]),
 
   redFlags: defineTable({
     companyId: v.id("companies"),

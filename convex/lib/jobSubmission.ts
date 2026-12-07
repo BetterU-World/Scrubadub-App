@@ -9,6 +9,7 @@ import { resolveOperationalEmailIdentity } from "./operationalEmailIdentity";
 import { canSubmitFinalJob } from "./teams";
 import { completionOwners } from "./jobReviewRecipients";
 import { ensureOperationalEmail } from "./operationalEmailQueue";
+import { taskNeedsCompletion } from "./checklistTaskPolicies";
 
 type SubmissionArgs = {
   job: Doc<"jobs">;
@@ -62,11 +63,17 @@ export async function submitJobExecution(ctx: MutationCtx, args: SubmissionArgs)
     .query("formItems")
     .withIndex("by_formId", (q) => q.eq("formId", form._id))
     .collect();
-  const incomplete = items.filter((item) => !item.completed);
+  const incomplete = items.filter(taskNeedsCompletion);
   if (incomplete.length > 0) {
     throw new Error(
-      `Cannot submit: ${incomplete.length} item(s) not completed. All checklist items must be marked before submission.`,
+      `Cannot submit: ${incomplete.length} item(s) not completed. Required checklist items must be marked before submission.`,
     );
+  }
+
+  for (const item of items) {
+    if (item.photoRequired && (!item.photoStorageId || !await ctx.db.system.get("_storage", item.photoStorageId))) {
+      throw new Error("Cannot submit: required task photo evidence is missing");
+    }
   }
 
   if (job.inventoryChecklist?.length) {

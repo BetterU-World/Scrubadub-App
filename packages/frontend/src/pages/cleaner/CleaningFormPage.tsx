@@ -1,3 +1,5 @@
+import { groupExecutionSections, taskNeedsCompletion, taskNeedsPhoto } from "../../../../../convex/lib/checklistTaskPolicies";
+import { TaskRequirementDetails } from "@/components/checklists/TaskRequirementDetails";
 import { useWorkspaceRestriction } from "@/components/shared/RestrictedWorkspace";
 import { SharedWorkNotice } from "@/components/SharedWorkNotice";
 import { useAttachmentUpload } from "@/hooks/useAttachmentUpload";
@@ -26,35 +28,6 @@ import {
   Zap,
   ImagePlus,
 } from "lucide-react";
-
-const SECTIONS = [
-  "General Property Check",
-  "Bathroom Gold Standard",
-  "Kitchen Gold Standard",
-  "Living Area / Bedroom",
-  "Floors (Final Step)",
-  "Exterior / Patio (if applicable)",
-  "Final Walkthrough (Client Perspective)",
-];
-
-/**
- * Derive unique section names from formItems in their original insertion order.
- * Falls back to the hardcoded SECTIONS for backward compatibility if no items loaded yet.
- */
-function getSectionsFromItems(
-  items: Array<{ section: string }> | undefined
-): string[] {
-  if (!items || items.length === 0) return SECTIONS;
-  const seen = new Set<string>();
-  const result: string[] = [];
-  for (const item of items) {
-    if (!seen.has(item.section)) {
-      seen.add(item.section);
-      result.push(item.section);
-    }
-  }
-  return result;
-}
 
 // Inline keyframes for micro-win animations
 const animationStyles = `
@@ -158,6 +131,7 @@ export function CleaningFormPage() {
 
   // Photo upload state
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [taskUploads, setTaskUploads] = useState(0);
 
   // Signature canvas
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -290,8 +264,11 @@ export function CleaningFormPage() {
   const photoCount = (form as any).photoStorageIds?.length ?? 0;
   const remainingInventory = (job.inventoryChecklist ?? []).filter((item: any) => item.required && !item.status).length;
   const canSubmit = job.canCurrentUserSubmit === true;
-  const submissionBlocked = !canSubmit || completedItems !== totalItems || remainingInventory > 0 ||
-    !roster.selected.length || uploadingPhoto;
+  const remainingCompletion = formItems.filter(taskNeedsCompletion).length;
+  const remainingPhotos = formItems.filter(taskNeedsPhoto).length;
+  const evidenceUploading = uploadingPhoto || taskUploads > 0;
+  const submissionBlocked = !canSubmit || remainingCompletion > 0 || remainingPhotos > 0 || remainingInventory > 0 ||
+    !roster.selected.length || evidenceUploading;
 
   if (job.status === "submitted" || job.status === "approved") {
     return <div className="card space-y-3" role="status">
@@ -496,11 +473,12 @@ export function CleaningFormPage() {
           </div>
 
           {/* Section by section review */}
-          {getSectionsFromItems(formItems).map((section) => {
-            const items = formItems.filter((i) => i.section === section);
+          {groupExecutionSections(formItems).map((group) => {
+            const section = group.label;
+            const items = group.items;
             const done = items.filter((i) => i.completed).length;
             return (
-              <div key={section} className="card">
+              <div key={group.key} className="card">
                 <div className="flex items-center justify-between mb-2">
                   <h3 className="font-medium text-sm">{section}</h3>
                   <span className="text-xs text-gray-400">{done}/{items.length}</span>
@@ -519,8 +497,8 @@ export function CleaningFormPage() {
           })}
 
           <CleanerSubmissionReview jobId={job._id} canSubmit={canSubmit}
-            remainingItems={totalItems - completedItems} remainingInventory={remainingInventory}
-            paused={job.currentPauseStartedAt !== undefined} uploading={uploadingPhoto}
+            remainingItems={remainingCompletion} remainingPhotos={remainingPhotos} remainingInventory={remainingInventory}
+            paused={job.currentPauseStartedAt !== undefined} uploading={evidenceUploading}
             pending={submitting} error={submissionError} roster={roster} onSubmit={handleSubmit} />
         </div>
       </div>
@@ -601,10 +579,11 @@ export function CleaningFormPage() {
 
       {/* All sections — single scroll */}
       <div className="space-y-6">
-        {getSectionsFromItems(formItems).map((section) => {
-          const items = formItems.filter((i) => i.section === section);
+        {groupExecutionSections(formItems).map((group) => {
+            const section = group.label;
+            const items = group.items;
           return (
-            <div key={section}>
+            <div key={group.key}>
               <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-2">{section}</h2>
               <div className="space-y-2">
                 {items.map((item) => (
@@ -614,6 +593,7 @@ export function CleaningFormPage() {
                   >
                     <div className="flex items-center gap-3">
                       <button
+                        aria-label={item.itemName} aria-pressed={item.completed}
                         onClick={() => handleToggleItem(item._id, item.completed)}
                         className={`w-6 h-6 rounded-md border-2 flex items-center justify-center flex-shrink-0 transition-all ${
                           item.completed
@@ -624,13 +604,14 @@ export function CleaningFormPage() {
                         {item.completed && <Check className="w-4 h-4" />}
                       </button>
 
-                      <span className={`flex-1 text-sm ${item.completed ? "text-gray-700" : "text-gray-500"}`}>
+                      <span className={`min-w-0 flex-1 break-words text-sm ${item.completed ? "text-gray-700" : "text-gray-500"}`}>
                         {item.itemName}
                       </span>
 
                       <div className="flex items-center gap-1">
                         {/* Note button */}
                         <button
+                          disabled={item.notesAllowed === false} aria-label={t("checklists.addNote")}
                           onClick={() => { setShowNoteFor(item._id); setNoteText(item.note ?? ""); }}
                           className={`p-1.5 rounded ${item.note ? "text-blue-500" : "text-gray-300 hover:text-gray-500"}`}
                         >
@@ -647,6 +628,7 @@ export function CleaningFormPage() {
                       </div>
                     </div>
 
+                    <TaskRequirementDetails item={item} onPendingChange={pending => setTaskUploads(count => Math.max(0, count + (pending ? 1 : -1)))} />
                     {item.note && (
                       <p className="text-xs text-gray-500 mt-1 ml-9">{item.note}</p>
                     )}
@@ -654,7 +636,7 @@ export function CleaningFormPage() {
                 ))}
               </div>
               {fastMode && fastModeEligible === true && <FastModeSectionButton
-                formId={form._id} section={section} complete={items.every(item => item.completed)} />}
+                formId={form._id} section={section} sectionKey={group.sectionKey} remainingPhotos={items.filter(taskNeedsPhoto).length} complete={items.every(item => item.completed)} />}
             </div>
           );
         })}

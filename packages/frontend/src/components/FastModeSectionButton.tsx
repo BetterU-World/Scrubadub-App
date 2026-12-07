@@ -6,8 +6,8 @@ import type { Id } from "../../../../convex/_generated/dataModel";
 import { getStaffSessionToken, useAuth } from "@/hooks/useAuth";
 import { AsyncButton } from "./ui/AsyncButton";
 
-export function FastModeSectionButton({ formId, section, complete }: {
-  formId: Id<"forms">; section: string; complete: boolean;
+export function FastModeSectionButton({ formId, section, sectionKey, complete, remainingPhotos = 0 }: {
+  formId: Id<"forms">; section: string; sectionKey?: string; complete: boolean; remainingPhotos?: number;
 }) {
   const { user } = useAuth();
   const { t } = useTranslation();
@@ -20,7 +20,7 @@ export function FastModeSectionButton({ formId, section, complete }: {
     if (inFlight.current || complete || !user) return;
     inFlight.current = true; setPending(true); setError(""); setMessage("");
     try {
-      await confirm({ formId, section, userId: user._id, sessionToken: getStaffSessionToken() });
+      await confirm({ formId, section, ...(sectionKey ? { sectionKey } : {}), userId: user._id, sessionToken: getStaffSessionToken() });
       setMessage(t("fastMode.confirmed", { section }));
     } catch (err) {
       setError(t(err instanceof Error && err.message.includes("Fast Mode eligibility required")
@@ -33,6 +33,7 @@ export function FastModeSectionButton({ formId, section, complete }: {
       {t(complete ? "fastMode.sectionComplete" : "fastMode.confirmSection", { section })}
     </AsyncButton>
     {message && <p role="status" className="text-sm text-green-700">{message}</p>}
+    {remainingPhotos > 0 && <p role="status" className="text-sm text-amber-800">{t("checklists.photosRemaining", { count: remainingPhotos })}</p>}
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
   </div>;
 }

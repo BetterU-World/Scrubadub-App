@@ -1,0 +1,101 @@
+// Browser-only synthetic data. Backend authorization and transactions are tested
+// independently in convex/lib/__tests__/checklistExecution.test.ts.
+import { useState, useSyncExternalStore } from "react";
+import { getFunctionName } from "convex/server";
+import { CHECKLIST_STARTERS } from "../../../convex/lib/checklistStarters";
+import { validateChecklistEdit } from "../../../convex/lib/checklistDefinitionValidation";
+let version = 0;
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+const notify = () => { version++; listeners.forEach(listener => listener()); };
+const content = {
+  name: "Harbor team standard", purpose: "execution", applicability: { jobTypes: ["standard"], propertyTypes: ["residential", "office"] },
+  sections: [{ key: null, label: "Kitchen", tasks: [
+    { key: null, label: "Wipe kitchen countertops", instructions: "Use the approved non-abrasive cleaner. Check the corners and backsplash.", completionRequired: true, photoRequired: false, notesAllowed: true },
+    { key: null, label: "Photograph the finished kitchen", completionRequired: true, photoRequired: true, notesAllowed: true },
+    { key: null, label: "Extra polish when time allows", completionRequired: false, photoRequired: false, notesAllowed: false },
+  ] }, { key: null, label: "Kitchen", tasks: [{ key: null, label: "Check the pantry door", completionRequired: true, photoRequired: false, notesAllowed: true }] }],
+};
+const definitions: any[] = [];
+const revisions = new Map<string, any>();
+const defaults: any[] = [];
+function insert(value: any, starter?: any) {
+  const normalized = validateChecklistEdit(value);
+  const id = crypto.randomUUID(), revisionId = crypto.randomUUID();
+  const definition = { _id: id, ...normalized, sections: undefined, state: "active", currentRevisionId: revisionId, starter };
+  definitions.push(definition); revisions.set(revisionId, { ...normalized, _id: revisionId, definitionId: id, number: 1 });
+  return { definitionId: id, revisionId };
+}
+insert(content);
+for (let index = 0; index < 22; index++) insert({ ...content, name: `Team standard ${index + 1}` });
+const job = { _id: "job", companyId: "company", status: "in_progress", type: "standard", propertyId: "property", canCurrentUserExecute: true, canCurrentUserSubmit: true, inventoryChecklist: [], scheduledDate: "2030-01-01", durationMinutes: 60 };
+const items: any[] = revisions.get(definitions[0].currentRevisionId).sections.flatMap((section: any) => section.tasks.map((task: any) => ({
+  _id: crypto.randomUUID(), formId: "form", section: section.label, sectionKey: section.key, itemName: task.label, taskKey: task.key,
+  ...task, completed: false, isRedFlag: false,
+})));
+export function useQuery(reference: any, args: any) {
+  useSyncExternalStore(subscribe, () => version);
+  if (args === "skip") return undefined;
+  switch (getFunctionName(reference)) {
+    case "queries/checklistDefinitions:listStarters": return CHECKLIST_STARTERS;
+    case "queries/checklistDefinitions:starterCopies": return definitions.filter(item => item.starter).map(definition => ({ starterKey: definition.starter.key, definition }));
+    case "queries/checklistDefinitions:listDefaults": return defaults.map(item => ({ ...item, name: definitions.find(row => row._id === item.definitionId)?.name, status: "valid" }));
+    case "queries/checklistDefinitions:get": { const definition = definitions.find(item => item._id === args.definitionId); return { definition, revision: revisions.get(definition.currentRevisionId) }; }
+    case "queries/jobs:get": return job;
+    case "queries/forms:getByJob": return { _id: "form", status: "in_progress" };
+    case "queries/forms:getItems": return items;
+    case "queries/forms:fastModeEligibility": return true;
+    case "workerCompensation:submissionCandidates": return [{ userId: "worker", displayName: "Alex — assigned worker" }];
+    default: return undefined;
+  }
+}
+export function usePaginatedQuery(reference: any, args: any, options: any) {
+  useSyncExternalStore(subscribe, () => version);
+  const [count, setCount] = useState(options.initialNumItems);
+  if (args === "skip") return { results: [], status: "Exhausted", loadMore: () => {} };
+  const candidateQuery = getFunctionName(reference) === "queries/checklistDefinitions:defaultCandidates";
+  const rows = definitions.filter(item => candidateQuery
+    ? item.state === "active" && item.purpose === "execution" && item.applicability.jobTypes.includes(args.jobType) && item.applicability.propertyTypes.includes(args.propertyType) && item.name.toLowerCase().includes(args.search.toLowerCase())
+    : item.state === args.state).reverse();
+  return { results: rows.slice(0, count), status: rows.length > count ? "CanLoadMore" : "Exhausted", loadMore: (size: number) => { (window as any).qaLoadMore = true; setCount(count + size); } };
+}
+const mutations = new Map<string, (args: any) => Promise<any>>();
+export function useMutation(reference: any) {
+  const name = getFunctionName(reference);
+  if (!mutations.has(name)) mutations.set(name, async args => {
+    let result: any = null;
+    if (name.endsWith(":activateStarter")) {
+      const starter = CHECKLIST_STARTERS.find(item => item.key === args.starterKey)!;
+      const old = definitions.find(item => item.starter?.key === starter.key);
+      result = old ? { definitionId: old._id, revisionId: old.currentRevisionId } : insert(starter.content, { key: starter.key, version: starter.version });
+    } else if (name.endsWith(":create")) { result = insert(args.content); (window as any).qaCreated = args; }
+    else if (name.endsWith(":publishRevision")) {
+      const row = definitions.find(item => item._id === args.definitionId);
+      if ((window as any).qaConflict) {
+        (window as any).qaConflict = false;
+        const revisionId = crypto.randomUUID();
+        const latest = { ...revisions.get(row.currentRevisionId), _id: revisionId, name: "Latest from another manager" };
+        revisions.set(revisionId, latest); Object.assign(row, { currentRevisionId: revisionId, name: latest.name });
+        notify(); throw Error("Checklist revision changed");
+      }
+      if (args.expectedRevisionId !== row.currentRevisionId) throw Error("Checklist revision changed");
+      const revision = validateChecklistEdit(args.content, revisions.get(row.currentRevisionId));
+      const revisionId = crypto.randomUUID(); revisions.set(revisionId, { ...revision, _id: revisionId, definitionId: row._id });
+      Object.assign(row, { name: revision.name, applicability: revision.applicability, currentRevisionId: revisionId });
+      (window as any).qaSaved = args; result = { definitionId: row._id, revisionId };
+    } else if (name.endsWith(":setDefault")) {
+      const index = defaults.findIndex(item => item.jobType === args.jobType && item.propertyType === args.propertyType);
+      if (index >= 0) defaults.splice(index, 1);
+      if (args.definitionId) defaults.push(args);
+      (window as any).qaDefault = args;
+    } else if (name.endsWith(":archive") || name.endsWith(":restore")) definitions.find(item => item._id === args.definitionId).state = name.endsWith(":archive") ? "archived" : "active";
+    else if (name.endsWith(":duplicate")) { const original = revisions.get(args.sourceRevisionId); result = insert({ ...original, name: args.name, sections: original.sections.map((section: any) => ({ ...section, key: null, tasks: section.tasks.map((task: any) => ({ ...task, key: null })) })) }); }
+    else if (name === "mutations/forms:confirmSection") {
+      items.filter(item => item.sectionKey === args.sectionKey).forEach(item => { item.completed = true; item.completionConfirmation = { method: "section", confirmedById: "worker", confirmedAt: Date.now() }; });
+      (window as any).qaConfirmed = args;
+    } else if (name === "mutations/forms:updateItem") Object.assign(items.find(item => item._id === args.itemId), args);
+    else if (name === "attachmentUploads:begin") result = { uploadUrl: `${location.origin}/fixture-upload`, intentId: "intent", contentType: "image/jpeg" };
+    notify(); return result;
+  });
+  return mutations.get(name)!;
+}

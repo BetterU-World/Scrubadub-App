@@ -1,6 +1,7 @@
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
-import { checklistEdit, checklistWriteResult } from "../lib/checklistDefinitionModel";
+import { checklistEdit, checklistWriteResult, checklistJobType, checklistPropertyType } from "../lib/checklistDefinitionModel";
+import { defaultCompatibility } from "../lib/checklistDefaultResolution";
 import { copyChecklistContent, validateChecklistEdit } from "../lib/checklistDefinitionValidation";
 import { currentChecklistRevision, insertChecklist, ownedChecklist, ownedChecklistRevision, requireChecklistManager } from "../lib/checklistDefinitions";
 import { CHECKLIST_STARTERS } from "../lib/checklistStarters";
@@ -8,6 +9,32 @@ import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { logAudit } from "../lib/helpers";
 
 const authArgs = { sessionToken: v.string(), userId: v.optional(v.id("users")) };
+
+export const setDefault = mutation({
+  args: { ...authArgs, jobType: checklistJobType, propertyType: checklistPropertyType, definitionId: v.union(v.id("checklistDefinitions"), v.null()) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const user = await requireChecklistManager(ctx, args.sessionToken, args.userId);
+    await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
+    if (args.definitionId) {
+      const definition = await ownedChecklist(ctx, user.companyId, args.definitionId);
+      if (defaultCompatibility(definition, args.jobType, args.propertyType) !== "valid") throw new Error("Choose an active, applicable execution checklist");
+      await currentChecklistRevision(ctx, definition);
+    }
+    const existing = await ctx.db.query("checklistDefaults").withIndex("by_companyId_jobType_propertyType", q =>
+      q.eq("companyId", user.companyId).eq("jobType", args.jobType).eq("propertyType", args.propertyType)).unique();
+    if (args.definitionId) {
+      const fields = { companyId: user.companyId, jobType: args.jobType, propertyType: args.propertyType,
+        definitionId: args.definitionId, updatedByUserId: user._id, updatedAt: Date.now() };
+      if (existing) await ctx.db.patch(existing._id, fields);
+      else await ctx.db.insert("checklistDefaults", fields);
+    } else if (existing) await ctx.db.delete(existing._id);
+    await logAudit(ctx, { companyId: user.companyId, userId: user._id, action: "select_checklist_default",
+      entityType: "checklist_default", entityId: `${args.jobType}:${args.propertyType}`,
+      details: JSON.stringify({ definitionId: args.definitionId }) });
+    return null;
+  },
+});
 
 export const create = mutation({
   args: { ...authArgs, content: checklistEdit }, returns: checklistWriteResult,

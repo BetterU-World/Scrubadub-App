@@ -79,12 +79,15 @@ describe("versioned checklist configuration authorization", () => {
       ["duplicate", { sourceDefinitionId: initial.definitionId, sourceRevisionId: initial.revisionId, name: "Copy" }],
       ["archive", { definitionId: initial.definitionId }], ["restore", { definitionId: initial.definitionId }],
       ["activateStarter", { starterKey: CHECKLIST_STARTERS[0].key }],
+      ["setDefault", { definitionId: initial.definitionId, jobType: "standard", propertyType: "office" }],
     ] as const;
     for (const [method, args] of writes) await expect(s.t.mutation(mutation(method), { ...auth, ...args })).rejects.toThrow();
     for (const [method, args] of [
       ["list", { paginationOpts: page }], ["get", { definitionId: initial.definitionId }],
       ["getRevision", { definitionId: initial.definitionId, revisionId: initial.revisionId }],
       ["listRevisions", { definitionId: initial.definitionId, paginationOpts: page }], ["listStarters", {}],
+      ["listDefaults", {}], ["starterCopies", {}],
+      ["defaultCandidates", { jobType: "standard", propertyType: "office", search: "", paginationOpts: page }],
     ] as const) await expect(s.t.query(query(method), { ...auth, ...args })).rejects.toThrow();
   });
 
