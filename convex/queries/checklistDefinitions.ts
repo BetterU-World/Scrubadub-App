@@ -25,9 +25,9 @@ export const defaultCandidates = query({
     if (search.length > 200) throw new Error("Checklist search exceeds 200 characters");
     const result = search
       ? await ctx.db.query("checklistDefinitions").withSearchIndex("search_name", q =>
-        q.search("name", search).eq("companyId", user.companyId).eq("purpose", "execution").eq("state", "active")).paginate(args.paginationOpts)
-      : await ctx.db.query("checklistDefinitions").withIndex("by_companyId_purpose_state", q =>
-        q.eq("companyId", user.companyId).eq("purpose", "execution").eq("state", "active")).order("desc").paginate(args.paginationOpts);
+        q.search("name", search).eq("companyId", user.companyId).eq("scopePropertyId", undefined).eq("purpose", "execution").eq("state", "active")).paginate(args.paginationOpts)
+      : await ctx.db.query("checklistDefinitions").withIndex("by_companyId_scopePropertyId_purpose_state", q =>
+        q.eq("companyId", user.companyId).eq("scopePropertyId", undefined).eq("purpose", "execution").eq("state", "active")).order("desc").paginate(args.paginationOpts);
     return { isDone: result.isDone, continueCursor: result.continueCursor,
       page: result.page.filter(definition => definition.currentRevisionId && defaultCompatibility(definition, args.jobType, args.propertyType) === "valid")
         .map(definition => ({ _id: definition._id, name: definition.name })) };
@@ -70,12 +70,12 @@ export const list = query({
     const user = await requireChecklistManager(ctx, args.sessionToken, args.userId);
     if (!Number.isInteger(args.paginationOpts.numItems) || args.paginationOpts.numItems < 1 || args.paginationOpts.numItems > 100) throw new Error("Checklist page size must be 1–100");
     const records = args.purpose
-      ? ctx.db.query("checklistDefinitions").withIndex("by_companyId_purpose_state", q => {
-        const scoped = q.eq("companyId", user.companyId).eq("purpose", args.purpose!);
+      ? ctx.db.query("checklistDefinitions").withIndex("by_companyId_scopePropertyId_purpose_state", q => {
+        const scoped = q.eq("companyId", user.companyId).eq("scopePropertyId", undefined).eq("purpose", args.purpose!);
         return args.state ? scoped.eq("state", args.state) : scoped;
       })
-      : ctx.db.query("checklistDefinitions").withIndex("by_companyId_state", q =>
-        args.state ? q.eq("companyId", user.companyId).eq("state", args.state) : q.eq("companyId", user.companyId));
+      : ctx.db.query("checklistDefinitions").withIndex("by_companyId_scopePropertyId_state", q =>
+        args.state ? q.eq("companyId", user.companyId).eq("scopePropertyId", undefined).eq("state", args.state) : q.eq("companyId", user.companyId).eq("scopePropertyId", undefined));
     const result = await records.order("desc").paginate(args.paginationOpts);
     return { page: result.page, isDone: result.isDone, continueCursor: result.continueCursor };
   },

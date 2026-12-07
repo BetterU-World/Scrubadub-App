@@ -63,6 +63,9 @@ describe("recurring schedule and shared-job add-on propagation", () => {
 
     await s.t.mutation(api.mutations.commercialSchedules.generateCommercialJobsFromSchedule, { ...s.ownerAuth, commercialScheduleId: scheduleId, startDate: "2030-01-14", endDate: "2030-01-21" });
     let jobs: any[] = await s.t.run((ctx) => ctx.db.query("jobs").withIndex("by_commercialSchedule", (q) => q.eq("commercialScheduleId", scheduleId)).collect());
+    expect(jobs.every(job => job.executionSnapshotId)).toBe(true);
+    const snapshots = await s.t.run(ctx => Promise.all(jobs.map(job => ctx.db.get(job.executionSnapshotId))));
+    expect(snapshots.every(snapshot => snapshot?.source === "system")).toBe(true);
     expect(jobs).toHaveLength(2);
     expect(jobs.every((job) => job.acceptedProposalAddOnSnapshots.map((item: any) => item.name).join() === "Restock soap")).toBe(true);
 

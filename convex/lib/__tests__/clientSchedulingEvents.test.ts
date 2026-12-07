@@ -48,6 +48,8 @@ describe("client scheduling communications", () => {
     const s = await setup(); expect((await s.detail()).request.status).toBe("submitted"); expect(await s.events()).toHaveLength(0);
     await s.t.mutation(api.mutations.clientRequests.createAuthenticatedClientRequest, s.createArgs);
     const result = await Promise.all([s.confirm(), s.confirm(), s.confirm()]); expect(new Set(result.map(r => r.jobId)).size).toBe(1);
+    const capturedJob = await s.t.run(ctx => ctx.db.get(result[0].jobId));
+    expect(capturedJob?.executionSnapshotId).toBeDefined();
     expect(await s.events()).toHaveLength(1); expect((await s.detail()).request.schedulingEvents[0]).toMatchObject({ kind: "service_confirmed", timezone: "America/New_York", after: { scheduledDate: "2030-01-03", startTime: "09:00", durationMinutes: 90 } });
     await s.confirm(); expect(await s.events()).toHaveLength(1);
     const json = JSON.stringify((await s.services()).schedulingUpdates); expect(json).not.toContain("PRIVATE ACCESS"); expect(json).not.toContain("clientUserId"); expect(json).not.toContain("pay");

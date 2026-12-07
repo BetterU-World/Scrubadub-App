@@ -4,6 +4,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { getFormTemplate } from "./constants";
 import { isPropertyConditionSection, jobRequiresPropertyConditionCheck } from "./propertyConditionRequirements";
 import { resolveChecklistDefault } from "./checklistDefaultResolution";
+import { readCapturedRequirements } from "./executionRequirements";
 
 /** Ensures every execution path shares one canonical job form and checklist. */
 export async function ensureJobExecutionForm(
@@ -23,9 +24,27 @@ export async function ensureJobExecutionForm(
     return existing._id;
   }
 
+  const captured = await readCapturedRequirements(ctx, job);
+  if (captured) {
+    const formId = await ctx.db.insert("forms", {
+      jobId: job._id, companyId: job.companyId, cleanerId: executorId, status: "in_progress",
+      executionSnapshotId: captured.snapshot._id,
+      ...(captured.snapshot.revisionId ? { definitionId: captured.snapshot.definitionId, definitionRevisionId: captured.snapshot.revisionId } : {}),
+    });
+    let order = 0;
+    for (const section of captured.sections) {
+      if (section.propertyConditionCheck && !captured.snapshot.requiresPropertyConditionCheck) continue;
+      for (const task of section.tasks) await ctx.db.insert("formItems", {
+        formId, section: section.label, sectionKey: section.key, itemName: task.label, taskKey: task.key,
+        instructions: task.instructions, completionRequired: task.completionRequired, photoRequired: task.photoRequired, notesAllowed: task.notesAllowed,
+        completed: false, isRedFlag: false, order: order++,
+      });
+    }
+    return formId;
+  }
   const property = job.propertyId ? await ctx.db.get(job.propertyId) : null;
-  // Transitional: resolve only at first materialization. Shared and propertyless
-  // jobs retain the established fallback until SEV2-02 defines their scope transfer.
+  // Legacy jobs only: preserve SEV2-01B first-materialization selection and its
+  // shared/propertyless fallback. Never fabricate a historical snapshot.
   const binding = !job.sharedFromJobId && property?.companyId === job.companyId
     ? await ctx.db.query("checklistDefaults").withIndex("by_companyId_jobType_propertyType", q =>
       q.eq("companyId", job.companyId).eq("jobType", job.type).eq("propertyType", property.type)).unique()

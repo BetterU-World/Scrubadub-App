@@ -11,6 +11,7 @@ export function defaultCompatibility(definition: Doc<"checklistDefinitions">, jo
 export async function resolveChecklistDefault(ctx: QueryCtx | MutationCtx, binding: Doc<"checklistDefaults">) {
   const definition = await ctx.db.get(binding.definitionId);
   if (!definition || definition.companyId !== binding.companyId) return { status: "unavailable" as const, definition: null, revision: null };
+  if (definition.scopePropertyId) return { status: "incompatible" as const, definition, revision: null };
   const status = defaultCompatibility(definition, binding.jobType, binding.propertyType);
   if (status !== "valid") return { status, definition, revision: null };
   const revision = definition.currentRevisionId ? await ctx.db.get(definition.currentRevisionId) : null;

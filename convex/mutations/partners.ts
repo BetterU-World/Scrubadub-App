@@ -1,3 +1,4 @@
+import { captureJobRequirements } from "../lib/executionRequirements";
 import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import type { Id } from "../_generated/dataModel";
 import { mutation } from "../_generated/server";
@@ -522,6 +523,8 @@ export const shareJob = mutation({
       propertySnapshot,
       requiresPropertyConditionCheck: job.requiresPropertyConditionCheck ?? true,
     });
+
+    await captureJobRequirements(ctx, copiedJobId, { actorId: owner._id, sharedSource: job });
 
     // Create the sharedJobs record
     const sharedJobId = await ctx.db.insert("sharedJobs", {

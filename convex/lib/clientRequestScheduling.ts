@@ -1,3 +1,4 @@
+import { captureJobRequirements } from "./executionRequirements";
 import { requireSubscriptionOperation } from "./subscriptionOperations";
 import { recordClientSchedulingEvent } from "./clientSchedulingEvents";
 import { logAudit } from "./helpers";
@@ -176,6 +177,7 @@ export async function createJobFromClientRequest(
       }),
     ),
   });
+  await captureJobRequirements(ctx, jobId, { actorId: audit.userId });
   if (offer) await ctx.db.patch(offer._id, { jobId });
   await ctx.db.patch(request._id, {
     status: "converted",

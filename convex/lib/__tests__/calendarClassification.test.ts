@@ -77,6 +77,9 @@ describe("conservative iCal classification", () => {
   it("creates a job only after an authorized guest decision and never duplicates it", async () => {
     const s = await setup(); await s.run(); const args = await s.decisionArgs();
     expect(await s.t.mutation(api.mutations.calendarSync.confirmEventClassification, args)).toMatchObject({ outcome: "created", manualJobReviewRequired: false });
+    const createdJob = (await s.jobs())[0];
+    expect(createdJob.executionSnapshotId).toBeDefined();
+    expect(await s.t.run(ctx => ctx.db.get(createdJob.executionSnapshotId!))).toMatchObject({ source: "system", jobType: "turnover", propertyType: "residential" });
     const row = (await s.reservation())!;
     expect(row.classification).toMatchObject({ kind: "guest_reservation", source: "owner", ownerDecision: { actorId: s.users.owner, eventVersion: row.eventVersion } });
     await expect(s.t.mutation(api.mutations.calendarSync.confirmEventClassification, args)).rejects.toThrow("changed");

@@ -1,5 +1,7 @@
 # SEV2-01A/B — checklist definitions, library and execution
 
+SEV2-02A follow-up: [property standards and creation-time snapshots](service-execution-v2-property-standards-snapshots.md) records the new backend contracts, complete creation-path matrix, transfer/refresh limits and SEV2-02B starting point. The transitional SEV2-01B behavior below remains the historical implementation record and legacy-job path.
+
 Base: remote main `49785b934c3ccf7eeb5cf7d4ae10b27a60db9c43`.
 
 ## SEV2-01A boundary

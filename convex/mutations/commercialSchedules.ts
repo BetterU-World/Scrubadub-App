@@ -1,3 +1,4 @@
+import { captureJobRequirements, prepareJobRequirements } from "../lib/executionRequirements";
 import { reliabilityEnforced } from "../lib/subscriptionEligibility";
 import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation } from "../_generated/server";
@@ -410,6 +411,8 @@ export const generateCommercialJobsFromSchedule = mutation({
       propertyId: schedule.propertyId,
       commercialAccountId: account._id,
     });
+    const preparedRequirements = serviceDates.some(date => !existingDates.has(date))
+      ? await prepareJobRequirements(ctx, { companyId: schedule.companyId, propertyId: schedule.propertyId, commercialAccountId: account._id, type: "standard" }) : undefined;
     for (const scheduledDate of serviceDates) {
       if (existingDates.has(scheduledDate)) {
         skippedDuplicateCount += 1;
@@ -443,6 +446,7 @@ export const generateCommercialJobsFromSchedule = mutation({
         reworkCount: 0,
         acceptanceStatus: "pending",
       });
+      await captureJobRequirements(ctx, jobId, { actorId: args.userId, prepared: preparedRequirements });
       if (firstJobItems.length) {
         await ctx.db.patch(schedule._id, {
           firstJobAddOnsAppliedAt: Date.now(),

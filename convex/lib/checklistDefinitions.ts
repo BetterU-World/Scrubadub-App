@@ -28,7 +28,7 @@ export async function currentChecklistRevision(ctx: QueryCtx | MutationCtx, defi
 
 /** Only this module inserts initial revisions; there is no revision update/delete API. */
 export async function insertChecklist(ctx: MutationCtx, user: { _id: Id<"users">; companyId: Id<"companies"> },
-  content: ChecklistContent, provenance: Pick<Doc<"checklistDefinitions">, "starter" | "source"> = {}) {
+  content: ChecklistContent, provenance: Pick<Doc<"checklistDefinitions">, "starter" | "source" | "scopePropertyId" | "systemSourceDigest"> = {}) {
   const now = Date.now();
   const { sections: _sections, ...summary } = content;
   const definitionId = await ctx.db.insert("checklistDefinitions", {

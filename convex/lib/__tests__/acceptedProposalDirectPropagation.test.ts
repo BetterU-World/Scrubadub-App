@@ -74,6 +74,7 @@ describe("accepted proposal direct propagation", () => {
     const manualId = await s.t.mutation(api.mutations.jobs.create, { ...s.ownerAuth, companyId: s.companyId, propertyId: s.propertyId, cleanerIds: [], type: "standard", scheduledDate: "2030-01-09", durationMinutes: 60 });
     expect((await s.t.run((ctx) => ctx.db.get(manualId)))!.acceptedProposalAddOnSnapshots).toBeUndefined();
     const jobId = await s.t.mutation(api.mutations.jobs.create, { ...s.ownerAuth, companyId: s.companyId, propertyId: s.propertyId, cleanerIds: [], type: "standard", scheduledDate: "2030-01-10", durationMinutes: 120, proposalId: s.proposalId, clientRequestId: s.requestId });
+    expect((await s.t.run(ctx => ctx.db.get(jobId)))?.executionSnapshotId).toBeDefined();
     await s.t.run((ctx) => ctx.db.patch(jobId, { cleanerIds: [s.cleanerId] }));
     const ownerView: any = await s.t.query(api.queries.jobs.get, { ...s.ownerAuth, jobId });
     const workerView: any = await s.t.query(api.queries.jobs.get, { ...s.cleanerAuth, jobId });

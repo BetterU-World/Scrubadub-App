@@ -18,6 +18,7 @@ export const setDefault = mutation({
     await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
     if (args.definitionId) {
       const definition = await ownedChecklist(ctx, user.companyId, args.definitionId);
+      if (definition.scopePropertyId) throw new Error("Property standards cannot be company defaults");
       if (defaultCompatibility(definition, args.jobType, args.propertyType) !== "valid") throw new Error("Choose an active, applicable execution checklist");
       await currentChecklistRevision(ctx, definition);
     }
@@ -56,6 +57,11 @@ export const publishRevision = mutation({
     if (definition.currentRevisionId !== args.expectedRevisionId) throw new Error("Checklist revision changed; refresh before publishing");
     const parent = await currentChecklistRevision(ctx, definition);
     const content = validateChecklistEdit(args.content, parent);
+    if (definition.scopePropertyId) {
+      const property = await ctx.db.get(definition.scopePropertyId);
+      if (!property || property.companyId !== user.companyId || !property.active || content.purpose !== "execution" ||
+        !content.applicability.propertyTypes.includes(property.type)) throw new Error("Invalid property checklist applicability");
+    }
     const now = Date.now();
     const revisionId = await ctx.db.insert("checklistRevisions", {
       companyId: user.companyId, definitionId: definition._id, number: parent.number + 1,
