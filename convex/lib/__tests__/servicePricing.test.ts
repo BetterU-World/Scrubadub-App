@@ -236,3 +236,15 @@ describe("SEV2-04 scope decision evidence", () => {
     expect(await s.t.run(ctx => ctx.db.get(s.manager))).not.toHaveProperty("canManageBusinessConfiguration");
   });
 });
+
+describe("independent accepted operational scope",()=>{
+ it("keeps accepted-proposal mini checklists when a detached quote exists before scheduling",async()=>{
+  const s=await setup();const ids=await s.t.run(async ctx=>{const ids=[];for(const name of ["Oven","Windows"]){ids.push(await ctx.db.insert("companyAddOns",{companyId:s.company,name,pricingMethod:"flat",priceCents:2500,isActive:true,isPublic:true,displayOrder:0,createdByUserId:s.owner,createdAt:1,updatedAt:1}));}await ctx.db.patch(s.request,{requestedAddOnSnapshots:[{sourceCompanyAddOnId:ids[1],name:"Windows",pricingMethod:"flat",priceCents:2500}]});await ctx.db.insert("proposals",{companyId:s.company,clientRelationshipId:s.relationship,clientRequestId:s.request,createdByUserId:s.owner,title:"Accepted operational scope",clientName:"Client",status:"accepted",createdAt:1,updatedAt:1,addOnLineItems:[{lineItemId:"oven-line",sourceType:"catalog",sourceCompanyAddOnId:ids[0],name:"Oven",pricingMethod:"flat",unitPriceCents:2500,billingCadence:"one_time"}]});return ids;});
+  for(const [index,id] of ids.entries()) await s.t.mutation(api.addOnChecklists.save,{...s.ownerAuth,addOnId:id,expectedDefinitionId:null,expectedRevisionId:null,content:{name:index===0?"Oven":"Windows",purpose:"add_on",applicability:{jobTypes:["standard"],propertyTypes:["residential"]},sections:[{key:null,label:"Mini",tasks:[{key:null,label:index===0?"Oven operational task":"Windows operational task",completionRequired:true,photoRequired:false,notesAllowed:true}]}]}});
+  const offerId=await s.t.mutation(offers.issue,{...s.ownerAuth,requestId:s.request,expectedRevision:0,baseChargeCents:10000,addOns:[{name:"Windows",amountCents:3000,quantity:10,unitLabel:"window"}]});
+  await s.t.mutation(offers.recordOutsideAcceptance,{...s.ownerAuth,offerId,expectedRevision:1,evidenceNote:"Synthetic detached financial revision"});
+  const {jobId}=await s.t.mutation(schedule,scheduleArgs(s));const result=await s.t.run(async ctx=>{const job=(await ctx.db.get(jobId))!;return {job,capture:await readCapturedRequirements(ctx,job)};});
+  expect(result.job.customerChargeCents).toBe(13000);expect(result.job.customerPricingSource).toBe("direct_quote");
+  expect(result.job.requiredAddOnSnapshots?.[0].name).toBe("Oven");expect(result.capture?.sections.some(section=>section.tasks.some(task=>task.label==="Oven operational task"))).toBe(true);expect(JSON.stringify(result.capture)).not.toContain("Windows operational task");
+ });
+});

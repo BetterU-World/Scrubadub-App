@@ -133,12 +133,13 @@ export async function createJobFromClientRequest(
   if (offer && (offer.companyId !== request.companyId || offer.clientRelationshipId !== validated.relationship._id || offer.clientRequestId !== request._id || !["issued", "accepted"].includes(offer.status))) throw new Error("Current price offer is invalid");
   let proposalPrice: any = null;
   let acceptedProposal: any = null;
-  if (!offer && !validated.commercialAccountId) {
-    const proposals = await ctx.db.query("proposals").withIndex("by_clientRequestId", (q: any) => q.eq("clientRequestId", request._id)).collect();
+  { // Resolve operational selections independently of detached financial offers.
+    const proposals = await ctx.db.query("proposals").withIndex("by_clientRequestId", (q: any) => q.eq("clientRequestId", request._id)).take(101);
+    if (proposals.length > 100) throw new Error("Operational proposal history requires review before scheduling");
     const accepted = proposals.filter((proposal: any) => proposal.status === "accepted" && proposal.companyId === request.companyId && proposal.clientRelationshipId === validated.relationship._id);
     if (accepted.length === 1) {
       acceptedProposal = accepted[0];
-      proposalPrice = await acceptedOneTimeProposalPrice(ctx, acceptedProposal, request, validated.relationship._id);
+      if (!offer && !validated.commercialAccountId) proposalPrice = await acceptedOneTimeProposalPrice(ctx, acceptedProposal, request, validated.relationship._id);
     }
   }
   const offerConsent = offer?.status === "accepted" ? { source: offer.acceptedByClientUserId ? "client_in_app" : "owner_reported_outside", acceptedAt: offer.respondedAt, acceptedAmountCents: offer.snapshot.totalCents, clientUserId: offer.acceptedByClientUserId, recordedByUserId: offer.outsideRecordedByUserId, evidenceNote: offer.outsideEvidenceNote, offerId: offer._id } : undefined;
