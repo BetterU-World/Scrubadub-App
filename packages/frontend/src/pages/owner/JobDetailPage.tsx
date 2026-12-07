@@ -1,3 +1,4 @@
+import { JobRequirementsPanel } from "@/components/checklists/JobRequirementsPanel";
 import { ExistingWorkReview, useWorkspaceRestriction } from "@/components/shared/RestrictedWorkspace";
 import { AssignmentSummary } from "@/components/AssignmentSummary";
 import { SharedWorkNotice } from "@/components/SharedWorkNotice";
@@ -278,6 +279,7 @@ export function JobDetailPage() {
         />
 
         <JobTimeline job={job as any} />
+        <JobRequirementsPanel jobId={job._id} status={job.status} hasForm={Boolean(job.form)} />
         <JobTimingPanel job={job as any} userId={user?._id as any} controls={sharedWorkAllowed && job.status === "in_progress" && job.assignedManagerId === user?._id} ownerMode />
 
         {/* Owner2: shared job accept/reject banner */}

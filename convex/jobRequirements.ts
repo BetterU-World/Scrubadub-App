@@ -1,13 +1,25 @@
+import type { QueryCtx, MutationCtx } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
+import { hasOwnerOrManagerPermission } from "./lib/auth";
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireChecklistManager } from "./lib/checklistDefinitions";
 import { requireOwnerOrManagerCapability } from "./lib/sessionAuth";
-import { requireSubscriptionOperation } from "./lib/subscriptionOperations";
-import { captureJobRequirements, readCapturedRequirements } from "./lib/executionRequirements";
+import { restrictedOperations, requireSubscriptionOperation } from "./lib/subscriptionOperations";
+import { captureJobRequirements, readCapturedRequirements, resolveExecutionRequirements } from "./lib/executionRequirements";
 import { checklistSection } from "./lib/checklistDefinitionModel";
 import { requirementSource } from "./lib/executionRequirementsModel";
 import { recipientSharedJob } from "./lib/sharedJobAuthorization";
 import { logAudit } from "./lib/helpers";
+import type { ChecklistContent } from "./lib/checklistDefinitionModel";
+
+// Database object field order is not a semantic checklist difference.
+async function comparisonDigest(sections: ChecklistContent["sections"]) {
+  const value = sections.map(section => [section.key, section.label, section.propertyConditionCheck ?? false,
+    section.tasks.map(task => [task.key, task.label, task.instructions ?? "", task.completionRequired, task.photoRequired, task.notesAllowed])]);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(value)));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+}
 
 export const get = query({
   args: { sessionToken: v.string(), userId: v.optional(v.id("users")), jobId: v.id("jobs") },
@@ -29,7 +41,7 @@ export const get = query({
 
 export const refresh = mutation({
   args: { sessionToken: v.string(), userId: v.optional(v.id("users")), jobId: v.id("jobs"),
-    expectedSnapshotId: v.union(v.id("jobExecutionSnapshots"), v.null()), requestId: v.string() },
+    expectedSnapshotId: v.union(v.id("jobExecutionSnapshots"), v.null()), requestId: v.string(), expectedApplicableVersion: v.optional(v.string()) },
   returns: v.id("jobExecutionSnapshots"),
   handler: async (ctx, args) => {
     const user = await requireChecklistManager(ctx, args.sessionToken, args.userId);
@@ -47,7 +59,41 @@ export const refresh = mutation({
     }
     if ((job.executionSnapshotId ?? null) !== args.expectedSnapshotId) throw new Error("Job requirements changed; reload before refreshing");
     if (job.executionSnapshotId) await readCapturedRequirements(ctx, job);
-    if (await recipientSharedJob(ctx, job)) throw new Error("Transferred partner requirements cannot be refreshed by the receiving company");
+    const reason = await refreshIneligibility(ctx, job);
+    if (reason) throw new Error(reason === "shared" ? "Transferred partner requirements cannot be refreshed by the receiving company" : reason === "evidence" ? "Jobs with forms, inspections or execution evidence cannot refresh requirements" : "Only future jobs without execution activity can refresh requirements");
+    if (args.expectedApplicableVersion) {
+      const applicable = await resolveExecutionRequirements(ctx, job);
+      if (args.expectedApplicableVersion !== JSON.stringify([applicable.source, applicable.revision?._id ?? null, await comparisonDigest(applicable.sections)])) throw new Error("Job requirements changed; review the current standard before refreshing");
+    }
+    const snapshotId = await captureJobRequirements(ctx, job._id, { actorId: user._id, refreshRequestId: args.requestId });
+    await logAudit(ctx, { companyId: user.companyId, userId: user._id, action: "refresh_job_requirements", entityType: "job", entityId: job._id,
+      details: JSON.stringify({ previousSnapshotId: job.executionSnapshotId ?? null, snapshotId, requestId: args.requestId }) });
+    return snapshotId;
+  },
+});
+
+export const previewRefresh = query({
+  args: { sessionToken: v.string(), userId: v.optional(v.id("users")), jobId: v.id("jobs"), refreshMinute: v.number() },
+  returns: v.object({ reason: v.union(v.null(), v.literal("permission"), v.literal("subscription"), v.literal("shared"), v.literal("activity"), v.literal("evidence")),
+    applicable: v.union(v.null(), v.object({ source: requirementSource, name: v.string(), sections: v.array(checklistSection), version: v.string(), requiresPropertyConditionCheck: v.boolean() })), differs: v.boolean() }),
+  handler: async (ctx, args) => {
+    const user = await requireChecklistManager(ctx, args.sessionToken, args.userId);
+    const job = await ctx.db.get(args.jobId);
+    if (!job || job.companyId !== user.companyId) throw new Error("Job not found or access denied");
+    const reason = !hasOwnerOrManagerPermission(user, "canManageSchedule") ? "permission" as const
+      : await restrictedOperations(ctx, user.companyId) ? "subscription" as const : await refreshIneligibility(ctx, job);
+    if (reason) return { reason, applicable: null, differs: false };
+    const resolved = await resolveExecutionRequirements(ctx, job);
+    const saved = await readCapturedRequirements(ctx, job);
+    const differs = !saved || saved.snapshot.source !== resolved.source || saved.snapshot.revisionId !== resolved.revision?._id ||
+      await comparisonDigest(saved.sections) !== await comparisonDigest(resolved.sections);
+    return { reason: null, applicable: { source: resolved.source, name: resolved.revision?.name ?? "SCRUB", sections: resolved.sections,
+      version: JSON.stringify([resolved.source, resolved.revision?._id ?? null, await comparisonDigest(resolved.sections)]), requiresPropertyConditionCheck: job.requiresPropertyConditionCheck ?? true }, differs };
+  },
+});
+
+async function refreshIneligibility(ctx: QueryCtx | MutationCtx, job: Doc<"jobs">) {
+    if (await recipientSharedJob(ctx, job)) return "shared" as const;
     const company = await ctx.db.get(job.companyId);
     const parts = new Intl.DateTimeFormat("en-CA", { timeZone: company?.timezone || "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
     const datePart = (type: string) => parts.find(part => part.type === type)!.value;
@@ -59,17 +105,13 @@ export const refresh = mutation({
       job.currentPauseStartedAt !== undefined || job.pauseHistory?.length || job.executionHistory?.length ||
       job.submittedExecutionSequence !== undefined || job.approvedExecutionSequence !== undefined ||
       job.subscriptionExecutionAdmission !== undefined || job.reworkCount !== 0 || job.inventoryChecklist?.length) {
-      throw new Error("Only future jobs without execution activity can refresh requirements");
+      return "activity" as const;
     }
     const [form, inspection, flag] = await Promise.all([
       ctx.db.query("forms").withIndex("by_jobId", q => q.eq("jobId", job._id)).first(),
       ctx.db.query("managerInspections").withIndex("by_jobId", q => q.eq("jobId", job._id)).first(),
       ctx.db.query("redFlags").withIndex("by_jobId", q => q.eq("jobId", job._id)).first(),
     ]);
-    if (form || inspection || flag) throw new Error("Jobs with forms, inspections or execution evidence cannot refresh requirements");
-    const snapshotId = await captureJobRequirements(ctx, job._id, { actorId: user._id, refreshRequestId: args.requestId });
-    await logAudit(ctx, { companyId: user.companyId, userId: user._id, action: "refresh_job_requirements", entityType: "job", entityId: job._id,
-      details: JSON.stringify({ previousSnapshotId: job.executionSnapshotId ?? null, snapshotId, requestId: args.requestId }) });
-    return snapshotId;
-  },
-});
+    if (form || inspection || flag) return "evidence" as const;
+    return null;
+}

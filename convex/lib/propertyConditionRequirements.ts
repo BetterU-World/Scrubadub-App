@@ -1,4 +1,4 @@
-import type { MutationCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 
 export type PropertyConditionOverride = "company_default" | "required" | "not_required";
@@ -12,7 +12,7 @@ export function isPropertyConditionSection(section: string) {
 }
 
 export async function resolvePropertyConditionRequirement(
-  ctx: MutationCtx,
+  ctx: MutationCtx | QueryCtx,
   args: {
     companyId: Id<"companies">;
     propertyId?: Id<"properties">;

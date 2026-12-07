@@ -1,5 +1,7 @@
 # SEV2-02A — property standards and creation-time snapshots
 
+SEV2-02B user-facing completion: [property checklist experience and scheduled requirements](service-execution-v2-property-experience.md) records navigation, save-only activation, reset, individual job update, supporting contract extensions, permission boundaries and the SEV2-03 starting point. The original SEV2-02A contracts below remain the historical foundation record.
+
 Baseline: remote main `bfe665b8bb438e8d90aa52e9337be7df7c4bf601`, merged PR #367 including its focused follow-up. Backend foundation only; no UI, migration, production data changes or deployment.
 
 ## Property binding, copies and resolution

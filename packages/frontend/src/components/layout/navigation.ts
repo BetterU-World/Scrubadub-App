@@ -127,6 +127,7 @@ export const managerSections: NavSection[] = [
     items: [
       { href: "/manuals", labelKey: "nav.manuals", icon: BookOpen },
       { href: "/owner/settings/checklists", labelKey: "checklists.title", icon: ClipboardCheck },
+      { href: "/owner/settings/property-standards", labelKey: "propertyStandards.title", icon: ClipboardCheck },
       { href: "/owner/settings/add-ons", labelKey: "nav.addOns", icon: Tags },
       { href: "/inventory-templates", labelKey: "nav.inventoryTemplates", icon: Package },
       { href: "/owner/settings/documents", labelKey: "nav.documents", icon: ScrollText },
@@ -209,7 +210,7 @@ export function getNavSectionsForRole(
   }
   if (role !== "manager") return sections;
   return sections.map((section) => ({ ...section, items: section.items.filter((item) =>
-    (canManageConfiguration || (item.href !== "/owner/settings/add-ons" && item.href !== "/inventory-templates" && item.href !== "/owner/settings/checklists")) &&
+    (canManageConfiguration || (item.href !== "/owner/settings/add-ons" && item.href !== "/inventory-templates" && item.href !== "/owner/settings/checklists" && item.href !== "/owner/settings/property-standards")) &&
     (canManageSchedule || (item.href !== "/jobs/requests" && item.href !== "/calendar")) &&
     (canManageClients || item.href !== "/clients") &&
     (canCreateJobs || canManageSchedule || canManageClients || item.href !== "/properties") &&

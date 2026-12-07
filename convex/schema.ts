@@ -1236,6 +1236,7 @@ export default defineSchema({
       ),
     ),
   })
+    .index("by_companyId_propertyId_type", ["companyId", "propertyId", "type"])
     .index("by_companyId_status", ["companyId", "status"])
     .index("by_companyId_scheduledDate", ["companyId", "scheduledDate"])
     .index("by_companyId_status_type", ["companyId", "status", "type"])
