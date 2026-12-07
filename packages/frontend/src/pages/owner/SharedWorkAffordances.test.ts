@@ -5,7 +5,7 @@ import { getFunctionName } from "convex/server";
 import { SharedWorkNotice } from "@/components/SharedWorkNotice";
 const state = vi.hoisted(() => ({ status: "pending", allowed: false, role: "owner" }));
 beforeEach(() => { state.status = "pending"; state.allowed = false; state.role = "owner"; });
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }) }));
 vi.mock("wouter", () => ({ useLocation: () => ["/jobs/copy/edit", vi.fn()], useParams: () => ({ id: "copy" }), Link: ({ href, children }: any) => createElement("a", { href }, children) }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { _id: "owner", companyId: "recipient", role: state.role, canCreateJobs: true, canApproveForms: true, canRequestRework: true }, sessionToken: "test" }), getStaffSessionToken: () => "test" }));
 vi.mock("@/components/ui/FeedbackProvider", () => ({ useFeedback: () => ({ error: vi.fn(), success: vi.fn() }), useFeedbackState: () => [null, vi.fn()] }));
@@ -21,6 +21,8 @@ vi.mock("convex/react", () => ({ useMutation: () => vi.fn(), useQuery: (ref: any
   assignedManagerId: "owner", redFlags: [], cleaners: [], canCurrentUserExecute: state.allowed,
   sharedWorkAccess: { allowed: state.allowed, status: state.status }, propertySnapshot: { name: "Synthetic", address: "Test" },
 } : getFunctionName(ref) === "queries/partners:getIncomingSharedStatus" ? { _id: "share", status: "pending", fromCompanyName: "Synthetic" }
+  : getFunctionName(ref) === "jobRequirements:get" ? { snapshotId: "shared-capture", source: "shared", capturedAt: 1, sections: [], requiresPropertyConditionCheck: true }
+  : getFunctionName(ref) === "jobRequirements:previewRefresh" ? { reason: "shared", applicable: null, differs: false }
   : getFunctionName(ref) === "queries/inspections:getSummary" ? null : [] }));
 import { JobFormPage } from "./JobFormPage";
 import { JobDetailPage } from "./JobDetailPage";
@@ -58,6 +60,9 @@ describe("shared-work affordances", () => {
     expect(html).not.toContain("jobs.assignCleaner");
     expect(html).not.toContain("jobs.ownerExecution");
     expect(html).not.toContain("timer-control");
+    expect(html).toContain("jobRequirements.title");
+    expect(html).toContain("jobRequirements.unavailable.shared");
+    expect(html).not.toContain("jobRequirements.reviewUpdate");
   });
   it("hides Manager editing, cancellation and inspection controls on blocked work", () => {
     state.role = "manager";

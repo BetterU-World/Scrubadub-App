@@ -62,6 +62,8 @@ Run focused suites, both typechecks, non-deploying `npm run build:frontend` and 
 
 Local completion evidence: 19 focused files / 416 tests passed; both frontend/backend typechecks passed; frontend production build and 24-document prerender passed; both browser harnesses passed all four English/Spanish mobile/desktop cases with no runtime failures, external requests or horizontal overflow. Property/job journey captured 24 screenshots, and existing library/worker regression captured 36. Staged diff checks are a publication gate. These results do not claim live deployed-backend testing.
 
+Full-CI compatibility follow-up: the existing shared-work SSR affordance fixture now supplies the actual requirements/eligibility and i18n mock shapes instead of its generic array fallback. It additionally verifies that receiving owners see shared requirements but no refresh action. The shared-work/property/worker frontend regression run passed 3 files / 69 tests (overlapping the focused set); production behavior was unchanged by this fixture correction.
+
 Limits are deliberate: service choices follow primary/property-used contexts; the configuration-only selector is paginated rather than a new global search tool; saved requirements appear on scheduled/confirmed job details rather than replacing completed execution review; recipient/same-day refresh remains unsupported. Existing legacy owner self-execution policy is unchanged. No founder decision blocks these bounded workflows.
 
 ## SEV2-02 completion and SEV2-03 starting point
