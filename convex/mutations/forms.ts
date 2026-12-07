@@ -126,6 +126,9 @@ export const confirmSection = mutation({
       : await ctx.db.query("formItems").withIndex("by_formId_section", q => q.eq("formId", form._id).eq("section", args.section)).take(1001);
     if (items.length > (args.sectionKey ? 2000 : 1000)) throw new Error("Checklist section is too large to confirm");
     if (!items.length) throw new Error("Checklist section not found");
+    if (form.executionSnapshotId && !args.sectionKey && new Set(items.map(item => item.sectionKey ?? item.section)).size > 1) {
+      throw new Error("Refresh the customized checklist before confirming a section");
+    }
     const unfinished = items.filter(item => !item.completed);
     const confirmedAt = Date.now();
     for (const item of unfinished) {

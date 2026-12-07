@@ -236,7 +236,19 @@ try {
     if(!(await evaluate('document.body.innerText.includes(window.qaText("checklists.photoNeeded"))'))) throw Error('Required photo feedback missing');
     if((await evaluate('Array.from(document.querySelectorAll("h2")).filter(item=>item.textContent==="Kitchen").length'))!==2) throw Error('Duplicate sections merged');
     await shot(`fast-mode-${lang}-${width}`);
-    results.push({lang,width,library:true,createFromScratch:true,preview:true,archiveRestore:true,starterCustomization:true,pagination:true,editor:true,advancedSettings:true,conflictDraftRetained:true,discardGuard:true,defaultSelection:true,independentDefaultSearch:true,latestInspection:true,confirmedReload:true,draftPreservedOnReloadCancel:true,workerMixedFastMode:true,noHorizontalOverflow:true});
+    await evaluate('localStorage.removeItem("scrubadub_form_job")');
+    await send('Page.navigate',{url:origin+`/checklist-qa?lang=${lang}&view=worker&checklist=system`});
+    await wait('!!document.querySelector("[role=switch]")');
+    await evaluate('document.querySelector("[role=switch]").click()');
+    await wait(`Array.from(document.querySelectorAll('button')).some(item=>item.textContent.includes(window.qaText('fastMode.confirmSection').split('{{section}}')[0]))`);
+    const systemState = await evaluate(`(()=>{const buttons=Array.from(document.querySelectorAll('button')).filter(item=>item.textContent.includes(window.qaText('fastMode.confirmSection').split('{{section}}')[0]));return {count:buttons.length,disabled:buttons.filter(item=>item.disabled).length,dialog:!!document.querySelector('[role=dialog]')};})()`);
+    if(systemState.count<2||systemState.disabled||systemState.dialog) throw Error('Ordinary system Fast Mode disabled or adds confirmation dialog');
+    await evaluate(`Array.from(document.querySelectorAll('button')).find(item=>item.textContent.includes(window.qaText('fastMode.confirmSection').split('{{section}}')[0])).click()`);
+    await wait('window.qaConfirmed?.sectionKey==="system-section-0"');
+    if((await evaluate('!!document.querySelector("[role=dialog]")'))) throw Error('System Fast Mode requires extra tap');
+    if(!(await evaluate(`Array.from(document.querySelectorAll('button')).some(item=>!item.disabled&&item.textContent.includes(window.qaText('fastMode.confirmSection').split('{{section}}')[0]))`))) throw Error('System confirmation affected other sections');
+    await shot(`system-fast-mode-${lang}-${width}`);
+    results.push({lang,width,library:true,createFromScratch:true,preview:true,archiveRestore:true,starterCustomization:true,pagination:true,editor:true,advancedSettings:true,conflictDraftRetained:true,discardGuard:true,defaultSelection:true,independentDefaultSearch:true,latestInspection:true,confirmedReload:true,draftPreservedOnReloadCancel:true,workerMixedFastMode:true,systemSnapshotFastModeOneTap:true,systemStableKeyPayload:true,otherSystemSectionsRemainPending:true,noHorizontalOverflow:true});
   }
   if(failures.length||blocked.length)throw Error(JSON.stringify({failures,blocked}));
   await writeFile(path.join(artifacts,'results.json'),JSON.stringify({cases:results,failures,blocked,context:'Actual library/editor/worker components in isolated Vite/Chrome with synthetic local Convex/auth fixtures. No live backend or production data. Backend contracts are separately tested with convex-test.'},null,2));

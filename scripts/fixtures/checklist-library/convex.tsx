@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import { getFunctionName } from "convex/server";
 import { CHECKLIST_STARTERS } from "../../../convex/lib/checklistStarters";
 import { validateChecklistEdit } from "../../../convex/lib/checklistDefinitionValidation";
+import { systemRequirementSections } from "../../../convex/lib/executionRequirements";
 let version = 0;
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
@@ -29,7 +30,9 @@ function insert(value: any, starter?: any) {
 insert(content);
 for (let index = 0; index < 22; index++) insert({ ...content, name: `Team standard ${index + 1}` });
 const job = { _id: "job", companyId: "company", status: "in_progress", type: "standard", propertyId: "property", canCurrentUserExecute: true, canCurrentUserSubmit: true, inventoryChecklist: [], scheduledDate: "2030-01-01", durationMinutes: 60 };
-const items: any[] = revisions.get(definitions[0].currentRevisionId).sections.flatMap((section: any) => section.tasks.map((task: any) => ({
+const systemSnapshot = new URLSearchParams(location.search).get("checklist") === "system";
+const sections = systemSnapshot ? systemRequirementSections("standard", "office") : revisions.get(definitions[0].currentRevisionId).sections;
+const items: any[] = sections.flatMap((section: any) => section.tasks.map((task: any) => ({
   _id: crypto.randomUUID(), formId: "form", section: section.label, sectionKey: section.key, itemName: task.label, taskKey: task.key,
   ...task, completed: false, isRedFlag: false,
 })));
@@ -42,7 +45,7 @@ export function useQuery(reference: any, args: any) {
     case "queries/checklistDefinitions:listDefaults": return defaults.map(item => ({ ...item, name: definitions.find(row => row._id === item.definitionId)?.name, status: "valid" }));
     case "queries/checklistDefinitions:get": { const definition = definitions.find(item => item._id === args.definitionId); return { definition, revision: revisions.get(definition.currentRevisionId) }; }
     case "queries/jobs:get": return job;
-    case "queries/forms:getByJob": return { _id: "form", status: "in_progress" };
+    case "queries/forms:getByJob": return { _id: "form", status: "in_progress", ...(systemSnapshot ? { executionSnapshotId: "system-snapshot" } : {}) };
     case "queries/forms:getItems": return items;
     case "queries/forms:fastModeEligibility": return true;
     case "workerCompensation:submissionCandidates": return [{ userId: "worker", displayName: "Alex — assigned worker" }];

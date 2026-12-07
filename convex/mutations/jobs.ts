@@ -1,3 +1,4 @@
+import { captureJobRequirements } from "../lib/executionRequirements";
 import { scheduleApprovedReviewRequest } from "../lib/reviewRequestEligibility";
 import { admitJobExecution, requireExistingWork, requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { recordClientSchedulingEvent } from "../lib/clientSchedulingEvents";
@@ -176,6 +177,7 @@ async function createCanonicalJob(ctx: MutationCtx, args: CanonicalJobCreation) 
       status: args.requireConfirmation === false ? "confirmed" : "scheduled",
       acceptanceStatus: args.requireConfirmation === false ? "accepted" : "pending", reworkCount: 0,
     });
+    await captureJobRequirements(ctx, jobId, { actorId: owner._id });
     await notifyInitialJobAssignment(ctx, (await ctx.db.get(jobId))!);
     await logAudit(ctx, { companyId: args.companyId, userId: owner._id, action: "create_job", entityType: "job", entityId: jobId });
     return jobId;

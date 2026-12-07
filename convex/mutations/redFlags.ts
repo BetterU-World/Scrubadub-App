@@ -1,3 +1,4 @@
+import { captureJobRequirements } from "../lib/executionRequirements";
 import { requireExistingWork, requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { requireSharedJobAccepted } from "../lib/sharedJobAuthorization";
 import { mutation } from "../_generated/server";
@@ -248,6 +249,8 @@ export const createMaintenanceJob = mutation({
       sourceRedFlagId: args.flagId,
       requiresPropertyConditionCheck,
     });
+
+    await captureJobRequirements(ctx, jobId, { actorId: owner._id });
 
     await ctx.db.patch(args.flagId, { maintenanceJobId: jobId });
 

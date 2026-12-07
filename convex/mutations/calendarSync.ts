@@ -1,3 +1,4 @@
+import { captureJobRequirements } from "../lib/executionRequirements";
 import { restrictedOperations } from "../lib/subscriptionOperations";
 import { reliabilityEnforced } from "../lib/subscriptionEligibility";
 import { internalMutation, mutation } from "../_generated/server";
@@ -339,6 +340,8 @@ async function maybeCreateJobForReservation(
     sourceReservationId: reservationId,
     requiresPropertyConditionCheck,
   });
+
+  await captureJobRequirements(ctx, jobId, { actorId });
 
   // ── Link reservation back to job and clear any temporary skip flags ─
   await ctx.db.patch(reservationId, {

@@ -37,6 +37,8 @@ export const checklistContentValidator = v.object(checklistContent);
 export type ChecklistContent = Infer<typeof checklistContentValidator>;
 
 export const checklistDefinitionFields = {
+  scopePropertyId: v.optional(v.id("properties")),
+  systemSourceDigest: v.optional(v.string()),
   companyId: v.id("companies"), name: v.string(), purpose: checklistPurpose,
   applicability: checklistApplicability,
   state: v.union(v.literal("active"), v.literal("archived")),
@@ -67,10 +69,12 @@ export const checklistTables = {
     definitionId: v.id("checklistDefinitions"), updatedByUserId: v.id("users"), updatedAt: v.number(),
   }).index("by_companyId_jobType_propertyType", ["companyId", "jobType", "propertyType"]),
   checklistDefinitions: defineTable(checklistDefinitionFields)
+    .index("by_companyId_scopePropertyId_state", ["companyId", "scopePropertyId", "state"])
+    .index("by_companyId_scopePropertyId_purpose_state", ["companyId", "scopePropertyId", "purpose", "state"])
     .index("by_companyId_state", ["companyId", "state"])
     .index("by_companyId_purpose_state", ["companyId", "purpose", "state"])
     .index("by_companyId_starter_key", ["companyId", "starter.key"])
-    .searchIndex("search_name", { searchField: "name", filterFields: ["companyId", "purpose", "state"] }),
+    .searchIndex("search_name", { searchField: "name", filterFields: ["companyId", "scopePropertyId", "purpose", "state"] }),
   checklistRevisions: defineTable(checklistRevisionFields)
     .index("by_definitionId_number", ["definitionId", "number"]),
 };

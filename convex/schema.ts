@@ -1,4 +1,5 @@
 import { checklistTables } from "./lib/checklistDefinitionModel";
+import { executionRequirementsTables } from "./lib/executionRequirementsModel";
 import {testimonialSelection} from "./lib/testimonialSelection";
 import { displayFields } from "./lib/testimonialDisplayModel";
 import { invitationTables } from "./lib/reviewInvitationModel";
@@ -42,6 +43,7 @@ import {
 
 export default defineSchema({
   ...checklistTables,
+  ...executionRequirementsTables,
   ...requestTables,
   ...invitationTables,
   ...legalTables,
@@ -1009,6 +1011,7 @@ export default defineSchema({
     .index("by_companyId_active", ["companyId", "active"]),
 
   jobs: defineTable({
+    executionSnapshotId: v.optional(v.id("jobExecutionSnapshots")),
     companyId: v.id("companies"),
     serviceContactSnapshot: v.optional(v.object({
       name: v.optional(v.string()),
@@ -1247,6 +1250,7 @@ export default defineSchema({
     .index("by_commercialSchedule", ["commercialScheduleId"]),
 
   forms: defineTable({
+    executionSnapshotId: v.optional(v.id("jobExecutionSnapshots")),
     definitionId: v.optional(v.id("checklistDefinitions")),
     definitionRevisionId: v.optional(v.id("checklistRevisions")),
     jobId: v.id("jobs"),
