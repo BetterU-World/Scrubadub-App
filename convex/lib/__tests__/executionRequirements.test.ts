@@ -8,6 +8,7 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import type { ChecklistEdit } from "../checklistDefinitionModel";
 import { captureJobRequirements, readCapturedRequirements, resolveExecutionRequirements, storeRequirementBody } from "../executionRequirements";
 import { ensureJobExecutionForm } from "../jobExecutionForm";
+import { groupExecutionSections } from "../checklistTaskPolicies";
 
 const modules = import.meta.glob("../../**/*.ts");
 function content(label = "Original requirement"): ChecklistEdit {
@@ -91,6 +92,50 @@ describe("property standards", () => {
 });
 
 describe("immutable requirements capture and materialization", () => {
+  it.each(["system", "company", "property", "shared", "legacy"])("confirms exactly the intended %s section with the current frontend payload", async source => {
+    const s = await setup();
+    if (["company", "property", "shared"].includes(source)) {
+      const value = content(); value.sections.push({ ...value.sections[0], tasks: [{ ...value.sections[0].tasks[0], label: "Another section task" }] });
+      const definition = await s.create(value); await s.bind(definition.definitionId);
+      if (source === "property") await s.t.mutation(api.propertyStandards.customize, s.propertyArgs());
+    }
+    let jobId = source === "legacy" ? await s.job({}, false) : await s.t.mutation(api.mutations.jobs.create, {
+      ...s.auth(), companyId: s.company, propertyId: s.property, cleanerIds: [], type: "standard", scheduledDate: "2099-01-01", durationMinutes: 60,
+    });
+    let workerCompany = s.company;
+    if (source === "shared") {
+      await s.t.run(ctx => ctx.db.insert("ownerConnections", { companyAId: s.company, companyBId: s.foreign, status: "active", createdAt: 1 }));
+      const shared = await s.t.mutation(api.mutations.partners.shareJob, { ...s.auth(), jobId, toCompanyId: s.foreign, sharePackage: false });
+      await s.t.mutation(api.mutations.partners.acceptSharedJob, { ...s.auth("foreign"), sharedJobId: shared.sharedJobId });
+      jobId = shared.copiedJobId; workerCompany = s.foreign;
+    }
+    await s.t.run(async ctx => {
+      await ctx.db.patch(s.users.worker, { companyId: workerCompany });
+      await ctx.db.insert("workerProfiles", { companyId: workerCompany, userId: s.users.worker, workerType: "contractor_1099", workerStatus: "active", primaryRole: "cleaner", eligibleRoles: ["cleaner"], onboardingStatus: "complete", jobEligibilityStatus: "eligible", fastModeEligible: true, createdAt: 1, updatedAt: 1 });
+      await ctx.db.patch(jobId, { cleanerIds: [s.users.worker], status: "confirmed" });
+    });
+    const before = await s.captured(jobId);
+    expect(before?.snapshot.source ?? "legacy").toBe(source);
+    await s.t.mutation(api.mutations.jobs.startJob, { ...s.auth("worker"), jobId });
+    const formId = await s.materialize(jobId); const original = await s.items(formId);
+    const groups = groupExecutionSections(original); expect(groups.length).toBeGreaterThan(1);
+    const selected = groups[0];
+    if (source === "system") expect(selected.sectionKey).toBe("system-section-0");
+    if (source === "legacy") expect(selected.sectionKey).toBeUndefined();
+    // Same shape emitted by FastModeSectionButton, independent of form provenance.
+    const payload = { ...s.auth("worker"), userId: s.users.worker, formId, section: selected.label,
+      ...(selected.sectionKey ? { sectionKey: selected.sectionKey } : {}) };
+    if (["company", "property", "shared"].includes(source)) await expect(s.t.mutation(api.mutations.forms.confirmSection, { ...payload, sectionKey: undefined })).rejects.toThrow("Refresh");
+    await s.t.mutation(api.mutations.forms.confirmSection, payload);
+    const updated = await s.items(formId); const selectedIds = new Set(selected.items.map(item => item._id));
+    expect(updated.filter(item => selectedIds.has(item._id)).every(item => item.completed && item.completionConfirmation?.method === "section" && item.completionConfirmation.confirmedById === s.users.worker)).toBe(true);
+    expect(updated.filter(item => !selectedIds.has(item._id))).toEqual(original.filter(item => !selectedIds.has(item._id)));
+    expect(await s.captured(jobId)).toEqual(before);
+    if (["company", "property", "shared"].includes(source)) {
+      for (const group of groups.slice(1)) await s.t.mutation(api.mutations.forms.confirmSection, { ...payload, section: group.label, sectionKey: group.sectionKey });
+      await expect(s.t.mutation(api.mutations.forms.submit, { ...s.auth("worker"), formId, performedWorkerIds: [s.users.worker] })).rejects.toThrow(/photo/i);
+    }
+  });
   it("references a bounded 2,000-task immutable revision without duplicating its body per job", async () => {
     const s = await setup(); const value = content();
     value.sections[0].tasks = Array.from({ length: 2000 }, (_, i) => ({ key: null, label: `Task ${i}`, completionRequired: true, photoRequired: false, notesAllowed: true }));

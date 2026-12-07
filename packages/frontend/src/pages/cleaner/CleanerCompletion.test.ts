@@ -59,6 +59,24 @@ async function review() { await act(async () => button("jobCompletion.review").c
 async function selectWorker() { await act(async () => (host.querySelector('input[type="checkbox"]') as HTMLInputElement).click()); }
 
 describe("cleaner completion interface", () => {
+  it.each(["system", "company", "property", "shared", "legacy"])("sends the existing one-tap Fast Mode payload for %s sections", async source => {
+    fastModeEligible = true;
+    const key = source === "legacy" ? undefined : source === "system" ? "system-section-0" : `${source}-section`;
+    form = { ...form, ...(source !== "legacy" ? { executionSnapshotId: "snapshot" } : {}),
+      ...(["company", "property"].includes(source) ? { definitionRevisionId: "revision" } : {}) };
+    items = [{ _id: "first", completed: false, section: "Cleaning", itemName: "Sink", ...(key ? { sectionKey: key } : {}) },
+      { _id: "other", completed: false, section: "Other section", sectionKey: source === "legacy" ? undefined : "other-section", itemName: "Floor" }];
+    await render();
+    await act(async () => (host.querySelector('[role="switch"]') as HTMLButtonElement).click());
+    const confirm = button(en.fastMode.confirmSection.replace("{{section}}", "Cleaning"));
+    expect(confirm.disabled).toBe(false);
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
+    await act(async () => confirm.click());
+    expect(mocks.mutations.get("mutations/forms:confirmSection")).toHaveBeenCalledExactlyOnceWith({
+      formId: "form", section: "Cleaning", ...(key ? { sectionKey: key } : {}), userId: "cleaner", sessionToken: "verified",
+    });
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
+  });
   it("keeps duplicate named custom sections separate and passes stable keys to Fast Mode", async () => {
     fastModeEligible = true;
     items = [
