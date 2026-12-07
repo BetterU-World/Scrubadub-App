@@ -8,6 +8,7 @@ type Props = {
   jobId: string;
   canSubmit: boolean;
   remainingItems: number;
+  remainingPhotos?: number;
   remainingInventory: number;
   paused: boolean;
   uploading: boolean;
@@ -20,13 +21,14 @@ type Props = {
 /** One final confirmation for the form and job; server validation remains authoritative. */
 export function CleanerSubmissionReview(props: Props) {
   const { t } = useTranslation();
-  const blocked = !props.canSubmit || props.remainingItems > 0 || props.remainingInventory > 0 ||
+  const blocked = !props.canSubmit || props.remainingItems > 0 || (props.remainingPhotos ?? 0) > 0 || props.remainingInventory > 0 ||
     props.uploading || !props.roster.selected.length;
   return (
     <section className="card space-y-3" aria-label={t("jobCompletion.review")}>
       <p>{t("jobCompletion.explanation")}</p>
       {!props.canSubmit && <p role="status">{t("jobCompletion.teamLead")}</p>}
       {props.remainingItems > 0 && <p role="status">{t("jobCompletion.checklist", { count: props.remainingItems })}</p>}
+      {(props.remainingPhotos ?? 0) > 0 && <p role="status" className="text-amber-800">{t("checklists.photosRemaining", { count: props.remainingPhotos })}</p>}
       {props.remainingInventory > 0 && <p role="status">
         {t("jobCompletion.inventory", { count: props.remainingInventory })}{" "}
         <Link href={`/jobs/${props.jobId}`} className="text-primary-700 underline">{t("jobCompletion.reportInventory")}</Link>

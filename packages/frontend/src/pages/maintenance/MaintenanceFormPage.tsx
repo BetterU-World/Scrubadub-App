@@ -1,3 +1,5 @@
+import { groupExecutionSections, remainingTaskRequirements } from "../../../../../convex/lib/checklistTaskPolicies";
+import { TaskRequirementDetails } from "@/components/checklists/TaskRequirementDetails";
 import { useWorkspaceRestriction } from "@/components/shared/RestrictedWorkspace";
 import { SharedWorkNotice } from "@/components/SharedWorkNotice";
 import { useAttachmentUpload } from "@/hooks/useAttachmentUpload";
@@ -45,6 +47,7 @@ export function MaintenanceFormPage() {
   const [submissionError, setSubmissionError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [taskUploads, setTaskUploads] = useState(0);
   const [costEstimate, setCostEstimate] = useState("");
   const [vendor, setVendor] = useState("");
 
@@ -60,7 +63,7 @@ export function MaintenanceFormPage() {
 
   const totalItems = formItems.length;
   const completedItems = formItems.filter((i) => i.completed).length;
-  const allComplete = completedItems === totalItems;
+  const allComplete = remainingTaskRequirements(formItems) === 0;
   const photoCount = (form as any).photoStorageIds?.length ?? 0;
 
   const handleToggleItem = async (itemId: Id<"formItems">, completed: boolean) => {
@@ -87,6 +90,7 @@ export function MaintenanceFormPage() {
   };
 
   const handleSubmit = async () => {
+    if (submitting) return;
     setSubmitting(true);
     setSubmissionError("");
     try {
@@ -132,10 +136,11 @@ export function MaintenanceFormPage() {
 
       {/* Checklist */}
       <div className="space-y-2 mb-6">
-        {formItems.map((item) => (
+        {groupExecutionSections(formItems).map(group => <section key={group.key} className="space-y-2"><h2 className="font-semibold">{group.label}</h2>{group.items.map((item) => (
           <div key={item._id} className="card py-3 px-4">
             <div className="flex items-center gap-3">
               <button
+                aria-label={item.itemName} aria-pressed={item.completed}
                 onClick={() => handleToggleItem(item._id, item.completed)}
                 className={`w-6 h-6 rounded-md border-2 flex items-center justify-center flex-shrink-0 transition-all ${
                   item.completed
@@ -145,21 +150,23 @@ export function MaintenanceFormPage() {
               >
                 {item.completed && <Check className="w-4 h-4" />}
               </button>
-              <span className={`flex-1 text-sm ${item.completed ? "text-gray-700" : "text-gray-500"}`}>
+              <span className={`min-w-0 flex-1 break-words text-sm ${item.completed ? "text-gray-700" : "text-gray-500"}`}>
                 {item.itemName}
               </span>
               <button
+                disabled={item.notesAllowed === false} aria-label={t("checklists.addNote")}
                 onClick={() => { setShowNoteFor(item._id); setNoteText(item.note ?? ""); }}
                 className={`p-1.5 rounded ${item.note ? "text-blue-500" : "text-gray-300 hover:text-gray-500"}`}
               >
                 <MessageSquare className="w-4 h-4" />
               </button>
             </div>
+            <TaskRequirementDetails item={item} onPendingChange={pending => setTaskUploads(count => Math.max(0, count + (pending ? 1 : -1)))} />
             {item.note && (
               <p className="text-xs text-gray-500 mt-1 ml-9">{item.note}</p>
             )}
           </div>
-        ))}
+        ))}</section>)}
       </div>
 
       {/* Photos */}
@@ -221,14 +228,14 @@ export function MaintenanceFormPage() {
       {/* Submit */}
       <button
         onClick={handleSubmit}
-        disabled={!roster.selected.length || submitting || !allComplete}
+        disabled={!roster.selected.length || submitting || !allComplete || uploadingPhoto || taskUploads > 0 || job.canCurrentUserSubmit !== true}
         className="btn-primary w-full flex items-center justify-center gap-2 py-3 text-lg"
       >
         {submitting ? <LoadingSpinner size="sm" /> : <Send className="w-5 h-5" />}
         Submit for Review
       </button>
       {!allComplete && (
-        <p className="text-xs text-gray-500 text-center mt-2">Complete all checklist items to submit.</p>
+        <p className="text-xs text-gray-500 text-center mt-2">{t("checklists.requirementsRemaining")}</p>
       )}
 
       {/* Note modal */}

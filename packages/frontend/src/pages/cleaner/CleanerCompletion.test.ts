@@ -59,6 +59,33 @@ async function review() { await act(async () => button("jobCompletion.review").c
 async function selectWorker() { await act(async () => (host.querySelector('input[type="checkbox"]') as HTMLInputElement).click()); }
 
 describe("cleaner completion interface", () => {
+  it("keeps duplicate named custom sections separate and passes stable keys to Fast Mode", async () => {
+    fastModeEligible = true;
+    items = [
+      { _id: "a", completed: false, section: "Kitchen", sectionKey: "section-a", itemName: "Ordinary", completionRequired: true },
+      { _id: "b", completed: false, section: "Kitchen", sectionKey: "section-b", itemName: "Photo task", photoRequired: true, notesAllowed: false, instructions: "Show the final surface" },
+    ];
+    await render();
+    await act(async () => (host.querySelector('[role="switch"]') as HTMLButtonElement).click());
+    expect(Array.from(host.querySelectorAll("h2")).filter(item => item.textContent === "Kitchen")).toHaveLength(2);
+    const confirm = Array.from(host.querySelectorAll("button")).filter(item => item.textContent?.includes(en.fastMode.confirmSection.replace("{{section}}", "Kitchen")));
+    expect(confirm).toHaveLength(2);
+    await act(async () => confirm[0].click());
+    expect(mocks.mutations.get("mutations/forms:confirmSection")).toHaveBeenCalledWith(expect.objectContaining({ sectionKey: "section-a" }));
+    expect(host.textContent).toContain("Show the final surface");
+    expect(host.textContent).toContain("checklists.photosRemaining");
+    expect((host.querySelectorAll('[aria-label="checklists.addNote"]')[1] as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("does not block optional completion but does block independent required photos", async () => {
+    items = [{ _id: "optional", completed: false, completionRequired: false, photoRequired: true, section: "Optional", itemName: "Optional" }];
+    await render(); await review(); await selectWorker();
+    expect(button("jobCompletion.submit").disabled).toBe(true);
+    expect(host.textContent).toContain("checklists.photosRemaining");
+    items = [{ ...items[0], photoStorageId: "attached" }];
+    await render();
+    expect(button("jobCompletion.submit").disabled).toBe(false);
+  });
   beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
     mocks.navigate.mockReset(); mocks.success.mockReset(); mocks.mutations.clear(); localStorage.clear();

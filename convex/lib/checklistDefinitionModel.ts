@@ -19,7 +19,7 @@ const taskFields = {
   completionRequired: v.boolean(), photoRequired: v.boolean(), notesAllowed: v.boolean(),
 };
 export const checklistTask = v.object({ key: v.string(), ...taskFields });
-export const checklistSection = v.object({ key: v.string(), label: v.string(), tasks: v.array(checklistTask) });
+export const checklistSection = v.object({ key: v.string(), label: v.string(), propertyConditionCheck: v.optional(v.boolean()), tasks: v.array(checklistTask) });
 // Array position is the single ordering representation; keys never encode order.
 export const checklistContent = {
   name: v.string(), purpose: checklistPurpose, applicability: checklistApplicability,
@@ -28,7 +28,7 @@ export const checklistContent = {
 export const checklistEdit = v.object({
   name: v.string(), purpose: checklistPurpose, applicability: checklistApplicability,
   sections: v.array(v.object({
-    key: v.union(v.string(), v.null()), label: v.string(),
+    key: v.union(v.string(), v.null()), label: v.string(), propertyConditionCheck: v.optional(v.boolean()),
     tasks: v.array(v.object({ key: v.union(v.string(), v.null()), ...taskFields })),
   })),
 });
@@ -62,8 +62,13 @@ export const checklistRevisionDocument = v.object({
 });
 export const checklistWriteResult = v.object({ definitionId: v.id("checklistDefinitions"), revisionId: v.id("checklistRevisions") });
 export const checklistTables = {
+  checklistDefaults: defineTable({
+    companyId: v.id("companies"), jobType: checklistJobType, propertyType: checklistPropertyType,
+    definitionId: v.id("checklistDefinitions"), updatedByUserId: v.id("users"), updatedAt: v.number(),
+  }).index("by_companyId_jobType_propertyType", ["companyId", "jobType", "propertyType"]),
   checklistDefinitions: defineTable(checklistDefinitionFields)
     .index("by_companyId_state", ["companyId", "state"])
+    .index("by_companyId_purpose_state", ["companyId", "purpose", "state"])
     .index("by_companyId_starter_key", ["companyId", "starter.key"]),
   checklistRevisions: defineTable(checklistRevisionFields)
     .index("by_definitionId_number", ["definitionId", "number"]),

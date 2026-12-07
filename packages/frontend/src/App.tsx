@@ -1,3 +1,4 @@
+import { ChecklistLibraryPage } from "@/pages/owner/ChecklistLibraryPage";
 import { PublicReviewPage } from "@/pages/public/PublicReviewPage";
 import { WorkspaceRestrictionProvider, RestrictedOperationPage, blocksRestrictedRoute } from "@/components/shared/RestrictedWorkspace";
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -413,6 +414,7 @@ function StaffAuthApp() {
               <>
                 <Route path="/" component={DashboardPage} />
                 <Route path="/inventory-templates" component={InventoryTemplatesPage} />
+                <Route path="/owner/settings/checklists" component={ChecklistLibraryPage} />
                 <Route path="/properties" component={PropertyListPage} />
                 <Route path="/properties/new" component={PropertyFormPage} />
                 <Route
@@ -515,6 +517,7 @@ function StaffAuthApp() {
                 {user?.canManageSalesAndCommercial && <Route path="/commercial-accounts" component={CommercialAccountListPage} />}
                 {user?.canManageTeam && <Route path="/employees" component={EmployeeListPage} />}
                 {user?.canManageBusinessConfiguration && <Route path="/inventory-templates" component={InventoryTemplatesPage} />}
+                {user?.canManageBusinessConfiguration && <Route path="/owner/settings/checklists" component={ChecklistLibraryPage} />}
                 {user?.canManageDocuments && <Route path="/owner/settings/onboarding" component={CompanyOnboardingDocumentsPage} />}
                 {(user?.canManageDocuments || user?.canManageSalesAndCommercial) && <Route path="/owner/settings/documents" component={CompanyDocumentsPage} />}
                 {user?.canManageBusinessConfiguration && <Route path="/owner/settings/add-ons" component={CompanyAddOnsPage} />}

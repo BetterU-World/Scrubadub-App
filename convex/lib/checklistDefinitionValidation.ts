@@ -44,6 +44,8 @@ export function validateChecklistEdit(input: ChecklistEdit, parent?: ChecklistCo
     name: label(input.name), purpose: input.purpose, applicability: input.applicability,
     sections: input.sections.map(section => ({
       key: identity(section.key, oldSections), label: label(section.label),
+      ...((section.propertyConditionCheck ?? parent?.sections.find(previous => previous.key === section.key)?.propertyConditionCheck) !== undefined
+        ? { propertyConditionCheck: section.propertyConditionCheck ?? parent?.sections.find(previous => previous.key === section.key)?.propertyConditionCheck } : {}),
       tasks: (() => {
         if (!section.tasks.length) throw new Error("Checklist sections must contain at least one task");
         return section.tasks.map(task => {

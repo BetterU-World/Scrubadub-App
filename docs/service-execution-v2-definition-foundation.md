@@ -1,10 +1,10 @@
-# SEV2-01A — checklist definition foundation
+# SEV2-01A/B — checklist definitions, library and execution
 
 Base: remote main `49785b934c3ccf7eeb5cf7d4ae10b27a60db9c43`.
 
-## Boundaries
+## SEV2-01A boundary
 
-This is an additive configuration API. `forms` / `formItems` remain canonical execution storage. Nothing reads the new definitions during job creation, form initialization, submission, Fast Mode, rework, inspection, recurrence or billing. No company defaults, property bindings, execution snapshots, photo uploads or backfill are introduced.
+SEV2-01A introduced an additive configuration API. At that stage nothing read the new definitions during execution. SEV2-01B adds the transitional integration documented below; `forms` / `formItems` remain canonical execution storage. There are still no property bindings, creation-time job snapshots, recurrence or billing changes, or mandatory backfill.
 
 ## Storage and identity
 
@@ -69,4 +69,54 @@ Focused tests cover the configuration permission matrix, session enforcement, ow
 
 Generated contracts were produced locally by the installed Convex CLI. Its offline legacy path (`npm exec convex -- codegen --system-udfs --typecheck disable`) regenerates the base contracts. The CLI's official `componentApiDTS` / `componentApiJs` templates were then invoked offline for the verified empty component configuration, preserving the existing `components` export. The resulting committed generated diff only adds the new module references. No generated content was hand-authored and no backend push/deployment was performed. Normal authorized Convex codegen can regenerate these contracts in later packages. Use `npm run typecheck`, focused Vitest tests, `npm run build:frontend`, and `git diff --check`; the root `build` script deploys and must not be used for local validation.
 
-SEV2-01B starts at this content/edit API and `checklistDefinitionValidation.ts`: build the library/editor, develop reviewed starter content, and integrate the approved minimal company-default selection and worker policy presentation/enforcement. Maintain stable keys and expected-parent publication. Property bindings and creation-path snapshots remain SEV2-02; never replace existing form items with edited definition content.
+## SEV2-01B — library and reusable editor
+
+Base: merged PR #366, remote main `4e8a37c8bb33ff3d8bed72a74de69b04b1989c74`.
+
+The founder deferred the exhaustive specialized library. Existing general, commercial/office, maintenance, move-in/out and post-construction families are available as starting points; task content in `constants.ts` is unchanged. General cleaning is accurately described as a shared family rather than relabeled residential/STR variants. Existing companies need no setup. New general and maintenance starter keys are version 1; commercial and move-in/out starters are version 2 to reflect broader existing service applicability. Already activated copies are never overwritten or automatically upgraded.
+
+`/owner/settings/checklists` is linked from existing owner settings and delegated-manager company tools. The library distinguishes company checklists, SCRUB starting points, defaults and archives. Company lists use the existing paginated API, newest first. Starter-copy lookup is indexed per available starter, so customizing an already activated starter opens the existing copy even when it is outside a loaded library page. Archived copies require explicit restoration. Preview is read-only; editing, duplication, archive/restore and default selection have explicit actions.
+
+`components/checklists/ChecklistEditor.tsx` is the reusable section/task editor. Its pure draft model separates client-only React identities from server keys: new server keys remain null; existing keys survive rename, reorder and task movement. New tasks default to required completion, optional photos and allowed notes. Instructions and independent task policies are secondary disclosure controls. Accessible up/down buttons are available; no drag/drop dependency. Long task labels use textareas; task rows use content visibility for large lists. Empty sections may exist in drafts but cannot be published.
+
+Saving publishes a complete revision with the editor's original expected parent. Reactive updates never replace the draft or advance its expected parent. Validation/conflict errors preserve the draft. The user can retain it, or explicitly cancel/reopen to retrieve the latest version; no automatic merge. Saves use an immediate in-flight guard. Cancel/removal actions require confirmation for meaningful changes; browser unload and ordinary same-tab links also warn before discarding. User-authored content is never automatically translated. New UI strings support English and Spanish.
+
+## Company-default binding contract
+
+`checklistDefaults` stores one explicit `(companyId, jobType, propertyType) → definitionId` binding, with attribution/time and an index matching that key. No name, last-edit or variant inference occurs.
+
+- `mutations/checklistDefinitions.setDefault`: existing verified configuration permission/subscription gate; active execution purpose, tenant and applicability validation. Passing null deletes only the binding and returns to SCRUB selection. Definitions/revisions are never deleted.
+- `queries/checklistDefinitions.listDefaults`: bounded to the 24 current contexts, with current name and `valid`, `archived`, `incompatible` or `unavailable` status. Invalid bindings remain visible for repair, and execution safely falls back.
+- `queries/checklistDefinitions.starterCopies`: bounded indexed activation lookup for the current starter catalog.
+- Bindings reference identities, not revisions: new forms use the current valid published revision. Publication can make applicability incompatible; the UI explains fallback instead of selecting an unrelated definition.
+- Inspection/add-on definitions cannot be full execution defaults. They are not exposed as operational checklist choices in this library. Add-on applicability remains a SEV2-04 refinement.
+
+## Transitional execution materialization
+
+`ensureJobExecutionForm` remains the only form materializer. If a form already exists, it returns it (with existing rework status handling) and never re-resolves requirements.
+
+For a new, non-shared job with a same-company property, it resolves the exact binding, validates current definition/revision ownership and applicability, and copies the content into canonical `formItems`. `forms.definitionId` / `definitionRevisionId` retain provenance. Optional item fields freeze `sectionKey`, `taskKey`, instructions, completion/photo policies and note policy. Labels and ordering remain copied item data. Duplicate section labels are grouped and confirmed by stable key, not merged by text.
+
+No valid binding means the unchanged `getFormTemplate(job.type, property?.type)` fallback and existing property-condition filtering. All legacy items retain required completion, optional photos and allowed notes. Existing form data is never backfilled or reinterpreted from current templates.
+
+General starter property-condition sections carry an optional `propertyConditionCheck` marker. Materialization filters them using the existing frozen job requirement. The editor carries this marker across renames, moves and independent copies; validation preserves a parent's marker if an older editor omits it. It is not reconstructed from historical item labels.
+
+**This is not the final job-creation snapshot boundary.** A scheduled job without a form still resolves its requirements at first form creation. Editing a default can affect such future materialization. Once materialized, requirements are frozen through edits, archival and rework. Property-specific binding, creation-time snapshots and explicit refresh are SEV2-02.
+
+Shared jobs and jobs without a property intentionally retain their established fallback rather than reading another tenant's definitions or inferring scope from property snapshots/accounts. This includes the previously identified shared-commercial fallback limitation; SEV2-02 must address it through an explicit operational transfer contract. Owner self-execution behavior is unchanged.
+
+## Worker policies and Fast Mode
+
+Cleaning and maintenance pages reuse the existing execution UI. Instructions, optional-completion indicators and task-bound photo evidence are additions, with historical notes/photos retained. Task photos use the existing resource-bound attachment issuance/consumption policy. Workers access materialized items through existing job authorization, never configuration queries.
+
+`submitJobExecution` is still the ordinary submission transaction used by forms.submit/jobs.completeJob. It requires every mandatory completion (legacy items default mandatory) and every independently required task photo, including photo-required tasks whose completion is optional. A form-level photo cannot satisfy a task-specific requirement. Required storage must still exist. Inventory, performers, final submission authority and subscription/shared-work guards remain in place. `updateItem` rejects new note writes when notesAllowed is false; existing notes remain readable.
+
+Fast Mode remains available under the existing cleaner eligibility rules. Section confirmation marks pending tasks complete with the same actor/time/method semantics and never creates photos. For custom forms the request includes `sectionKey`, using a new index. The return shape is unchanged. Legacy text-only requests retain the old path; custom text-only requests receive a refresh error rather than accidentally confirming duplicate-named sections. Custom sections support up to the definition's 2,000-task bound; the legacy 1,000-task bound is unchanged. Required-photo feedback remains visible after confirmation; ordinary submission cannot bypass it. Optional completion does not block submission.
+
+## Validation and SEV2-02 handoff
+
+Focused backend tests cover exact/default/fallback selection, invalid/foreign/archive/purpose rejection, current revisions, frozen materialization and rework, duplicate section identities, real bound/deleted photo evidence, independent optional policies, note restrictions, inventory/authority and mixed Fast Mode sections. The existing foundation permission matrix includes the new configuration APIs. Frontend tests cover editing identities, moves, copy keys, validation/conflict recovery, unsaved cancellation, duplicate saves, localized policy presentation and worker blockers.
+
+`node scripts/verify-checklist-library.mjs` runs actual library/editor/worker components in local Chrome against synthetic Convex/auth fixtures, with all nonlocal requests blocked. It captures English/Spanish desktop/mobile library, starters, editor, advanced settings, defaults and Fast Mode screens under `artifacts/sev2-01b-browser`, and records pagination/customize/save/conflict/discard/default/Fast Mode checks. This is browser/UI validation, not a live deployed-backend test; backend behavior is exercised separately with convex-test.
+
+SEV2-02 should start at `checklistDefaultResolution.ts` and `ensureJobExecutionForm`: introduce independent property service bindings, the approved creation-time snapshot resolver across the existing creation-path matrix, and explicit eligible-unstarted refresh. Preserve the new materialized fields/keys/provenance and all legacy forms. Resolve shared/propertyless scope deliberately. Keep owner self-execution policy explicit. No creation-time snapshot, bulk refresh, reference photos, add-on execution, recurrence, periodic scheduling, exceptions or structured inspections were implemented in SEV2-01B.
