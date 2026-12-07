@@ -21,7 +21,8 @@ const taskFields = {
   completionRequired: v.boolean(), photoRequired: v.boolean(), notesAllowed: v.boolean(),
 };
 export const checklistTask = v.object({ key: v.string(), ...taskFields });
-export const checklistSection = v.object({ key: v.string(), label: v.string(), propertyConditionCheck: v.optional(v.boolean()), tasks: v.array(checklistTask) });
+export const addOnSectionContext = v.object({ lineKey: v.string(), name: v.string(), quantity: v.optional(v.number()), unitLabel: v.optional(v.string()) });
+export const checklistSection = v.object({ addOn: v.optional(addOnSectionContext), key: v.string(), label: v.string(), propertyConditionCheck: v.optional(v.boolean()), tasks: v.array(checklistTask) });
 // Array position is the single ordering representation; keys never encode order.
 export const checklistContent = {
   name: v.string(), purpose: checklistPurpose, applicability: checklistApplicability,

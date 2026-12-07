@@ -1,3 +1,4 @@
+import { copyAcceptedProposalAddOnSnapshots } from "./acceptedProposalAddOnSnapshots";
 import { captureJobRequirements } from "./executionRequirements";
 import { requireSubscriptionOperation } from "./subscriptionOperations";
 import { recordClientSchedulingEvent } from "./clientSchedulingEvents";
@@ -132,15 +133,17 @@ export async function createJobFromClientRequest(
   if (offer && (offer.companyId !== request.companyId || offer.clientRelationshipId !== validated.relationship._id || offer.clientRequestId !== request._id || !["issued", "accepted"].includes(offer.status))) throw new Error("Current price offer is invalid");
   let proposalPrice: any = null;
   let acceptedProposal: any = null;
-  if (!offer && !validated.commercialAccountId) {
-    const proposals = await ctx.db.query("proposals").withIndex("by_clientRequestId", (q: any) => q.eq("clientRequestId", request._id)).collect();
+  { // Resolve operational selections independently of detached financial offers.
+    const proposals = await ctx.db.query("proposals").withIndex("by_clientRequestId", (q: any) => q.eq("clientRequestId", request._id)).take(101);
+    if (proposals.length > 100) throw new Error("Operational proposal history requires review before scheduling");
     const accepted = proposals.filter((proposal: any) => proposal.status === "accepted" && proposal.companyId === request.companyId && proposal.clientRelationshipId === validated.relationship._id);
     if (accepted.length === 1) {
       acceptedProposal = accepted[0];
-      proposalPrice = await acceptedOneTimeProposalPrice(ctx, acceptedProposal, request, validated.relationship._id);
+      if (!offer && !validated.commercialAccountId) proposalPrice = await acceptedOneTimeProposalPrice(ctx, acceptedProposal, request, validated.relationship._id);
     }
   }
   const offerConsent = offer?.status === "accepted" ? { source: offer.acceptedByClientUserId ? "client_in_app" : "owner_reported_outside", acceptedAt: offer.respondedAt, acceptedAmountCents: offer.snapshot.totalCents, clientUserId: offer.acceptedByClientUserId, recordedByUserId: offer.outsideRecordedByUserId, evidenceNote: offer.outsideEvidenceNote, offerId: offer._id } : undefined;
+  const acceptedAddOns = acceptedProposal ? (await copyAcceptedProposalAddOnSnapshots(ctx, acceptedProposal._id, request.companyId)).snapshots : undefined;
   const jobId = await ctx.db.insert("jobs", {
     companyId: request.companyId,
     clientRelationshipId: validated.relationship._id,
@@ -155,6 +158,7 @@ export async function createJobFromClientRequest(
     durationMinutes: schedule.durationMinutes,
     sourceClientRequestId: request._id,
     sourceProposalId: acceptedProposal?._id,
+    acceptedProposalAddOnSnapshots: acceptedAddOns,
     customerChargeCents: offerConsent ? offer.snapshot.totalCents : proposalPrice?.snapshot.totalCents,
     customerPricingStatus: validated.commercialAccountId ? undefined : offer ? (offerConsent ? "accepted" : "awaiting_acceptance") : proposalPrice ? "accepted" : "pending",
     customerPricingSource: offer ? offer.source : proposalPrice ? "accepted_proposal" : acceptedProposal ? "legacy_unknown" : undefined,
@@ -168,9 +172,10 @@ export async function createJobFromClientRequest(
     requireConfirmation: false,
     acceptanceStatus: "accepted",
     reworkCount: 0,
-    requiredAddOnSnapshots: request.requestedAddOnSnapshots?.map(
+    requiredAddOnSnapshots: (acceptedAddOns ?? request.requestedAddOnSnapshots)?.map(
       (item: any, index: number) => ({
-        snapshotId: `request:${request._id}:${index}`,
+        snapshotId: item.snapshotId ?? `request:${request._id}:${index}`,
+        sourceCompanyAddOnId: item.sourceCompanyAddOnId,
         name: item.name,
         quantity: item.quantity,
         unitLabel: item.unitLabel,

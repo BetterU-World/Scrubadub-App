@@ -21,6 +21,9 @@ const content = {
 };
 const referenceQA = new URLSearchParams(location.search).has("references");
 if (referenceQA) (content.sections[0].tasks[0] as any).referencePhotoIds = ["reference-a", "reference-b"];
+const addonQA = new URLSearchParams(location.search).has("addons");
+const catalogRows: any[] = [{ _id: "oven", name: "Oven cleaning", pricingMethod: "flat", priceCents: 2500, isActive: true, isPublic: true, displayOrder: 0 }, { _id: "windows", name: "Interior windows", pricingMethod: "per_unit", priceCents: 300, unitLabel: "window", isActive: true, isPublic: true, displayOrder: 1 }];
+const bindings = new Map<string, any>();
 const definitions: any[] = [];
 const revisions = new Map<string, any>();
 const defaults: any[] = [];
@@ -35,10 +38,12 @@ insert(content);
 for (let index = 0; index < 22; index++) insert({ ...content, name: `Team standard ${index + 1}` });
 const job = { _id: "job", companyId: "company", status: "in_progress", type: "standard", propertyId: "property", canCurrentUserExecute: true, canCurrentUserSubmit: true, inventoryChecklist: [], scheduledDate: "2030-01-01", durationMinutes: 60 };
 const systemSnapshot = new URLSearchParams(location.search).get("checklist") === "system";
+const frozenAddons: any[] = addonQA ? [ { key: "addon:oven:section", label: "Interior", addOn: { lineKey: "oven-line", name: "Oven cleaning" }, tasks: [{ key: "addon:oven:task", label: "Clean oven racks", instructions: "Remove and clean removable racks.", completionRequired: true, photoRequired: true, notesAllowed: true, referencePhotoIds: ["reference-a"] }] }, { key: "addon:windows:section", label: "Interior", addOn: { lineKey: "window-line", name: "Interior windows", quantity: 10, unitLabel: "window" }, tasks: [{ key: "addon:windows:task", label: "Clean interior glass", completionRequired: true, photoRequired: false, notesAllowed: false }] } ] : [];
+for (const section of frozenAddons) revisions.set("fixture-" + section.key, { sections: [section] });
 const sections = systemSnapshot ? systemRequirementSections("standard", "office") : revisions.get(definitions[0].currentRevisionId).sections;
-const items: any[] = sections.flatMap((section: any) => section.tasks.map((task: any) => ({
+const items: any[] = [...sections, ...frozenAddons].flatMap((section: any) => section.tasks.map((task: any) => ({
   _id: crypto.randomUUID(), formId: "form", section: section.label, sectionKey: section.key, itemName: task.label, taskKey: task.key,
-  ...task, completed: false, isRedFlag: false,
+  ...task, ...(section.addOn ? { addOn: section.addOn } : {}), completed: false, isRedFlag: false,
 })));
 let propertyCopy: any = null;
 let propertyVersion = 1;
@@ -48,6 +53,9 @@ const effectiveProperty = () => ({ source: propertyCopy ? "property" : "company"
 let savedRequirements: any = { snapshotId: "saved-initial", source: "company", capturedAt: Date.now() - 86400000, requiresPropertyConditionCheck: true,
   sections: [{ key: "saved-section", label: "Saved checklist", tasks: [{ key: "saved-task", label: "Saved job requirement", completionRequired: true, photoRequired: false, notesAllowed: true }] }] };
 if (referenceQA) savedRequirements.sections[0].tasks[0].referencePhotoIds = ["reference-a"];
+if (addonQA) savedRequirements.sections = [...structuredClone(sections), ...structuredClone(frozenAddons)];
+(window as any).qaSavedAddons = () => structuredClone(savedRequirements.sections);
+(window as any).qaChangeAddon = () => { frozenAddons[0].tasks[0].label = "New catalog task only"; notify(); };
 let refreshStale = false;
 (window as any).qaPropertyState = () => ({ propertyCopy, propertyVersion, companyOriginal, savedRequirements });
 (window as any).qaMakeRefreshStale = () => { refreshStale = true; notify(); };
@@ -56,10 +64,13 @@ export function useQuery(reference: any, args: any) {
   if (args === "skip") return undefined;
   switch (getFunctionName(reference)) {
     case "referencePhotos:urls": { if(args.context.kind === "configuration") { const included = revisions.get(args.context.revisionId)?.sections.flatMap((section: any) => section.tasks.flatMap((task: any) => task.referencePhotoIds ?? [])) ?? []; if(args.assetIds.some((id: string) => id !== "reference-upload" && !included.includes(id))) throw Error("Fixture reference missing revision membership"); } (window as any).qaReferenceReads = [...((window as any).qaReferenceReads ?? []), args]; return args.assetIds.map((assetId: string) => ({ assetId, url: assetId === "reference-b" ? referenceB : referenceA })); }
+    case "queries/companyAddOns:list": return catalogRows;
+    case "queries/companyAddOns:listPresets": return [];
+    case "addOnChecklists:get": { const binding = bindings.get(args.addOnId); return { definition: binding ? definitions.find(row => row._id === binding.definitionId) : null, revision: binding ? revisions.get(binding.revisionId) : null, editable: true }; }
     case "propertyStandards:services": return ["standard", "deep_clean"];
     case "propertyStandards:effective": return effectiveProperty();
     case "jobRequirements:get": return savedRequirements;
-    case "jobRequirements:previewRefresh": return { reason: refreshStale ? "evidence" : null, differs: true, applicable: refreshStale ? null : { ...effectiveProperty().content, revisionId: effectiveProperty().revisionId, source: effectiveProperty().source, version: `applicable-${propertyVersion}`, requiresPropertyConditionCheck: true } };
+    case "jobRequirements:previewRefresh": return { reason: refreshStale ? "evidence" : null, differs: true, applicable: refreshStale ? null : { ...effectiveProperty().content, ...(addonQA ? { sections: [...effectiveProperty().content.sections, ...frozenAddons], referenceRevisions: [...effectiveProperty().content.sections.map((section: any) => ({ sectionKey: section.key, revisionId: effectiveProperty().revisionId })), ...frozenAddons.map(section => ({ sectionKey: section.key, revisionId: "fixture-" + section.key }))] } : {}), revisionId: effectiveProperty().revisionId, source: effectiveProperty().source, version: `applicable-${propertyVersion}`, requiresPropertyConditionCheck: true } };
     case "queries/checklistDefinitions:listStarters": return CHECKLIST_STARTERS;
     case "queries/checklistDefinitions:starterCopies": return definitions.filter(item => item.starter).map(definition => ({ starterKey: definition.starter.key, definition }));
     case "queries/checklistDefinitions:listDefaults": return defaults.map(item => ({ ...item, name: definitions.find(row => row._id === item.definitionId)?.name, status: "valid" }));
@@ -87,7 +98,9 @@ export function useMutation(reference: any) {
   const name = getFunctionName(reference);
   if (!mutations.has(name)) mutations.set(name, async args => {
     let result: any = null;
-    if (name === "referencePhotos:begin") { result = { assetId: "reference-upload", intentId: "reference-intent", uploadUrl: location.origin + "/fixture-upload", contentType: "image/png; scrub-attachment=fixture" }; (window as any).qaReferenceBegin = args; }
+    if (name === "addOnChecklists:save") { const old = bindings.get(args.addOnId); if ((old?.definitionId ?? null) !== args.expectedDefinitionId || (old?.revisionId ?? null) !== args.expectedRevisionId) throw Error("Checklist revision changed"); const normalized = validateChecklistEdit(args.content, old ? revisions.get(old.revisionId) : undefined); const resultId = old?.definitionId ?? crypto.randomUUID(), revisionId = crypto.randomUUID(); revisions.set(revisionId, { ...normalized, _id: revisionId }); if (!old) definitions.push({ _id: resultId, state: "active", purpose: "add_on" }); bindings.set(args.addOnId, { definitionId: resultId, revisionId }); Object.assign(catalogRows.find(row => row._id === args.addOnId), { checklistDefinitionId: resultId }); (window as any).qaMiniSaved = args; result = { definitionId: resultId, revisionId }; }
+    else if (name === "addOnChecklists:bind") { bindings.delete(args.addOnId); delete catalogRows.find(row => row._id === args.addOnId).checklistDefinitionId; (window as any).qaMiniRemoved = args; }
+    else if (name === "referencePhotos:begin") { result = { assetId: "reference-upload", intentId: "reference-intent", uploadUrl: location.origin + "/fixture-upload", contentType: "image/png; scrub-attachment=fixture" }; (window as any).qaReferenceBegin = args; }
     else if (name === "referencePhotos:finish") { result = args.assetId; (window as any).qaReferenceFinish = args; }
     else if (name === "propertyStandards:save") {
       if (args.expectedVersion !== `property-${propertyVersion}`) throw Error("Checklist revision changed");

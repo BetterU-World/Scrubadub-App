@@ -1,3 +1,4 @@
+import { composeAddOnRequirements, validateComposedRequirements } from "./addOnRequirements";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { ChecklistContent } from "./checklistDefinitionModel";
@@ -8,7 +9,7 @@ import { isPropertyConditionSection, jobRequiresPropertyConditionCheck } from ".
 
 type Ctx = QueryCtx | MutationCtx;
 type Sections = ChecklistContent["sections"];
-export type RequirementContext = Pick<Doc<"jobs">, "companyId" | "type" | "propertyId" | "commercialAccountId" | "requiresPropertyConditionCheck" | "sharedFromJobId" | "propertySnapshot">;
+export type RequirementContext = Pick<Doc<"jobs">, "companyId" | "type" | "propertyId" | "commercialAccountId" | "requiresPropertyConditionCheck" | "sharedFromJobId" | "propertySnapshot"> & Partial<Pick<Doc<"jobs">, "acceptedProposalAddOnSnapshots" | "requiredAddOnSnapshots">>;
 
 export async function sectionsDigest(sections: Sections) {
   const encoded = new TextEncoder().encode(JSON.stringify(sections));
@@ -32,7 +33,7 @@ export async function ownedProperty(ctx: Ctx, companyId: Id<"companies">, proper
   return property;
 }
 
-export async function resolveExecutionRequirements(ctx: Ctx, context: RequirementContext, options: { ignoreProperty?: boolean } = {}) {
+async function resolveBaseExecutionRequirements(ctx: Ctx, context: RequirementContext, options: { ignoreProperty?: boolean } = {}) {
   if (context.sharedFromJobId) {
     // Only used by the already-authorized onward-share path for legacy sources.
     // Their server-created location snapshot is operational context, never a
@@ -74,18 +75,25 @@ export async function resolveExecutionRequirements(ctx: Ctx, context: Requiremen
   return { source: "system" as const, propertyType, revision: null, sections: systemRequirementSections(context.type, propertyType) };
 }
 
+export async function resolveExecutionRequirements(ctx: Ctx, context: RequirementContext, options: { ignoreProperty?: boolean } = {}) {
+  const base = await resolveBaseExecutionRequirements(ctx, context, options);
+  const composed = context.sharedFromJobId ? { sections: base.sections, revisions: [] } : await composeAddOnRequirements(ctx, context, base.sections, base.propertyType);
+  return { ...base, sections: composed.sections, addOnRevisions: composed.revisions, referenceRevisions: [...(base.revision ? base.sections.map(s => ({ sectionKey: s.key, revisionId: base.revision!._id })) : []), ...composed.revisions] };
+}
+
 export async function storeRequirementBody(ctx: MutationCtx, companyId: Id<"companies">, sections: Sections) {
+  validateComposedRequirements(sections);
   const digest = await sectionsDigest(sections);
   const existing = await ctx.db.query("executionRequirementBodies").withIndex("by_companyId_digest", q =>
     q.eq("companyId", companyId).eq("digest", digest)).unique();
   return existing?._id ?? await ctx.db.insert("executionRequirementBodies", { companyId, digest, sections, createdAt: Date.now() });
 }
 
-const contextKey = (context: RequirementContext) => JSON.stringify([context.companyId, context.propertyId ?? null, context.commercialAccountId ?? null, context.type]);
+const contextKey = (context: RequirementContext) => JSON.stringify([context.companyId, context.propertyId ?? null, context.commercialAccountId ?? null, context.type, (context.acceptedProposalAddOnSnapshots ?? context.requiredAddOnSnapshots ?? []).map(line => [line.sourceCompanyAddOnId ?? null, "sourceProposalLineItemId" in line ? line.sourceProposalLineItemId : line.snapshotId, line.name, line.quantity ?? null, line.unitLabel ?? null])]);
 export async function prepareJobRequirements(ctx: MutationCtx, context: RequirementContext) {
   const resolved = await resolveExecutionRequirements(ctx, context);
   return { contextKey: contextKey(context), fields: { source: resolved.source, propertyType: resolved.propertyType,
-    ...(resolved.revision ? { definitionId: resolved.revision.definitionId, revisionId: resolved.revision._id }
+    ...(resolved.addOnRevisions.length ? { bodyId: await storeRequirementBody(ctx, context.companyId, resolved.sections), baseRevisionId: resolved.revision?._id, addOnRevisions: resolved.addOnRevisions } : resolved.revision ? { definitionId: resolved.revision.definitionId, revisionId: resolved.revision._id }
       : { bodyId: await storeRequirementBody(ctx, context.companyId, resolved.sections) }) } };
 }
 
@@ -115,7 +123,7 @@ async function legacyMaterializedSections(ctx: Ctx, job: Doc<"jobs">): Promise<S
     const identity = item.sectionKey ?? `legacy:${item.section}`;
     let section = groups.get(identity);
     if (!section) {
-      section = { key: item.sectionKey ?? `shared-section-${groups.size}`, label: item.section, tasks: [] };
+      section = { ...(item.addOn ? { addOn: item.addOn } : {}), key: item.sectionKey ?? `shared-section-${groups.size}`, label: item.section, tasks: [] };
       groups.set(identity, section);
       sections.push(section);
     }

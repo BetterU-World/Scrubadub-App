@@ -5990,5 +5990,15 @@
     "uploadFailed": "No se pudo subir la foto de referencia. Vuelve a seleccionar la imagen para reintentar.",
     "waitUploads": "Termina o cancela las cargas de referencia antes de guardar.",
     "publishFailed": "No se pudieron guardar las fotos de referencia. Termina las cargas y quita las referencias no disponibles; luego inténtalo de nuevo."
+  },
+  "addonChecklists": {
+    "optional": "Lista de limpieza — opcional",
+    "attached": "Vinculada",
+    "none": "Sin configurar",
+    "help": "Estas tareas se agregan a trabajos nuevos que incluyen este servicio adicional operativo. Los trabajos guardados conservan sus requisitos hasta una actualización explícita permitida. La cantidad describe el alcance; las tareas no se repiten por unidad.",
+    "remove": "Quitar vínculo de la lista",
+    "removeHelp": "Los trabajos nuevos dejarán de usar esta lista. Los trabajos guardados, las fotos de referencia y los formularios históricos no cambiarán.",
+    "section": "Servicio adicional · {{name}}",
+    "quoteOnly": "Los cambios en esta cotización solo actualizan los precios. No cambian la lista de limpieza del trabajo."
   }
 }

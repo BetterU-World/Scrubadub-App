@@ -497,7 +497,7 @@ export function JobDetailPage() {
                         <div key={item._id} className={`flex flex-wrap items-center gap-2 text-sm py-1 ${item.isRedFlag ? "text-red-600" : ""}`}>
                           <span>{item.completed ? "\u2713" : "\u25CB"}</span>
                           <span className={item.completed ? "text-gray-700" : "text-gray-400"}>
-                            {item.itemName}
+                            {item.addOn ? `${t("addonChecklists.section", { name: item.addOn.name })} · ` : ""}{item.itemName}
                           </span>
                           {item.isRedFlag && <Flag className="w-3 h-3 text-red-500" />}
                           {item.note && <span className="text-xs text-gray-400">— {item.note}</span>}

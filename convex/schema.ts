@@ -1101,6 +1101,7 @@ export default defineSchema({
     requiredAddOnSnapshots: v.optional(
       v.array(
         v.object({
+          sourceCompanyAddOnId: v.optional(v.id("companyAddOns")),
           snapshotId: v.string(),
           name: v.string(),
           quantity: v.optional(v.number()),
@@ -1279,6 +1280,7 @@ export default defineSchema({
     .index("by_cleanerId", ["cleanerId"]),
 
   formItems: defineTable({
+    addOn: v.optional(v.object({ lineKey: v.string(), name: v.string(), quantity: v.optional(v.number()), unitLabel: v.optional(v.string()) })),
     referencePhotoIds,
     sectionKey: v.optional(v.string()), taskKey: v.optional(v.string()),
     instructions: v.optional(v.string()), completionRequired: v.optional(v.boolean()),
@@ -1418,6 +1420,7 @@ export default defineSchema({
   }).index("by_companyId_timestamp", ["companyId", "timestamp"]),
 
   companyAddOns: defineTable({
+    checklistDefinitionId: v.optional(v.id("checklistDefinitions")),
     companyId: v.id("companies"),
     name: v.string(),
     description: v.optional(v.string()),

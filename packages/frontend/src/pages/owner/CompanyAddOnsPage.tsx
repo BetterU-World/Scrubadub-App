@@ -1,3 +1,5 @@
+import { AddOnChecklistPanel } from "@/components/checklists/AddOnChecklistPanel";
+import type { Id } from "../../../../../convex/_generated/dataModel";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -163,6 +165,7 @@ export function CompanyAddOnsPage() {
           <div className="flex gap-1"><button className="p-2 rounded hover:bg-gray-100 disabled:opacity-30" disabled={index === 0} onClick={() => move(index, -1)} aria-label={t("addOns.moveUp")}><ChevronUp className="h-4 w-4" /></button><button className="p-2 rounded hover:bg-gray-100 disabled:opacity-30" disabled={index === activeRecords.length - 1} onClick={() => move(index, 1)} aria-label={t("addOns.moveDown")}><ChevronDown className="h-4 w-4" /></button></div>
         </div>
         {editor?.kind === "edit" && editor.record._id === item._id && <CompanyAddOnEditorFields form={form} setForm={setForm} save={save} busy={busy} error={error} t={t} onCancel={closeEditor} onArchive={async () => { if (submissionLock.current.isLocked()) return; await archive({ ...auth, addOnId: item._id }); closeEditor(); }} />}
+        <AddOnChecklistPanel addOnId={item._id as Id<"companyAddOns">} name={item.name} attached={Boolean((item as any).checklistDefinitionId)} />
       </article>)}
     </div>}
     <button className="mt-6 text-sm font-medium text-gray-600" onClick={() => setShowArchived(!showArchived)}>{showArchived ? t("addOns.hideArchived") : t("addOns.showArchived", { count: archivedRecords.length })}</button>
