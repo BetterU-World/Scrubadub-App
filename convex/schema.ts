@@ -1,3 +1,4 @@
+import { checklistTables } from "./lib/checklistDefinitionModel";
 import {testimonialSelection} from "./lib/testimonialSelection";
 import { displayFields } from "./lib/testimonialDisplayModel";
 import { invitationTables } from "./lib/reviewInvitationModel";
@@ -40,6 +41,7 @@ import {
 } from "./lib/securityEvents";
 
 export default defineSchema({
+  ...checklistTables,
   ...requestTables,
   ...invitationTables,
   ...legalTables,
