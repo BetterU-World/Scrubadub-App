@@ -87,6 +87,7 @@ describe("versioned checklist configuration authorization", () => {
       ["getRevision", { definitionId: initial.definitionId, revisionId: initial.revisionId }],
       ["listRevisions", { definitionId: initial.definitionId, paginationOpts: page }], ["listStarters", {}],
       ["listDefaults", {}], ["starterCopies", {}],
+      ["defaultCandidates", { jobType: "standard", propertyType: "office", search: "", paginationOpts: page }],
     ] as const) await expect(s.t.query(query(method), { ...auth, ...args })).rejects.toThrow();
   });
 

@@ -69,7 +69,8 @@ export const checklistTables = {
   checklistDefinitions: defineTable(checklistDefinitionFields)
     .index("by_companyId_state", ["companyId", "state"])
     .index("by_companyId_purpose_state", ["companyId", "purpose", "state"])
-    .index("by_companyId_starter_key", ["companyId", "starter.key"]),
+    .index("by_companyId_starter_key", ["companyId", "starter.key"])
+    .searchIndex("search_name", { searchField: "name", filterFields: ["companyId", "purpose", "state"] }),
   checklistRevisions: defineTable(checklistRevisionFields)
     .index("by_definitionId_number", ["definitionId", "number"]),
 };

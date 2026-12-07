@@ -178,6 +178,14 @@ try {
     await send('Page.navigate',{url:origin+`/checklist-qa?lang=${lang}&case=${lang}${width}`});
     await wait('document.querySelectorAll("h1").length>0 && !!window.qaText');
     await shot(`library-${lang}-${width}`);
+    await click('checklists.tabs.defaults');
+    await evaluate(`(()=>{const input=document.querySelector('input[type=search]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'Harbor team');input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+    await wait(`Array.from(document.querySelectorAll('select')[2].options).some(item=>item.textContent==='Harbor team standard') && !document.querySelectorAll('select')[2].disabled`);
+    if(await evaluate('window.qaLoadMore===true')) throw Error('Default search depended on unrelated library pagination');
+    await evaluate(`(()=>{const select=document.querySelectorAll('select')[2];select.value=Array.from(select.options).find(item=>item.textContent==='Harbor team standard').value;select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+    await click('checklists.saveDefault'); await wait('!!window.qaDefault?.definitionId');
+    await shot(`default-search-${lang}-${width}`);
+    await click('checklists.tabs.company');
     await click('checklists.create');
     await wait('!!document.querySelector("input[maxlength]")');
     await evaluate(`(()=>{const inputs=document.querySelectorAll('input[maxlength]');for(const [index,value] of [[0,'New company checklist'],[1,'Main room']]){Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(inputs[index],value);inputs[index].dispatchEvent(new Event('input',{bubbles:true}));}const task=document.querySelector('textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(task,'Clean the working surfaces');task.dispatchEvent(new Event('input',{bubbles:true}));})()`);
@@ -202,8 +210,18 @@ try {
     await evaluate('window.qaConflict=true'); await click('checklists.save');
     await wait(`!!document.querySelector('[role=alert]')`);
     if(!(await evaluate(`Array.from(document.querySelectorAll('textarea')).some(item=>item.value.includes('Clean carefully'))`))) throw Error('Conflict lost draft');
-    await click('common.cancel'); await wait('!!document.querySelector("[role=dialog]")');
-    await click('checklists.discard'); await wait('!document.querySelector("[role=dialog]")');
+    await click('checklists.inspectLatest');
+    await wait(`!!document.querySelector('[aria-label="'+window.qaText('checklists.latestReadOnly')+'"]')`);
+    if(!(await evaluate(`document.querySelector('[aria-label="'+window.qaText('checklists.latestReadOnly')+'"]').textContent.includes('Latest from another manager')`)))throw Error('Latest version not shown');
+    await evaluate('document.querySelector("aside").scrollIntoView({block:"start"})');
+    await shot(`conflict-recovery-${lang}-${width}`);
+    await click('checklists.reloadLatest'); await wait('!!document.querySelector("[role=dialog]")');
+    await evaluate(`Array.from(document.querySelectorAll('[role=dialog] button')).find(item=>item.textContent.trim()===window.qaText('common.cancel')).click()`);
+    if(!(await evaluate(`Array.from(document.querySelectorAll('textarea')).some(item=>item.value.includes('Clean carefully'))`))) throw Error('Cancelled reload lost draft');
+    await click('checklists.reloadLatest');
+    await evaluate(`Array.from(document.querySelectorAll('[role=dialog] button')).find(item=>item.textContent.trim()===window.qaText('checklists.reloadLatest')).click()`);
+    await wait(`document.querySelector('input').value==='Latest from another manager'`);
+    await click('common.cancel');
     await click('checklists.tabs.defaults');
     await evaluate(`(()=>{const selects=document.querySelectorAll('select');selects[2].value=selects[2].options[1].value;selects[2].dispatchEvent(new Event('change',{bubbles:true}));})()`);
     await click('checklists.saveDefault'); await wait('!!window.qaDefault?.definitionId');
@@ -218,7 +236,7 @@ try {
     if(!(await evaluate('document.body.innerText.includes(window.qaText("checklists.photoNeeded"))'))) throw Error('Required photo feedback missing');
     if((await evaluate('Array.from(document.querySelectorAll("h2")).filter(item=>item.textContent==="Kitchen").length'))!==2) throw Error('Duplicate sections merged');
     await shot(`fast-mode-${lang}-${width}`);
-    results.push({lang,width,library:true,createFromScratch:true,preview:true,archiveRestore:true,starterCustomization:true,pagination:true,editor:true,advancedSettings:true,conflictDraftRetained:true,discardGuard:true,defaultSelection:true,workerMixedFastMode:true,noHorizontalOverflow:true});
+    results.push({lang,width,library:true,createFromScratch:true,preview:true,archiveRestore:true,starterCustomization:true,pagination:true,editor:true,advancedSettings:true,conflictDraftRetained:true,discardGuard:true,defaultSelection:true,independentDefaultSearch:true,latestInspection:true,confirmedReload:true,draftPreservedOnReloadCancel:true,workerMixedFastMode:true,noHorizontalOverflow:true});
   }
   if(failures.length||blocked.length)throw Error(JSON.stringify({failures,blocked}));
   await writeFile(path.join(artifacts,'results.json'),JSON.stringify({cases:results,failures,blocked,context:'Actual library/editor/worker components in isolated Vite/Chrome with synthetic local Convex/auth fixtures. No live backend or production data. Backend contracts are separately tested with convex-test.'},null,2));

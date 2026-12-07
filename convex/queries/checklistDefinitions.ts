@@ -4,10 +4,35 @@ import { query } from "../_generated/server";
 import { checklistDefinitionDocument, checklistEdit, checklistRevisionDocument, checklistPurpose } from "../lib/checklistDefinitionModel";
 import { currentChecklistRevision, ownedChecklist, ownedChecklistRevision, requireChecklistManager } from "../lib/checklistDefinitions";
 import { CHECKLIST_STARTERS } from "../lib/checklistStarters";
-import { resolveChecklistDefault } from "../lib/checklistDefaultResolution";
+import { defaultCompatibility, resolveChecklistDefault } from "../lib/checklistDefaultResolution";
 import { checklistJobType, checklistPropertyType } from "../lib/checklistDefinitionModel";
 
 const authArgs = { sessionToken: v.string(), userId: v.optional(v.id("users")) };
+
+/** Independent picker: bounded server reads, only eligible summaries leave the server.
+ * Search uses the name index; cursors can traverse all matches without fetching
+ * unrelated company-library pages or relying on a fixed top-N candidate cap.
+ */
+export const defaultCandidates = query({
+  args: { ...authArgs, jobType: checklistJobType, propertyType: checklistPropertyType,
+    search: v.string(), paginationOpts: paginationOptsValidator },
+  returns: v.object({ page: v.array(v.object({ _id: v.id("checklistDefinitions"), name: v.string() })),
+    isDone: v.boolean(), continueCursor: v.string() }),
+  handler: async (ctx, args) => {
+    const user = await requireChecklistManager(ctx, args.sessionToken, args.userId);
+    if (!Number.isInteger(args.paginationOpts.numItems) || args.paginationOpts.numItems < 1 || args.paginationOpts.numItems > 50) throw new Error("Candidate page size must be 1–50");
+    const search = args.search.trim();
+    if (search.length > 200) throw new Error("Checklist search exceeds 200 characters");
+    const result = search
+      ? await ctx.db.query("checklistDefinitions").withSearchIndex("search_name", q =>
+        q.search("name", search).eq("companyId", user.companyId).eq("purpose", "execution").eq("state", "active")).paginate(args.paginationOpts)
+      : await ctx.db.query("checklistDefinitions").withIndex("by_companyId_purpose_state", q =>
+        q.eq("companyId", user.companyId).eq("purpose", "execution").eq("state", "active")).order("desc").paginate(args.paginationOpts);
+    return { isDone: result.isDone, continueCursor: result.continueCursor,
+      page: result.page.filter(definition => definition.currentRevisionId && defaultCompatibility(definition, args.jobType, args.propertyType) === "valid")
+        .map(definition => ({ _id: definition._id, name: definition.name })) };
+  },
+});
 
 export const listDefaults = query({
   args: authArgs,

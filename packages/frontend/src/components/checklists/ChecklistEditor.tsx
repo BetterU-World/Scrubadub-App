@@ -6,8 +6,9 @@ import { CHECKLIST_LIMITS } from "../../../../../convex/lib/checklistDefinitionV
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { JOB_TYPES, PROPERTY_TYPES, checklistPayload, duplicateSection, makeChecklistDraft, moveTask, newSection, newTask, reorder } from "./checklistEditorModel";
 
-export function ChecklistEditor({ initial, onSave, onCancel }: {
+export function ChecklistEditor({ initial, onSave, onCancel, recovery }: {
   initial?: ChecklistEdit; onSave: (content: ChecklistEdit) => Promise<void>; onCancel: () => void;
+  recovery?: { latest: ChecklistEdit; hasNewerVersion: boolean; canReloadLatest: boolean; onReloadLatest: () => void };
 }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState(() => makeChecklistDraft(initial));
@@ -18,6 +19,9 @@ export function ChecklistEditor({ initial, onSave, onCancel }: {
   const lock = useRef(false);
   const allowLeave = useRef(false);
   const [error, setError] = useState("");
+  const [conflicted, setConflicted] = useState(false);
+  const [inspectLatest, setInspectLatest] = useState(false);
+  const [reloadLatest, setReloadLatest] = useState(false);
   const [discard, setDiscard] = useState<null | (() => void)>(null);
   const [remove, setRemove] = useState<null | (() => void)>(null);
   useEffect(() => {
@@ -38,6 +42,7 @@ export function ChecklistEditor({ initial, onSave, onCancel }: {
     try { await onSave(checklistPayload(draft)); }
     catch (reason) {
       const message = reason instanceof Error ? reason.message : "";
+      if (message.includes("revision changed")) setConflicted(true);
       setError(t(message.includes("revision changed") ? "checklists.conflict" : message.includes("labels") || message.includes("section") || message.includes("tasks") || message.includes("KiB") || message.includes("applicability") || message.includes("instructions") ? "checklists.validation" : "checklists.saveFailed"));
     } finally { lock.current = false; setPending(false); }
   }
@@ -47,6 +52,18 @@ export function ChecklistEditor({ initial, onSave, onCancel }: {
   }
   return <div className="mx-auto max-w-4xl space-y-5 pb-24">
     <div><h1 className="text-2xl font-bold">{t(initial ? "checklists.edit" : "checklists.create")}</h1><p className="mt-2 text-sm text-gray-600">{t("checklists.saveHelp")}</p></div>
+    {recovery && (conflicted || recovery.hasNewerVersion) && <aside className="rounded-lg border border-amber-300 bg-amber-50 p-4 space-y-3" aria-label={t("checklists.newerVersion")}>
+      <p role="status" className="text-sm text-amber-950">{t("checklists.conflict")}</p>
+      <div className="flex flex-wrap gap-2"><button type="button" className="btn-secondary touch-target" disabled={!recovery.hasNewerVersion || pending} onClick={() => setInspectLatest(value => !value)}>{t(inspectLatest ? "checklists.hideLatest" : "checklists.inspectLatest")}</button>
+        <button type="button" className="btn-secondary touch-target" disabled={!recovery.hasNewerVersion || !recovery.canReloadLatest || pending} onClick={() => setReloadLatest(true)}>{t("checklists.reloadLatest")}</button></div>
+      {!recovery.canReloadLatest && <p className="text-sm text-gray-600">{t("checklists.restoreHelp")}</p>}
+      {!recovery.hasNewerVersion && <p className="text-sm text-gray-600">{t("checklists.waitLatest")}</p>}
+      {inspectLatest && <section className="max-h-96 overflow-y-auto rounded-lg border border-gray-200 bg-white p-4 space-y-4" aria-label={t("checklists.latestReadOnly")}>
+        <h2 className="font-semibold break-words">{recovery.latest.name}</h2><p className="text-xs text-gray-500">{t("checklists.latestReadOnly")}</p>
+        <p className="text-sm text-gray-600">{recovery.latest.applicability.jobTypes.map(type => t(`checklists.job.${type}`)).join(", ")} · {recovery.latest.applicability.propertyTypes.map(type => t(`checklists.property.${type}`)).join(", ")}</p>
+        {recovery.latest.sections.map((section, index) => <div key={section.key ?? index}><h3 className="font-medium break-words">{section.label}</h3><ul className="mt-2 space-y-2 text-sm">{section.tasks.map((task, taskIndex) => <li key={task.key ?? taskIndex} className="break-words"><p>{task.label}</p>{task.instructions && <p className="whitespace-pre-wrap text-gray-600">{task.instructions}</p>}<p className="text-xs text-gray-500">{t(task.completionRequired ? "checklists.completionRequired" : "checklists.optionalTask")}{task.photoRequired ? ` · ${t("checklists.photoNeeded")}` : ""} · {t(task.notesAllowed ? "checklists.notesAllowed" : "checklists.notesNotAllowed")}</p></li>)}</ul></div>)}
+      </section>}
+    </aside>}
     <fieldset disabled={pending} className="min-w-0 space-y-5">
       <section className="card space-y-4">
         <label className="block font-medium">{t("checklists.name")}<input className="input-field mt-1 w-full" maxLength={200} value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
@@ -98,5 +115,6 @@ export function ChecklistEditor({ initial, onSave, onCancel }: {
     </div>
     <ConfirmDialog open={discard !== null} onOpenChange={open => { if (!open) setDiscard(null); }} title={t("checklists.discardTitle")} description={t("checklists.discardHelp")} confirmLabel={t("checklists.discard")} onConfirm={() => { discard?.(); setDiscard(null); }} />
     <ConfirmDialog open={remove !== null} onOpenChange={open => { if (!open) setRemove(null); }} title={t("checklists.removeTitle")} description={t("checklists.removeHelp")} confirmLabel={t("checklists.remove")} onConfirm={() => { remove?.(); setRemove(null); }} />
+    <ConfirmDialog open={reloadLatest} onOpenChange={setReloadLatest} title={t("checklists.reloadLatestTitle")} description={t("checklists.reloadLatestHelp")} confirmLabel={t("checklists.reloadLatest")} onConfirm={() => { if (recovery?.hasNewerVersion && recovery.canReloadLatest) recovery.onReloadLatest(); setReloadLatest(false); }} />
   </div>;
 }

@@ -10,6 +10,7 @@ import { PageLoader } from "@/components/ui/LoadingSpinner";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ChecklistEditor } from "@/components/checklists/ChecklistEditor";
+import { ChecklistDefaultPicker } from "@/components/checklists/ChecklistDefaultPicker";
 import { JOB_TYPES, PROPERTY_TYPES } from "@/components/checklists/checklistEditorModel";
 
 type Auth = { sessionToken: string };
@@ -30,15 +31,20 @@ function DefinitionEditor({ definitionId, auth, done }: { definitionId: Id<"chec
   if (!opened.current && (record.definition.state !== "active" || record.definition.purpose !== "execution")) return <div className="card space-y-3"><p>{t("checklists.restoreHelp")}</p><button className="btn-secondary" onClick={done}>{t("checklists.back")}</button></div>;
   opened.current = true;
   return <ExistingEditor key={definitionId} initial={record.revision} revisionId={record.revision._id}
+    canReloadLatest={record.definition.state === "active" && record.definition.purpose === "execution"}
     save={async (content, expectedRevisionId) => { await publish({ ...auth, definitionId, content, expectedRevisionId }); done(); }} done={done} />;
 }
-function ExistingEditor({ initial, revisionId, save, done }: {
+export function ExistingEditor({ initial, revisionId, save, done, canReloadLatest = true }: {
   initial: ChecklistEdit; revisionId: Id<"checklistRevisions">;
   save: (content: ChecklistEdit, expected: Id<"checklistRevisions">) => Promise<void>; done: () => void;
+  canReloadLatest?: boolean;
 }) {
   // A reactive query must not replace unsaved edits or advance their expected parent.
-  const expected = useRef(revisionId);
-  return <ChecklistEditor initial={initial} onSave={content => save(content, expected.current)} onCancel={done} />;
+  const [session, setSession] = useState(() => ({ initial, revisionId }));
+  return <ChecklistEditor key={session.revisionId} initial={session.initial}
+    onSave={content => save(content, session.revisionId)} onCancel={done}
+    recovery={{ latest: initial, hasNewerVersion: revisionId !== session.revisionId, canReloadLatest,
+      onReloadLatest: () => setSession({ initial, revisionId }) }} />;
 }
 export function ChecklistLibraryPage() {
   const { user } = useAuth();
@@ -61,7 +67,8 @@ function ChecklistLibrary() {
   const [success, setSuccess] = useState("");
   const [archiveTarget, setArchiveTarget] = useState<Doc<"checklistDefinitions"> | null>(null);
   const state = tab === "archived" ? "archived" : "active";
-  const { results, status, loadMore } = usePaginatedQuery(api.queries.checklistDefinitions.list, { ...auth, state, purpose: "execution" }, { initialNumItems: 20 });
+  const { results, status, loadMore } = usePaginatedQuery(api.queries.checklistDefinitions.list,
+    tab === "company" || tab === "archived" ? { ...auth, state, purpose: "execution" } : "skip", { initialNumItems: 20 });
   const starters = useQuery(api.queries.checklistDefinitions.listStarters, auth);
   const copies = useQuery(api.queries.checklistDefinitions.starterCopies, auth);
   const defaults = useQuery(api.queries.checklistDefinitions.listDefaults, auth);
@@ -73,7 +80,7 @@ function ChecklistLibrary() {
   const bind = useMutation(api.mutations.checklistDefinitions.setDefault);
   const [jobType, setJobType] = useState<(typeof JOB_TYPES)[number]>("standard");
   const [propertyType, setPropertyType] = useState<(typeof PROPERTY_TYPES)[number]>("residential");
-  const [selection, setSelection] = useState<string | undefined>();
+  const [selection, setSelection] = useState<{ id: string; name: string } | undefined>();
   async function act(operation: () => Promise<unknown>) {
     if (lock.current) return;
     lock.current = true; setBusy(true); setError(""); setSuccess("");
@@ -88,8 +95,7 @@ function ChecklistLibrary() {
   if (!starters || !copies || !defaults) return <PageLoader />;
   const definitions = results.filter(record => record.purpose === "execution");
   const binding = defaults.find(item => item.jobType === jobType && item.propertyType === propertyType);
-  const selected = selection ?? binding?.definitionId ?? "";
-  const candidates = definitions.filter(record => record.state === "active" && record.applicability.jobTypes.includes(jobType) && record.applicability.propertyTypes.includes(propertyType));
+  const selected = selection?.id ?? binding?.definitionId ?? "";
   return <div className="mx-auto max-w-4xl space-y-6 pb-8">
     <Link href="/owner/settings" className="text-sm text-primary-700">{t("checklists.settingsBack")}</Link>
     <header className="flex flex-wrap items-start justify-between gap-4"><div className="max-w-xl"><h1 className="text-2xl font-bold">{t("checklists.title")}</h1><p className="mt-2 text-gray-600">{t("checklists.intro")}</p></div><button className="btn-primary touch-target" onClick={() => setEditing("new")}>{t("checklists.create")}</button></header>
@@ -115,13 +121,11 @@ function ChecklistLibrary() {
     {tab === "defaults" && <section className="card space-y-4"><h2 className="font-semibold">{t("checklists.defaultQuestion")}</h2><p className="text-sm text-gray-600">{t("checklists.defaultHelp")}</p>
       <div className="grid gap-4 sm:grid-cols-2"><label>{t("checklists.services")}<select className="input-field mt-1 w-full" value={jobType} onChange={event => { setJobType(event.target.value as typeof jobType); setSelection(undefined); }}>{JOB_TYPES.map(value => <option key={value} value={value}>{t(`checklists.job.${value}`)}</option>)}</select></label><label>{t("checklists.properties")}<select className="input-field mt-1 w-full" value={propertyType} onChange={event => { setPropertyType(event.target.value as typeof propertyType); setSelection(undefined); }}>{PROPERTY_TYPES.map(value => <option key={value} value={value}>{t(`checklists.property.${value}`)}</option>)}</select></label></div>
       {binding && binding.status !== "valid" && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{t("checklists.invalidDefault", { name: binding.name ?? t("checklists.unavailable") })}</p>}
-      <label className="block">{t("checklists.useChecklist")}<select className="input-field mt-1 w-full" value={selected} onChange={event => setSelection(event.target.value)}><option value="">{t("checklists.scrubDefault")}</option>
-        {binding && !candidates.some(item => item._id === binding.definitionId) && <option value={binding.definitionId} disabled>{binding.name ?? t("checklists.unavailable")}</option>}
-        {candidates.map(item => <option key={item._id} value={item._id}>{item.name}</option>)}</select></label>
-      <button disabled={busy || status === "LoadingFirstPage"} className="btn-primary touch-target" onClick={() => act(() => bind({ ...auth, jobType, propertyType, definitionId: selected ? selected as Id<"checklistDefinitions"> : null }))}>{t(busy ? "checklists.saving" : "checklists.saveDefault")}</button>
+      <ChecklistDefaultPicker key={`${jobType}:${propertyType}`} auth={auth} jobType={jobType} propertyType={propertyType} value={selected} selectedName={selection?.name ?? binding?.name} disabled={busy} onChange={(id, name) => setSelection({ id, name })} />
+      <button disabled={busy} className="btn-primary touch-target" onClick={() => act(() => bind({ ...auth, jobType, propertyType, definitionId: selected ? selected as Id<"checklistDefinitions"> : null }))}>{t(busy ? "checklists.saving" : "checklists.saveDefault")}</button>
       <p className="text-xs text-gray-500">{t("checklists.transitionalHelp")}</p>
     </section>}
-    {tab !== "starters" && (status === "CanLoadMore" || status === "LoadingMore") && <button className="btn-secondary touch-target" disabled={status === "LoadingMore"} onClick={() => loadMore(20)}>{t(status === "LoadingMore" ? "checklists.loading" : "checklists.loadMore")}</button>}
+    {(tab === "company" || tab === "archived") && (status === "CanLoadMore" || status === "LoadingMore") && <button className="btn-secondary touch-target" disabled={status === "LoadingMore"} onClick={() => loadMore(20)}>{t(status === "LoadingMore" ? "checklists.loading" : "checklists.loadMore")}</button>}
     {preview && <section ref={previewRef} className="card space-y-4" aria-label={t("checklists.preview")}><div className="flex justify-between gap-2"><h2 className="font-semibold">{t("checklists.preview")}</h2><button className="btn-secondary" onClick={() => setPreview(null)}>{t("common.close")}</button></div>{preview.sections.map((section, index) => <div key={section.key ?? `preview-${index}`}><h3 className="mb-2 font-medium">{section.label}</h3><ul className="list-inside list-disc space-y-1 text-sm text-gray-600">{section.tasks.map((task, taskIndex) => <li key={task.key ?? `preview-${taskIndex}`}>{task.label}</li>)}</ul></div>)}</section>}
     <ConfirmDialog open={archiveTarget !== null} onOpenChange={open => { if (!open) setArchiveTarget(null); }} title={t("checklists.archiveTitle")} description={t("checklists.archiveHelp")} confirmLabel={t("checklists.archive")} loading={busy} onConfirm={async () => { if (archiveTarget) await act(() => archive({ ...auth, definitionId: archiveTarget._id })); setArchiveTarget(null); }} />
   </div>;

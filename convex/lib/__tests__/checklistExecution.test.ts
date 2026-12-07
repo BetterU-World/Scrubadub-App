@@ -63,6 +63,33 @@ async function setup() {
 }
 
 describe("explicit company defaults", () => {
+  it("searches and pages eligible defaults independently of unrelated library pages", async () => {
+    const s = await setup();
+    const target = await s.create({ ...content(), name: "Harbor target" });
+    for (let index = 0; index < 25; index++) await s.create({ ...content(), name: `Office choice ${index}` });
+    for (let index = 0; index < 35; index++) await s.create({ ...content(), name: `Unrelated ${index}`,
+      applicability: { jobTypes: ["deep_clean"], propertyTypes: ["residential"] } });
+    await s.create({ ...content(), name: "Harbor target", purpose: "inspection" });
+    await s.create({ ...content(), name: "Harbor target" }, "foreign");
+    const archived = await s.create({ ...content(), name: "Harbor archived" });
+    await s.t.mutation(definitions.archive, { ...s.auth(), definitionId: archived.definitionId });
+    const args = { ...s.auth(), jobType: "standard" as const, propertyType: "office" as const, search: "Harbor", paginationOpts: { numItems: 50, cursor: null as string | null } };
+    expect((await s.t.query(api.queries.checklistDefinitions.list, { ...s.auth(), state: "active", purpose: "execution", paginationOpts: { numItems: 20, cursor: null } })).page.some(row => row._id === target.definitionId)).toBe(false);
+    const found = await s.t.query(api.queries.checklistDefinitions.defaultCandidates, args);
+    expect(found.page).toEqual([{ _id: target.definitionId, name: "Harbor target" }]);
+    let cursor: string | null = null;
+    const ids: string[] = [];
+    for (let index = 0; index < 10; index++) {
+      const result = await s.t.query(api.queries.checklistDefinitions.defaultCandidates, { ...args, search: "", paginationOpts: { numItems: 10, cursor } });
+      ids.push(...result.page.map(row => row._id));
+      if (result.isDone) break;
+      cursor = result.continueCursor;
+    }
+    expect(ids).toHaveLength(26); expect(ids).toContain(target.definitionId);
+    await s.bind(target.definitionId);
+    for (const actor of ["limited", "worker"]) await expect(s.t.query(api.queries.checklistDefinitions.defaultCandidates, { ...args, ...s.auth(actor) })).rejects.toThrow();
+    await expect(s.t.query(api.queries.checklistDefinitions.defaultCandidates, { ...args, paginationOpts: { numItems: 51, cursor: null } })).rejects.toThrow("1–50");
+  });
   it("allows owners/delegated managers, rejects foreign/incompatible/non-execution/archived definitions", async () => {
     const s = await setup(); const own = await s.create();
     await s.bind(own.definitionId, "manager");
