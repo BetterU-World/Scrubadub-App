@@ -26,6 +26,7 @@ export const page = internalQuery({
       const ids: Id<"_storage">[] = [];
       if ("photoStorageIds" in resource) ids.push(...resource.photoStorageIds ?? []);
       if ("photoStorageId" in resource && resource.photoStorageId) ids.push(resource.photoStorageId);
+      if ("additionalPhotoStorageId" in resource && resource.additionalPhotoStorageId) ids.push(resource.additionalPhotoStorageId);
       if ("signatureStorageId" in resource && resource.signatureStorageId) ids.push(resource.signatureStorageId);
       if ("storageId" in resource && resource.storageId) ids.push(resource.storageId);
       if (ids.length > 100) throw new Error("Oversized legacy attachment list; operator reconciliation required");
@@ -42,7 +43,7 @@ export const page = internalQuery({
           args.source === "redFlags" && "jobId" in resource ? `redFlagPhoto:${resource.jobId}` : null;
         rows.push({ resourceId: resource._id, companyId, storageId,
           provenance: explicitlyShared ? "explicit_share" : !intent ? "legacy_unverified" :
-            intent.companyId === companyId && intent.targetKey === targetKey && intent.status === "attached" ? "bound" : "conflict" });
+            intent.companyId === companyId && (intent.targetKey === targetKey || args.source === "formItems" && intent.targetKey === `formItemCorrectionPhoto:${resource._id}`) && intent.status === "attached" ? "bound" : "conflict" });
       }
     }
     return { page: rows, continueCursor: result.continueCursor, isDone: result.isDone };

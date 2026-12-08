@@ -1,3 +1,4 @@
+import {collaborationTables,completionConfirmation} from "./lib/collaborationModel";
 import { periodicTables } from "./lib/periodicModel";
 import { residentialTables } from "./lib/residentialRecurrenceModel";
 import { periodicSectionContext } from "./lib/periodicModel";
@@ -46,6 +47,7 @@ import {
 } from "./lib/securityEvents";
 
 export default defineSchema({
+  ...collaborationTables,
   ...periodicTables,
   ...residentialTables,
   ...checklistTables,
@@ -1297,11 +1299,14 @@ export default defineSchema({
     sectionKey: v.optional(v.string()), taskKey: v.optional(v.string()),
     instructions: v.optional(v.string()), completionRequired: v.optional(v.boolean()),
     photoRequired: v.optional(v.boolean()), notesAllowed: v.optional(v.boolean()),
-    completionConfirmation: v.optional(v.object({
-      method: v.union(v.literal("individual"), v.literal("section")),
-      confirmedById: v.id("users"),
-      confirmedAt: v.number(),
-    })),
+    completionConfirmation: v.optional(completionConfirmation),
+    completionRevision: v.optional(v.number()),
+    noteRevision: v.optional(v.number()), photoRevision: v.optional(v.number()),
+    primaryNoteContributionId: v.optional(v.id("taskContributions")),
+    primaryPhotoContributionId: v.optional(v.id("taskContributions")),
+    additionalPhotoStorageId: v.optional(v.id("_storage")),
+    contributionCount: v.optional(v.number()),
+    lastContribution: v.optional(v.object({name:v.string(),at:v.number()})),
     formId: v.id("forms"),
     section: v.string(),
     itemName: v.string(),

@@ -73,7 +73,7 @@ describe("cleaner completion interface", () => {
     expect(host.querySelector('[role="dialog"]')).toBeNull();
     await act(async () => confirm.click());
     expect(mocks.mutations.get("mutations/forms:confirmSection")).toHaveBeenCalledExactlyOnceWith({
-      formId: "form", section: "Cleaning", ...(key ? { sectionKey: key } : {}), userId: "cleaner", sessionToken: "verified",
+      formId: "form", operationId:expect.any(String), section: "Cleaning", ...(key ? { sectionKey: key } : {}), userId: "cleaner", sessionToken: "verified",
     });
     expect(host.querySelector('[role="dialog"]')).toBeNull();
   });
@@ -237,7 +237,7 @@ describe("cleaner completion interface", () => {
   it("keeps ineligible workers in Standard Mode with individual completion available", async () => {
     items[0].completed = false; await render();
     expect((host.querySelector('[role="switch"]') as HTMLButtonElement).disabled).toBe(true);
-    const itemButton = Array.from(host.querySelectorAll("button")).find(b => b.className.includes("w-6 h-6"))!;
+    const itemButton = Array.from(host.querySelectorAll("button")).find(b => b.hasAttribute("aria-pressed"))!;
     await act(async () => itemButton.click());
     expect(mocks.mutations.get("mutations/forms:updateItem")).toHaveBeenCalledWith(expect.objectContaining({ completed: true, itemId: "item" }));
   });
@@ -253,7 +253,7 @@ describe("cleaner completion interface", () => {
     expect(mocks.mutations.get("mutations/forms:confirmSection")).not.toHaveBeenCalled();
     const label = locale === "en" ? "Confirm Cleaning Complete" : "Confirmar Cleaning completada";
     await act(async () => button(label).click());
-    expect(mocks.mutations.get("mutations/forms:confirmSection")).toHaveBeenCalledExactlyOnceWith({ formId: "form", section: "Cleaning", userId: "cleaner", sessionToken: "verified" });
+    expect(mocks.mutations.get("mutations/forms:confirmSection")).toHaveBeenCalledExactlyOnceWith({ formId: "form", operationId:expect.any(String), section: "Cleaning", userId: "cleaner", sessionToken: "verified" });
     expect(host.textContent).toContain(locale === "en" ? "Cleaning confirmed complete." : "Cleaning confirmada como completada.");
   });
 

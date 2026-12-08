@@ -179,7 +179,7 @@ describe("canonical custom execution and policies", () => {
     await expect(s.t.mutation(api.mutations.jobs.completeJob, { ...s.auth("worker"), jobId, performedWorkerIds: [s.worker] })).rejects.toThrow("required task photo");
     await s.photo(items[3]._id);
     // Unchecked optional completion cannot block submission, even with a photo policy.
-    await s.t.mutation(api.mutations.forms.updateItem, { ...s.auth("worker"), itemId: items[1]._id, completed: false });
+    await s.t.mutation(api.mutations.forms.updateItem, { ...s.auth("worker"), itemId: items[1]._id, expectedRevision: 1, completed: false });
     await s.submit(form._id);
     expect((await s.items(form._id))[3].completed).toBe(false);
     expect((await s.t.run(ctx => ctx.db.get(jobId)))!.status).toBe("submitted");

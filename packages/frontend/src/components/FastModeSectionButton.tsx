@@ -20,7 +20,7 @@ export function FastModeSectionButton({ formId, section, sectionKey, complete, r
     if (inFlight.current || complete || !user) return;
     inFlight.current = true; setPending(true); setError(""); setMessage("");
     try {
-      await confirm({ formId, section, ...(sectionKey ? { sectionKey } : {}), userId: user._id, sessionToken: getStaffSessionToken() });
+      await confirm({ formId, section, operationId:crypto.randomUUID(), ...(sectionKey ? { sectionKey } : {}), userId: user._id, sessionToken: getStaffSessionToken() });
       setMessage(t("fastMode.confirmed", { section }));
     } catch (err) {
       setError(t(err instanceof Error && err.message.includes("Fast Mode eligibility required")

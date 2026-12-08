@@ -1,3 +1,4 @@
+import {TaskContributions} from "./TaskContributions";
 import { useRef, useState } from "react";
 import { useMutation } from "convex/react";
 import { useTranslation } from "react-i18next";
@@ -14,7 +15,7 @@ export function TaskRequirementDetails({ item, onPendingChange }: {
 }) {
   const { t } = useTranslation();
   const upload = useAttachmentUpload();
-  const update = useMutation(api.mutations.forms.updateItem);
+  const update = useMutation(api.collaborativeExecution.add);
   const lock = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -24,7 +25,7 @@ export function TaskRequirementDetails({ item, onPendingChange }: {
     lock.current = true; setPending(true); onPendingChange?.(true); setError("");
     try {
       const result = await upload({ kind: "formItemPhoto", itemId: item._id }, file, getStaffSessionToken());
-      await update({ sessionToken: getStaffSessionToken(), itemId: item._id, photoStorageId: result.storageId, uploadIntentId: result.uploadIntentId });
+      await update({ sessionToken: getStaffSessionToken(), itemId: item._id, kind:"photo", operationId:crypto.randomUUID(), photoStorageId: result.storageId, uploadIntentId: result.uploadIntentId });
     } catch { setError(t("checklists.uploadFailed")); }
     finally { lock.current = false; setPending(false); onPendingChange?.(false); }
   }
@@ -35,9 +36,10 @@ export function TaskRequirementDetails({ item, onPendingChange }: {
     {item.photoRequired && <p className={`text-xs font-medium ${needsPhoto ? "text-amber-800" : "text-green-700"}`}>{t(needsPhoto ? "checklists.photoNeeded" : "checklists.photoAttached")}</p>}
     {item.photoUrl && <a href={item.photoUrl} target="_blank" rel="noreferrer" className="inline-block"><img className="h-24 w-32 rounded-lg border object-cover" src={item.photoUrl} alt={t("checklists.photoFor", { label: item.itemName })} loading="lazy" /></a>}
     {(item.photoRequired || item.photoStorageId) && <label className={`btn-secondary touch-target inline-flex cursor-pointer items-center ${pending ? "opacity-50" : ""}`}>
-      {t(pending ? "checklists.uploading" : item.photoStorageId ? "checklists.replacePhoto" : "checklists.addPhoto")}
+      {t(pending ? "checklists.uploading" : item.photoStorageId ? "collaboration.addPhoto" : "checklists.addPhoto")}
       <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={pending} aria-label={t("checklists.photoFor", { label: item.itemName })} onChange={event => { const file = event.target.files?.[0]; if (file) void attach(file); event.target.value = ""; }} />
     </label>}
+    <TaskContributions item={item}/>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
   </div>;
 }

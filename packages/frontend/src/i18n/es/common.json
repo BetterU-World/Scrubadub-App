@@ -6191,5 +6191,48 @@
       "window": "Elige una ventana limitada dentro de los próximos 90 días.",
       "timezone": "Revisa la zona horaria guardada del servicio antes de abrir la vista."
     }
+  },
+  "collaboration": {
+    "savedNote": "Nota guardada — autor en los detalles",
+    "completedBy": "Completada por {{name}}",
+    "earlierContributor": "colaborador anterior (nombre no disponible)",
+    "updatedBy": "Última actualización: {{name}}",
+    "details": "Notas, fotos e historial ({{count}})",
+    "unavailable": "Los detalles no están disponibles. Revisa tu acceso actual al trabajo.",
+    "legacy": "Nota anterior — autor no registrado",
+    "executionPhoto": "Foto de ejecución",
+    "editOwn": "Editar mi contribución",
+    "correct": "Corrección del revisor",
+    "addNote": "Añadir mi nota",
+    "addPhoto": "Añadir mi foto",
+    "reviewer": "Controles del revisor",
+    "correctionHelp": "Se requiere un motivo. El trabajo y las pruebas anteriores se conservan en el historial.",
+    "correctCompletion": "Corregir estado de tarea",
+    "correctLegacyNote": "Corregir nota anterior",
+    "correctLegacyPhoto": "Corregir foto anterior",
+    "note": "Nota",
+    "completed": "Completada",
+    "incomplete": "Incompleta",
+    "reason": "Motivo de la corrección",
+    "discard": "¿Descartar este borrador sin guardar? El trabajo guardado y el historial se conservarán.",
+    "draftKept": "Tu borrador sigue aquí. Revisa la contribución más reciente antes de intentarlo otra vez.",
+    "reload": "Descartar borrador y revisar lo más reciente",
+    "history": "Historial de contribuciones",
+    "before": "Antes",
+    "after": "Después",
+    "previousPhoto": "Foto de ejecución anterior",
+    "more": "Más historial",
+    "errors": {
+      "conflict": "Esta contribución cambió. Tu borrador no reemplazó el trabajo más reciente.",
+      "ownership": "Solo su autor puede cambiar este trabajo. Pide una corrección a un revisor autorizado.",
+      "closed": "Esta lista está cerrada para cambios. Consulta a un revisor sobre una revisión.",
+      "reviewer": "Se requieren permiso de revisor y acceso actual al trabajo.",
+      "reason": "Indica un motivo de entre 5 y 1.000 caracteres.",
+      "request": "Esta solicitud ya no coincide con su acción original. Revisa el trabajo antes de reintentar.",
+      "note": "Escribe una nota de 1 a 2.000 caracteres. La tarea debe permitir notas.",
+      "photo": "Elige una foto de ejecución.",
+      "limit": "Esta tarea alcanzó el límite de contribuciones. Contacta a tu revisor.",
+      "save": "No se pudo guardar. Tu borrador se conserva; revisa tu acceso y vuelve a intentar."
+    }
   }
 }

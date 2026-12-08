@@ -42,6 +42,7 @@ import type * as authQueries from "../authQueries.js";
 import type * as clientAuthActions from "../clientAuthActions.js";
 import type * as clientAuthInternal from "../clientAuthInternal.js";
 import type * as clientPortalInternal from "../clientPortalInternal.js";
+import type * as collaborativeExecution from "../collaborativeExecution.js";
 import type * as crons from "../crons.js";
 import type * as employeeActions from "../employeeActions.js";
 import type * as founderNotificationActions from "../founderNotificationActions.js";
@@ -88,6 +89,7 @@ import type * as lib_clientRequestPortal from "../lib/clientRequestPortal.js";
 import type * as lib_clientRequestScheduling from "../lib/clientRequestScheduling.js";
 import type * as lib_clientSchedulingEventModel from "../lib/clientSchedulingEventModel.js";
 import type * as lib_clientSchedulingEvents from "../lib/clientSchedulingEvents.js";
+import type * as lib_collaborationModel from "../lib/collaborationModel.js";
 import type * as lib_commercialAccountLifecycle from "../lib/commercialAccountLifecycle.js";
 import type * as lib_commercialEligibility from "../lib/commercialEligibility.js";
 import type * as lib_companyAddOnPresets from "../lib/companyAddOnPresets.js";
@@ -231,6 +233,7 @@ import type * as lib_subscriptionRecoveryModel from "../lib/subscriptionRecovery
 import type * as lib_subscriptionReliabilityModel from "../lib/subscriptionReliabilityModel.js";
 import type * as lib_subscriptionReliabilityState from "../lib/subscriptionReliabilityState.js";
 import type * as lib_subscriptionSnapshot from "../lib/subscriptionSnapshot.js";
+import type * as lib_taskCollaboration from "../lib/taskCollaboration.js";
 import type * as lib_teams from "../lib/teams.js";
 import type * as lib_testimonialDisplayModel from "../lib/testimonialDisplayModel.js";
 import type * as lib_testimonialSelection from "../lib/testimonialSelection.js";
@@ -445,6 +448,7 @@ declare const fullApi: ApiFromModules<{
   clientAuthActions: typeof clientAuthActions;
   clientAuthInternal: typeof clientAuthInternal;
   clientPortalInternal: typeof clientPortalInternal;
+  collaborativeExecution: typeof collaborativeExecution;
   crons: typeof crons;
   employeeActions: typeof employeeActions;
   founderNotificationActions: typeof founderNotificationActions;
@@ -491,6 +495,7 @@ declare const fullApi: ApiFromModules<{
   "lib/clientRequestScheduling": typeof lib_clientRequestScheduling;
   "lib/clientSchedulingEventModel": typeof lib_clientSchedulingEventModel;
   "lib/clientSchedulingEvents": typeof lib_clientSchedulingEvents;
+  "lib/collaborationModel": typeof lib_collaborationModel;
   "lib/commercialAccountLifecycle": typeof lib_commercialAccountLifecycle;
   "lib/commercialEligibility": typeof lib_commercialEligibility;
   "lib/companyAddOnPresets": typeof lib_companyAddOnPresets;
@@ -634,6 +639,7 @@ declare const fullApi: ApiFromModules<{
   "lib/subscriptionReliabilityModel": typeof lib_subscriptionReliabilityModel;
   "lib/subscriptionReliabilityState": typeof lib_subscriptionReliabilityState;
   "lib/subscriptionSnapshot": typeof lib_subscriptionSnapshot;
+  "lib/taskCollaboration": typeof lib_taskCollaboration;
   "lib/teams": typeof lib_teams;
   "lib/testimonialDisplayModel": typeof lib_testimonialDisplayModel;
   "lib/testimonialSelection": typeof lib_testimonialSelection;
