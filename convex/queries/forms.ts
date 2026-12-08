@@ -47,7 +47,7 @@ export const getItems = query({
       .withIndex("by_formId", (q) => q.eq("formId", args.formId))
       .collect();
     return Promise.all(items.sort((a, b) => a.order - b.order).map(async item => ({
-      ...item, photoUrl: item.photoStorageId ? await ctx.storage.getUrl(item.photoStorageId) : null,
+      ...item, photoUrl: (item.photoStorageId ? await ctx.storage.getUrl(item.photoStorageId) : null) ?? (item.additionalPhotoStorageId ? await ctx.storage.getUrl(item.additionalPhotoStorageId) : null),
     })));
   },
 });

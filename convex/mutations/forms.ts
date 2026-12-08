@@ -1,3 +1,4 @@
+import {itemContext,completeItem,contribute,collaborationError,repeated,event} from "../lib/taskCollaboration";
 import { scheduleApprovedReviewRequest } from "../lib/reviewRequestEligibility";
 import { requireExistingWork } from "../lib/subscriptionOperations";
 import { requireSharedJobAccepted } from "../lib/sharedJobAuthorization";
@@ -45,6 +46,9 @@ export const updateItem = mutation({
   args: {
     itemId: v.id("formItems"),
     completed: v.optional(v.boolean()),
+    expectedRevision: v.optional(v.number()),
+    expectedContributionRevision: v.optional(v.number()),
+    operationId: v.optional(v.string()),
     note: v.optional(v.string()),
     isRedFlag: v.optional(v.boolean()),
     photoStorageId: v.optional(v.id("_storage")),
@@ -57,24 +61,52 @@ export const updateItem = mutation({
     if (!item) throw new Error("Item not found");
 
     const form = await requireEditable(ctx, item.formId);
-    const { user } = await requireAdmittedJobExecutor(ctx, args.sessionToken, form.jobId, args.userId);
+    const { user } = await requireAdmittedJobExecutor(
+      ctx,
+      args.sessionToken,
+      form.jobId,
+      args.userId,
+    );
 
-    if (args.note !== undefined && item.notesAllowed === false) throw new Error("Notes are not allowed for this task");
-
-    if (args.photoStorageId) await consumeAttachmentUpload(ctx, args.sessionToken, { kind: "formItemPhoto", itemId: args.itemId }, args.photoStorageId, args.uploadIntentId);
-    else if (args.uploadIntentId) throw new Error("Attachment file required");
-
-    const { itemId, userId: _uid, sessionToken: _sessionToken, uploadIntentId: _intentId, ...updates } = args;
-    const cleanUpdates: Record<string, any> = {};
-    for (const [key, val] of Object.entries(updates)) {
-      if (val !== undefined) cleanUpdates[key] = val;
+    const c = await itemContext(ctx, args.sessionToken, args.itemId);
+    const request = args.operationId ?? crypto.randomUUID();
+    if (request.length > 80) collaborationError("request");
+    if (args.note !== undefined) {
+      if (item.notesAllowed === false)
+        throw Error("Notes are not allowed for this task");
+      if (item.note !== undefined && !item.primaryNoteContributionId)
+        collaborationError("ownership");
+      await contribute(ctx, c, args.sessionToken, {
+        kind: "note",
+        note: args.note,
+        contributionId: item.primaryNoteContributionId,
+        expectedRevision: args.expectedContributionRevision,
+        operationId: request + ":note",
+      });
     }
-    if (args.completed !== undefined) {
-      cleanUpdates.completionConfirmation = args.completed
-        ? { method: "individual", confirmedById: user._id, confirmedAt: Date.now() }
-        : undefined;
+    if (args.photoStorageId) {
+      if (item.photoStorageId && !item.primaryPhotoContributionId)
+        collaborationError("ownership");
+      await contribute(ctx, c, args.sessionToken, {
+        kind: "photo",
+        photoStorageId: args.photoStorageId,
+        uploadIntentId: args.uploadIntentId,
+        contributionId: item.primaryPhotoContributionId,
+        expectedRevision: args.expectedContributionRevision,
+        operationId: request + ":photo",
+      });
+    } else if (args.uploadIntentId) throw Error("Attachment file required");
+    if (args.completed !== undefined)
+      await completeItem(ctx, c, {
+        completed: args.completed,
+        expectedRevision: args.expectedRevision,
+        operationId: request + ":completion",
+      });
+    if (args.isRedFlag !== undefined && args.isRedFlag !== item.isRedFlag) {
+      // A worker can flag a concern; clearing another worker's flag is review work.
+      if (!args.isRedFlag) collaborationError("ownership");
+      await ctx.db.patch(item._id, { isRedFlag: true });
     }
-    await ctx.db.patch(itemId, cleanUpdates);
   },
 });
 
@@ -107,7 +139,7 @@ export const markAllComplete = mutation({
 });
 
 export const confirmSection = mutation({
-  args: { formId: v.id("forms"), section: v.string(), sectionKey: v.optional(v.string()), userId: v.optional(v.id("users")), sessionToken: v.string() },
+  args: { formId: v.id("forms"), section: v.string(), sectionKey: v.optional(v.string()), operationId:v.optional(v.string()), userId: v.optional(v.id("users")), sessionToken: v.string() },
   returns: v.object({ completedCount: v.number() }),
   handler: async (ctx, args) => {
     const form = await requireEditable(ctx, args.formId);
@@ -129,12 +161,14 @@ export const confirmSection = mutation({
     if (form.executionSnapshotId && !args.sectionKey && new Set(items.map(item => item.sectionKey ?? item.section)).size > 1) {
       throw new Error("Refresh the customized checklist before confirming a section");
     }
+    const sectionContext={actor:user,job,form,item:items[0],reviewer:false,assigned:true};
+    const fingerprint=JSON.stringify({formId:form._id,section:args.section,sectionKey:args.sectionKey});
+    if(args.operationId&&await repeated(ctx,sectionContext,args.operationId,fingerprint))return {completedCount:0};
     const unfinished = items.filter(item => !item.completed);
     const confirmedAt = Date.now();
     for (const item of unfinished) {
-      await ctx.db.patch(item._id, { completed: true, completionConfirmation: {
-        method: "section", confirmedById: user._id, confirmedAt,
-      } });
+      const c={actor:user,job,form,item,reviewer:false,assigned:true};
+      await completeItem(ctx,c,{completed:true,expectedRevision:item.completionRevision??0,section:true});
     }
     if (unfinished.length) await logAudit(ctx, {
       companyId: job.companyId, userId: user._id, action: "confirm_checklist_section",
@@ -142,6 +176,7 @@ export const confirmSection = mutation({
       details: JSON.stringify({ method: "section", jobId: job._id, formId: form._id,
         section: items[0].section, ...(args.sectionKey ? { sectionKey: args.sectionKey } : {}), confirmedAt, completedCount: unfinished.length }),
     });
+    if(args.operationId)await event(ctx,sectionContext,{operationId:args.operationId,fingerprint,kind:"section",before:{},after:{}},false);
     return { completedCount: unfinished.length };
   },
 });

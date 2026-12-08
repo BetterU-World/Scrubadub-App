@@ -1,3 +1,4 @@
+import {collaborationMessage} from "@/lib/collaborationError";
 import { groupExecutionSections, taskNeedsCompletion, taskNeedsPhoto } from "../../../../../convex/lib/checklistTaskPolicies";
 import { TaskRequirementDetails } from "@/components/checklists/TaskRequirementDetails";
 import { useWorkspaceRestriction } from "@/components/shared/RestrictedWorkspace";
@@ -98,6 +99,9 @@ export function CleaningFormPage() {
 
   const roster = usePerformedWorkers(params.id as Id<"jobs">, Boolean(job?.canCurrentUserExecute));
   const updateItem = useMutation(api.mutations.forms.updateItem);
+  const addContribution=useMutation(api.collaborativeExecution.add);
+  const [taskError,setTaskError]=useState("");
+  const noteBusy=useRef(false),noteOperation=useRef<string|null>(null);
   const updateScore = useMutation(api.mutations.forms.updateScore);
   const submitForm = useMutation(api.mutations.forms.submit);
   const createRedFlag = useMutation(api.mutations.redFlags.create);
@@ -283,7 +287,10 @@ export function CleaningFormPage() {
     </div>;
   }
 
-  const handleToggleItem = async (itemId: Id<"formItems">, completed: boolean) => {
+  const handleToggleItem = async (
+    itemId: Id<"formItems">,
+    completed: boolean,
+  ) => {
     const willBeCompleted = !completed;
 
     if (willBeCompleted) {
@@ -297,13 +304,43 @@ export function CleaningFormPage() {
       }, 500);
     }
 
-    await updateItem({ itemId, completed: willBeCompleted, userId: user!._id, sessionToken: getStaffSessionToken() });
+    try {
+      await updateItem({
+        itemId,
+        completed: willBeCompleted,
+        expectedRevision:
+          formItems.find((i) => i._id === itemId)?.completionRevision ?? 0,
+        operationId: crypto.randomUUID(),
+        userId: user!._id,
+        sessionToken: getStaffSessionToken(),
+      });
+      setTaskError("");
+    } catch (e) {
+      setTaskError(collaborationMessage(e, t));
+    }
   };
 
   const handleSaveNote = async (itemId: Id<"formItems">) => {
-    await updateItem({ itemId, note: noteText || undefined, userId: user!._id, sessionToken: getStaffSessionToken() });
-    setShowNoteFor(null);
-    setNoteText("");
+    if (noteBusy.current) return;
+    noteBusy.current = true;
+    noteOperation.current ??= crypto.randomUUID();
+    try {
+      await addContribution({
+        itemId,
+        kind: "note",
+        note: noteText,
+        operationId: noteOperation.current,
+        sessionToken: getStaffSessionToken(),
+      });
+      setShowNoteFor(null);
+      setNoteText("");
+      noteOperation.current = null;
+      setTaskError("");
+    } catch (e) {
+      setTaskError(collaborationMessage(e, t));
+    } finally {
+      noteBusy.current = false;
+    }
   };
 
   const handleGlobalPhotoUpload = async (file: File) => {
@@ -577,6 +614,7 @@ export function CleaningFormPage() {
         </div>
       </div>
 
+      {taskError&&<p role="alert" className="text-red-700">{taskError}</p>}
       {/* All sections — single scroll */}
       <div className="space-y-6">
         {groupExecutionSections(formItems).map((group) => {
@@ -593,9 +631,9 @@ export function CleaningFormPage() {
                   >
                     <div className="flex items-center gap-3">
                       <button
-                        aria-label={item.itemName} aria-pressed={item.completed}
+                        aria-label={item.itemName} aria-pressed={item.completed} disabled={item.completed&&item.completionConfirmation?.confirmedById!==user._id}
                         onClick={() => handleToggleItem(item._id, item.completed)}
-                        className={`w-6 h-6 rounded-md border-2 flex items-center justify-center flex-shrink-0 transition-all ${
+                        className={`w-11 h-11 rounded-md border-2 flex items-center justify-center flex-shrink-0 transition-all ${
                           item.completed
                             ? "bg-primary-500 border-primary-500 text-white"
                             : "border-gray-300"
@@ -612,8 +650,8 @@ export function CleaningFormPage() {
                         {/* Note button */}
                         <button
                           disabled={item.notesAllowed === false} aria-label={t("checklists.addNote")}
-                          onClick={() => { setShowNoteFor(item._id); setNoteText(item.note ?? ""); }}
-                          className={`p-1.5 rounded ${item.note ? "text-blue-500" : "text-gray-300 hover:text-gray-500"}`}
+                          onClick={() => { setShowNoteFor(item._id); setNoteText("");noteOperation.current=null; }}
+                          className={`min-h-11 min-w-11 p-1.5 rounded ${item.note ? "text-blue-500" : "text-gray-300 hover:text-gray-500"}`}
                         >
                           <MessageSquare className="w-4 h-4" />
                         </button>
@@ -629,9 +667,6 @@ export function CleaningFormPage() {
                     </div>
 
                     <TaskRequirementDetails item={item} onPendingChange={pending => setTaskUploads(count => Math.max(0, count + (pending ? 1 : -1)))} />
-                    {item.note && (
-                      <p className="text-xs text-gray-500 mt-1 ml-9">{item.note}</p>
-                    )}
                   </div>
                 ))}
               </div>

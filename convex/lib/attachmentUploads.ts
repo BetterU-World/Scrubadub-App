@@ -12,6 +12,7 @@ export const attachmentTarget = v.union(
   v.object({ kind: v.literal("checklistReference"), assetId: v.id("referencePhotoAssets") }),
   v.object({ kind: v.literal("formPhoto"), formId: v.id("forms") }),
   v.object({ kind: v.literal("formItemPhoto"), itemId: v.id("formItems") }),
+  v.object({ kind: v.literal("formItemCorrectionPhoto"), itemId: v.id("formItems") }),
   v.object({ kind: v.literal("inspectionPhoto"), jobId: v.id("jobs") }),
   v.object({ kind: v.literal("redFlagPhoto"), jobId: v.id("jobs") }),
   v.object({ kind: v.literal("onboardingPdf"), documentKey: v.string() }),
@@ -43,6 +44,36 @@ export async function authorizeAttachment(ctx: Ctx, sessionToken: string, target
     attachmentTargetKey(target);
     const user = await requireOwnerOrManagerCapability(ctx, sessionToken, undefined, "canManageDocuments");
     await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
+    return user;
+  }
+  if (target.kind === "formItemCorrectionPhoto") {
+    const user = await requireOwnerManagerSession(ctx, sessionToken);
+    if (user.role !== "owner" && !hasManagerPermission(user, "canApproveForms"))
+      throw Error("Reviewer access required");
+    const item = await ctx.db.get(target.itemId),
+      form = item ? await ctx.db.get(item.formId) : null,
+      job = form ? await ctx.db.get(form.jobId) : null;
+    if (
+      !form ||
+      !job ||
+      form.companyId !== user.companyId ||
+      job.companyId !== user.companyId ||
+      ["submitted", "approved"].includes(form.status) ||
+      !["scheduled", "confirmed", "in_progress", "rework_requested"].includes(
+        job.status,
+      ) ||
+      job.timerStoppedAt !== undefined
+    )
+      throw Error("Editable form required");
+    if (
+      user.role !== "owner" &&
+      !hasManagerPermission(user, "canSeeAllJobs") &&
+      job.assignedManagerId !== user._id &&
+      !(await isUserAssignedToJob(ctx, job, user._id))
+    )
+      throw Error("Access denied");
+    await requireSharedJobAccepted(ctx, job);
+    await requireExistingWork(ctx, job);
     return user;
   }
   if (target.kind === "formPhoto" || target.kind === "formItemPhoto") {

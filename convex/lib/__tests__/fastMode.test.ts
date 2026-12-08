@@ -176,9 +176,9 @@ describe("trusted-cleaner section confirmation", () => {
 
   it("retains section history when an item is reopened and completed individually", async () => {
     const s = await setup(); await s.grant(); await s.confirm();
-    await s.t.mutation(api.mutations.forms.updateItem, { ...s.cleanerArgs, itemId: s.itemIds[0], completed: false });
+    await s.t.mutation(api.mutations.forms.updateItem, { ...s.cleanerArgs, itemId: s.itemIds[0], expectedRevision: 1, completed: false });
     expect((await s.items()).find(row => row._id === s.itemIds[0])!.completionConfirmation).toBeUndefined();
-    await s.t.mutation(api.mutations.forms.updateItem, { ...s.cleanerArgs, itemId: s.itemIds[0], completed: true });
+    await s.t.mutation(api.mutations.forms.updateItem, { ...s.cleanerArgs, itemId: s.itemIds[0], expectedRevision: 2, completed: true });
     expect((await s.items()).find(row => row._id === s.itemIds[0])!.completionConfirmation?.method).toBe("individual");
     expect(await s.audits("confirm_checklist_section")).toHaveLength(1);
   });

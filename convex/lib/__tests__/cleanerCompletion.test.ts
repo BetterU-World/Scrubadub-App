@@ -68,10 +68,10 @@ describe("canonical cleaner job submission", () => {
     expect((await s.state()).job?.executionHistory).toBeUndefined();
     await s.t.mutation(api.mutations.jobs.updateInventoryChecklistItem, { ...s.cleanerArgs, jobId: s.job, itemName: "Soap", status: "low" });
     const item = await s.t.run(ctx => ctx.db.query("formItems").withIndex("by_formId", q => q.eq("formId", s.form._id)).first());
-    await s.t.mutation(api.mutations.forms.updateItem, { ...s.cleanerArgs, itemId: item!._id, completed: false });
+    await s.t.mutation(api.mutations.forms.updateItem, { ...s.cleanerArgs, itemId: item!._id, expectedRevision:1, completed: false });
     await expect(s.submit()).rejects.toThrow("not completed");
     expect((await s.state()).form?.status).toBe("in_progress");
-    await s.t.mutation(api.mutations.forms.updateItem, { ...s.cleanerArgs, itemId: item!._id, completed: true });
+    await s.t.mutation(api.mutations.forms.updateItem, { ...s.cleanerArgs, itemId: item!._id, expectedRevision:2, completed: true });
     await s.submit();
     expect((await s.state()).job?.status).toBe("submitted");
   });
@@ -119,9 +119,10 @@ describe("canonical cleaner job submission", () => {
     await expect(submit()).rejects.toThrow("required inventory");
     await s.t.mutation(api.mutations.jobs.updateInventoryChecklistItem, { ...args, jobId: s.job, itemName: "Soap", status: "low" });
     const item = await s.t.run(ctx => ctx.db.query("formItems").withIndex("by_formId", q => q.eq("formId", s.form._id)).first());
-    await s.t.mutation(api.mutations.forms.updateItem, { ...args, itemId: item!._id, completed: false });
+    await expect(s.t.mutation(api.mutations.forms.updateItem, { ...args, itemId: item!._id, expectedRevision:1, completed:false })).rejects.toThrow("ownership");
+    await s.t.mutation(api.collaborativeExecution.correct,{sessionToken:s.ownerAuth.sessionToken,itemId:item!._id,kind:"completion",completed:false,expectedRevision:1,operationId:"reopen-for-submission-check",reason:"Reopen after authorized checklist review"});
     await expect(submit()).rejects.toThrow("not completed");
-    await s.t.mutation(api.mutations.forms.updateItem, { ...args, itemId: item!._id, completed: true });
+    await s.t.mutation(api.mutations.forms.updateItem, { ...args, itemId: item!._id, expectedRevision:2, completed: true });
     await expect(submit([])).rejects.toThrow("Confirm the workers");
     await expect(submit([s.owner])).rejects.toThrow("current available job assignee");
     expect((await s.state()).job?.executionHistory).toBeUndefined();

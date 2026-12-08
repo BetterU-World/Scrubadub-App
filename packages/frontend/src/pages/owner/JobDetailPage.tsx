@@ -1,3 +1,4 @@
+import {TaskContributions} from "@/components/checklists/TaskContributions";
 import { ReferencePhotos } from "@/components/checklists/ReferencePhotos";
 import { JobRequirementsPanel } from "@/components/checklists/JobRequirementsPanel";
 import { ExistingWorkReview, useWorkspaceRestriction } from "@/components/shared/RestrictedWorkspace";
@@ -501,6 +502,7 @@ export function JobDetailPage() {
                           </span>
                           {item.isRedFlag && <Flag className="w-3 h-3 text-red-500" />}
                           {item.note && <span className="text-xs text-gray-400">— {item.note}</span>}
+                          <div className="w-full"><TaskContributions item={item}/></div>
                           {item.referencePhotoIds?.length ? <div className="w-full"><ReferencePhotos assetIds={item.referencePhotoIds} taskLabel={item.itemName} context={{ kind: "form", formId: job.form!._id }} /></div> : null}
                         </div>
                       ))}

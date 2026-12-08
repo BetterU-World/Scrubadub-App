@@ -71,7 +71,7 @@ export async function submitJobExecution(ctx: MutationCtx, args: SubmissionArgs)
   }
 
   for (const item of items) {
-    if (item.photoRequired && (!item.photoStorageId || !await ctx.db.system.get("_storage", item.photoStorageId))) {
+    if (item.photoRequired && !(item.photoStorageId && await ctx.db.system.get("_storage", item.photoStorageId)) && !(item.additionalPhotoStorageId && await ctx.db.system.get("_storage", item.additionalPhotoStorageId))) {
       throw new Error("Cannot submit: required task photo evidence is missing");
     }
   }
