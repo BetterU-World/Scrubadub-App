@@ -157,7 +157,7 @@ export const getClientServices = query({
         _id: job._id,
         type: job.type,
         // A worker refusal does not revoke the company's canonical request commitment.
-        status: job.status === "denied" && job.sourceClientRequestId ? "confirmed" : job.status,
+        status: job.status === "exception_review" ? "in_progress" : job.status === "denied" && job.sourceClientRequestId ? "confirmed" : job.status,
         scheduledDate: job.scheduledDate,
         startTime: job.startTime,
         completedAt: job.completedAt,
@@ -172,13 +172,13 @@ export const getClientServices = query({
       clientName: context.clientUser.displayName,
       schedulingUpdates: await clientSchedulingEvents(ctx, context.clientUser),
       current: visibleJobs
-        .filter((job: any) => job.status === "in_progress")
+        .filter((job: any) => job.status === "in_progress" || job.status === "exception_review")
         .map(project),
       upcoming: visibleJobs
         .filter(
           (job: any) =>
             job.scheduledDate >= today &&
-            !["in_progress", "cancelled", "approved"].includes(job.status),
+            !["in_progress", "exception_review", "cancelled", "approved"].includes(job.status),
         )
         .sort((a: any, b: any) =>
           a.scheduledDate.localeCompare(b.scheduledDate),
@@ -422,7 +422,7 @@ async function requestLinkedRecords(ctx: any, request: any, clientUserId: Id<"cl
 function projectClientRequest(context: any, request: any, linked: any) {
   const today = new Date().toISOString().slice(0, 10);
   const activeJob =
-    linked.jobs.find((job: any) => job.status === "in_progress") ??
+    linked.jobs.find((job: any) => job.status === "in_progress" || job.status === "exception_review") ??
     linked.jobs.find(
       (job: any) =>
         !["cancelled", "approved"].includes(job.status) &&
@@ -460,7 +460,7 @@ function projectClientRequest(context: any, request: any, linked: any) {
       declinedAt: item.declinedAt,
     })),
     jobs: linked.jobs.map((item: any) => ({
-      status: item.status,
+      status: item.status === "exception_review" ? "in_progress" : item.status,
       scheduledDate: item.scheduledDate,
       startTime: item.startTime,
       startedAt: item.startedAt,
@@ -490,6 +490,7 @@ function projectClientRequest(context: any, request: any, linked: any) {
         ? deriveClientRequestStatus({
             requestStatus: request.status,
             ...linked,
+            jobs: linked.jobs.map((job: any) => ({ ...job, status: job.status === "exception_review" ? "in_progress" : job.status })),
             today,
           })
         : currentScheduleProposal
@@ -499,6 +500,7 @@ function projectClientRequest(context: any, request: any, linked: any) {
             : deriveClientRequestStatus({
                 requestStatus: request.status,
                 ...linked,
+                jobs: linked.jobs.map((job: any) => ({ ...job, status: job.status === "exception_review" ? "in_progress" : job.status })),
                 today,
               }),
     actionRequired:
@@ -522,7 +524,7 @@ function projectClientRequest(context: any, request: any, linked: any) {
           scheduledDate: activeJob.scheduledDate,
           startTime: activeJob.startTime,
           durationMinutes: activeJob.durationMinutes,
-          status: activeJob.status,
+          status: activeJob.status === "exception_review" ? "in_progress" : activeJob.status,
           clientSchedulingNote: activeJob.clientSchedulingNote,
         }
       : null,

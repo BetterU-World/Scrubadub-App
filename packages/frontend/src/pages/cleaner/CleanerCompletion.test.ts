@@ -34,6 +34,7 @@ vi.mock("convex/react", () => ({
       case "queries/forms:getItems": return items;
       case "queries/forms:fastModeEligibility": return fastModeEligible;
       case "workerCompensation:submissionCandidates": return candidates;
+      case "taskExceptions:get": return { status: job.status, token: "fixture-state", reviewer: false, canReopen: false, canReport: true, canHandoff: true, remediationPaused: false, reports: [], tasks: items.map(item => ({ id: item._id, name: item.itemName, completed: item.completed, completionRequired: item.completionRequired !== false, photoRequired: item.photoRequired === true, completionRevision: item.completionRevision ?? 0 })) };
       default: throw Error(`Unexpected query ${getFunctionName(reference)}`);
     }
   },

@@ -887,6 +887,10 @@ it("isolates recipient and onward shared-job contributions by their canonical te
     });
     return { item, onwardItem };
   });
+  const recipientReport=await s.t.mutation(api.taskExceptions.report,{sessionToken:"foreign",itemId:seeded.item,reason:"no_access",note:"Recipient access issue",operationId:"recipient-exception"});
+  const onwardReport=await s.t.mutation(api.taskExceptions.report,{sessionToken:"B",itemId:seeded.onwardItem,reason:"no_access",note:"Onward access issue",operationId:"onward-exception"});
+  await expect(s.t.mutation(api.taskExceptions.change,{sessionToken:"A",exceptionId:recipientReport,expectedRevision:1,action:"resolve",details:"Source cannot resolve recipient report",operationId:"source-resolve-report"})).rejects.toThrow();
+  await expect(s.t.query(api.taskExceptions.evidence,{sessionToken:"foreign",exceptionId:onwardReport})).rejects.toThrow();
   await s.t.mutation(api.collaborativeExecution.add, {
     sessionToken: "foreign",
     itemId: seeded.item,

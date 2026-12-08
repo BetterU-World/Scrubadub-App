@@ -101,6 +101,12 @@ const cases: [string, (s: S) => Promise<unknown>][] = [
   ["red flag maintenance creation", s => s.t.mutation(api.mutations.redFlags.createMaintenanceJob, { ...s.ownerAuth, flagId: s.flag!, scheduledDate: "2026-11-05", cleanerIds: [] })],
   ["generic worker financial terms", s => s.t.mutation(api.outgoingMutations.createDraftTerms, { ...s.ownerAuth, source: { type: "worker_job", jobId: s.copiedJobId }, currency: "USD", lines: [{ lineId: "synthetic", recipient: { type: "worker", userId: s.worker }, amountCents: 1000, basis: "Synthetic" }] })],
   ["historical worker confirmation", s => s.t.mutation(api.workerCompensation.confirmHistoricalWorkers, { ...ownerArgs(s), performedWorkerIds: [s.worker] })],
+  ["task exception report",s=>s.t.mutation(api.taskExceptions.report,{sessionToken:s.workerAuth.sessionToken,itemId:s.item!,reason:"no_access",note:"Locked room",operationId:"shared-exception"})],
+  ["exception supporting upload",s=>s.t.mutation(api.attachmentUploads.begin,{sessionToken:s.workerAuth.sessionToken,target:{kind:"taskExceptionPhoto",itemId:s.item!},mimeType:"image/png"})],
+  ["non-completion handoff",s=>s.t.mutation(api.taskExceptions.handoff,{sessionToken:s.workerAuth.sessionToken,jobId:s.copiedJobId,expectedState:"stale",reason:"Blocked access",operationId:"shared-handoff"})],
+  ["exception review",s=>s.t.mutation(api.taskExceptions.review,{sessionToken:s.ownerAuth.sessionToken,jobId:s.copiedJobId,expectedState:"stale",action:"acknowledge",reason:"Review incomplete work",operationId:"shared-review"})],
+
+
 ];
 
 describe("shared-work acceptance enforcement", () => {
@@ -314,4 +320,8 @@ describe("shared-work acceptance enforcement", () => {
     expect((await s.t.run(ctx => ctx.db.get(s.sharedJobId)))?.status).toBe("completed");
   });
 
+});
+
+describe("SEV2-09 recipient exception isolation",()=>{
+ it("recipient reports and hands off without completing the partner transfer or exposing reports to the source",async()=>{const s=await setup();await s.t.run(ctx=>ctx.db.patch(s.sharedJobId,{status:"accepted"}));const id=await s.t.mutation(api.taskExceptions.report,{sessionToken:s.workerAuth.sessionToken,itemId:s.item!,reason:"no_access",note:"Locked room",operationId:"recipient-report"});const current=await s.t.query(api.taskExceptions.get,{sessionToken:s.workerAuth.sessionToken,jobId:s.copiedJobId});await s.t.mutation(api.taskExceptions.handoff,{sessionToken:s.workerAuth.sessionToken,jobId:s.copiedJobId,expectedState:current.token,reason:"Required work incomplete",operationId:"recipient-handoff"});expect((await s.t.run(ctx=>ctx.db.get(s.sharedJobId)))?.status).not.toBe("completed");expect((await s.t.run(ctx=>ctx.db.get(s.original)))?.status).toBe("scheduled");await expect(s.t.query(api.taskExceptions.get,{sessionToken:s.originAuth.sessionToken,jobId:s.copiedJobId})).rejects.toThrow();await expect(s.t.mutation(api.taskExceptions.change,{sessionToken:s.originAuth.sessionToken,exceptionId:id,expectedRevision:1,action:"resolve",details:"Source cannot resolve recipient report",operationId:"source-edit-attempt"})).rejects.toThrow();});
 });

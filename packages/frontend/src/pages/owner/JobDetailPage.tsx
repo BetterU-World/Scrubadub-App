@@ -1,3 +1,4 @@
+import {JobTaskExceptions} from "@/components/checklists/TaskExceptions";
 import {TaskContributions} from "@/components/checklists/TaskContributions";
 import { ReferencePhotos } from "@/components/checklists/ReferencePhotos";
 import { JobRequirementsPanel } from "@/components/checklists/JobRequirementsPanel";
@@ -282,6 +283,7 @@ export function JobDetailPage() {
 
         <JobTimeline job={job as any} />
         <JobRequirementsPanel jobId={job._id} status={job.status} hasForm={Boolean(job.form)} />
+        {job.form && <JobTaskExceptions jobId={job._id}/>}
         <JobTimingPanel job={job as any} userId={user?._id as any} controls={sharedWorkAllowed && job.status === "in_progress" && job.assignedManagerId === user?._id} ownerMode />
 
         {/* Owner2: shared job accept/reject banner */}

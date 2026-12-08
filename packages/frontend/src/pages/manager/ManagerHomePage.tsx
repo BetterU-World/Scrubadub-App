@@ -1,3 +1,4 @@
+import {useTranslation} from "react-i18next";
 import { AssignmentSummary } from "@/components/AssignmentSummary";
 import { useMemo } from "react";
 import { useQuery } from "convex/react";
@@ -19,6 +20,7 @@ import {
 import { format } from "date-fns";
 
 export function ManagerHomePage() {
+  const {t}=useTranslation();
   const { user } = useAuth();
 
   const jobs = useQuery(
@@ -60,6 +62,7 @@ export function ManagerHomePage() {
         description={`Welcome back, ${user.name}`}
       />
 
+      {jobs.some(j=>j.status==="exception_review")&&<section className="card mb-4"><h2 className="font-semibold">{t("exceptions.title")}</h2>{jobs.filter(j=>j.status==="exception_review").slice(0,20).map(j=><Link key={j._id} href={`/jobs/${j._id}`} className="block min-h-11 py-2 underline">{j.scheduledDate} · {t("exceptions.visitEnded")}</Link>)}</section>}
       {/* Stats Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard

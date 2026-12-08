@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next";
 import { matchesDateRange, sortJobs, type JobDateRange, type JobSort } from "@/lib/jobBrowsing";
 import { filterByManagerJobScope, getEffectiveManagerJobScope, type ManagerJobScope } from "@/lib/managerJobScope";
 
-type StatusFilter = "all" | "scheduled" | "confirmed" | "in_progress" | "submitted" | "approved" | "cancelled";
+type StatusFilter = "all" | "scheduled" | "confirmed" | "in_progress" | "exception_review" | "submitted" | "approved" | "cancelled";
 
 export function ManagerJobListPage() {
   const { user } = useAuth();
@@ -61,6 +61,7 @@ export function ManagerJobListPage() {
     { value: "cancelled", label: t("status.cancelled") },
     { value: "confirmed", label: t("status.confirmed") },
     { value: "in_progress", label: t("status.inProgress") },
+    { value: "exception_review", label: t("exceptions.visitEnded") },
     { value: "submitted", label: t("status.submitted") },
     { value: "approved", label: t("status.approved") },
   ];

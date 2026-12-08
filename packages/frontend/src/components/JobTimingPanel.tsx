@@ -7,10 +7,11 @@ import { Id } from "../../../../convex/_generated/dataModel";
 import { getStaffSessionToken } from "@/hooks/useAuth";
 import { AsyncButton } from "@/components/ui/AsyncButton";
 import { DialogShell } from "@/components/ui/DialogShell";
+import { getJobTiming } from "../../../../convex/lib/jobTiming";
 
 type PauseReason = "break" | "waiting_for_access" | "supplies" | "client_interruption" | "travel_between_service_areas" | "equipment_issue" | "other";
 type PauseRecord = { pausedAt: number; resumedAt?: number; durationMs?: number; reason: PauseReason; note?: string; pausedByUserId: Id<"users">; resumedByUserId?: Id<"users"> };
-type TimingJob = { subscriptionCanContinue?: boolean; _id: Id<"jobs">; status: string; startedAt?: number; completedAt?: number; cancelledAt?: number; timerStoppedAt?: number; currentPauseStartedAt?: number; pauseHistory?: PauseRecord[]; cleaners?: Array<{ _id: Id<"users">; name: string }>; assignedTeamMembers?: Array<{ _id: Id<"users">; name: string }>; assignedManagerName?: string | null };
+type TimingJob = { subscriptionCanContinue?: boolean; _id: Id<"jobs">; status: string; startedAt?: number; completedAt?: number; cancelledAt?: number; timerStoppedAt?: number; visitEndedAt?:number; currentPauseStartedAt?: number; pauseHistory?: PauseRecord[]; cleaners?: Array<{ _id: Id<"users">; name: string }>; assignedTeamMembers?: Array<{ _id: Id<"users">; name: string }>; assignedManagerName?: string | null };
 
 const reasons: PauseReason[] = ["break", "waiting_for_access", "supplies", "client_interruption", "travel_between_service_areas", "equipment_issue", "other"];
 
@@ -23,11 +24,8 @@ function formatDuration(ms: number) {
 }
 
 function timing(job: TimingJob, now: number) {
-  if (!job.startedAt) return { elapsed: 0, paused: 0, active: 0, currentPause: 0 };
-  const end = job.completedAt ?? job.cancelledAt ?? job.timerStoppedAt ?? now;
-  const elapsed = Math.max(0, end - job.startedAt);
-  const paused = (job.pauseHistory ?? []).reduce((sum, p) => sum + (p.durationMs ?? (p.resumedAt ? Math.max(0, p.resumedAt - p.pausedAt) : Math.max(0, end - p.pausedAt))), 0);
-  return { elapsed, paused, active: Math.max(0, elapsed - paused), currentPause: job.currentPauseStartedAt ? Math.max(0, end - job.currentPauseStartedAt) : 0 };
+  const value=getJobTiming(job,now);
+  return {elapsed:value.elapsedMs,paused:value.totalPausedMs,active:value.activeMs,currentPause:value.currentPauseMs};
 }
 
 export function JobTimingPanel({ job, userId, controls = false, ownerMode = false }: { job: TimingJob; userId?: Id<"users">; controls?: boolean; ownerMode?: boolean }) {

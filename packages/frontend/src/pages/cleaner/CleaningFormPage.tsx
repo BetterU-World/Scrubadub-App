@@ -1,3 +1,4 @@
+import {TaskExceptionItem,TaskExceptionsPanel,JobTaskExceptions,useTaskExceptions} from "@/components/checklists/TaskExceptions";
 import {collaborationMessage} from "@/lib/collaborationError";
 import { groupExecutionSections, taskNeedsCompletion, taskNeedsPhoto } from "../../../../../convex/lib/checklistTaskPolicies";
 import { TaskRequirementDetails } from "@/components/checklists/TaskRequirementDetails";
@@ -97,6 +98,7 @@ export function CleaningFormPage() {
     form && user ? { formId: form._id, userId: user._id, sessionToken: getStaffSessionToken() } : "skip"
   );
 
+  const exceptionData=useTaskExceptions(params.id as Id<"jobs">,Boolean(form));
   const roster = usePerformedWorkers(params.id as Id<"jobs">, Boolean(job?.canCurrentUserExecute));
   const updateItem = useMutation(api.mutations.forms.updateItem);
   const addContribution=useMutation(api.collaborativeExecution.add);
@@ -280,6 +282,7 @@ export function CleaningFormPage() {
       <Link href={`/jobs/${job._id}`} className="btn-secondary inline-block">{t("jobCompletion.backToJob")}</Link>
     </div>;
   }
+  if(job.status === "exception_review") return <div className="space-y-3"><Link href={`/jobs/${job._id}`} className="btn-secondary inline-block">{t("jobCompletion.backToJob")}</Link><JobTaskExceptions jobId={job._id}/></div>;
   if (job.status !== "in_progress") {
     return <div className="card space-y-3" role="status">
       <p>{t("jobCompletion.stateError")}</p>
@@ -617,6 +620,7 @@ export function CleaningFormPage() {
       {taskError&&<p role="alert" className="text-red-700">{taskError}</p>}
       {/* All sections — single scroll */}
       <div className="space-y-6">
+        <TaskExceptionsPanel jobId={job._id} data={exceptionData}/>
         {groupExecutionSections(formItems).map((group) => {
             const section = group.label;
             const items = group.items;
@@ -631,7 +635,7 @@ export function CleaningFormPage() {
                   >
                     <div className="flex items-center gap-3">
                       <button
-                        aria-label={item.itemName} aria-pressed={item.completed} disabled={item.completed&&item.completionConfirmation?.confirmedById!==user._id}
+                        aria-label={item.itemName} aria-pressed={item.completed} disabled={(!item.completed&&exceptionData?.reports.some(r=>r.itemId===item._id&&r.active))||(item.completed&&item.completionConfirmation?.confirmedById!==user._id)}
                         onClick={() => handleToggleItem(item._id, item.completed)}
                         className={`w-11 h-11 rounded-md border-2 flex items-center justify-center flex-shrink-0 transition-all ${
                           item.completed
@@ -666,12 +670,13 @@ export function CleaningFormPage() {
                       </div>
                     </div>
 
+                    <TaskExceptionItem data={exceptionData} itemId={item._id}/>
                     <TaskRequirementDetails item={item} onPendingChange={pending => setTaskUploads(count => Math.max(0, count + (pending ? 1 : -1)))} />
                   </div>
                 ))}
               </div>
               {fastMode && fastModeEligible === true && <FastModeSectionButton
-                formId={form._id} section={section} sectionKey={group.sectionKey} remainingPhotos={items.filter(taskNeedsPhoto).length} complete={items.every(item => item.completed)} />}
+                formId={form._id} section={section} sectionKey={group.sectionKey} remainingPhotos={items.filter(taskNeedsPhoto).length} complete={items.every(item => item.completed)} eligibleRemaining={items.filter(item=>!item.completed&&!exceptionData?.reports.some(r=>r.itemId===item._id&&r.active)).length} exceptionCount={items.filter(item=>exceptionData?.reports.some(r=>r.itemId===item._id&&r.active)).length} />}
             </div>
           );
         })}

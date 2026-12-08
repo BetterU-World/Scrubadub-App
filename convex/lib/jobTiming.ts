@@ -24,6 +24,7 @@ export type JobTiming = {
   completedAt?: number;
   cancelledAt?: number;
   timerStoppedAt?: number;
+  visitEndedAt?:number;
   currentPauseStartedAt?: number;
   pauseHistory?: PauseRecord[];
 };
@@ -33,12 +34,15 @@ export function getJobTiming(job: JobTiming, now = Date.now()) {
     return { elapsedMs: 0, totalPausedMs: 0, activeMs: 0, currentPauseMs: 0 };
   }
 
-  const end = job.completedAt ?? job.cancelledAt ?? job.timerStoppedAt ?? now;
+  const end = job.visitEndedAt!==undefined&&job.timerStoppedAt!==undefined ? job.timerStoppedAt : job.completedAt ?? job.cancelledAt ?? job.timerStoppedAt ?? now;
   const elapsedMs = Math.max(0, end - job.startedAt);
   const totalPausedMs = (job.pauseHistory ?? []).reduce((total, pause) => {
     const duration = pause.durationMs ??
       (pause.resumedAt !== undefined ? Math.max(0, pause.resumedAt - pause.pausedAt) : Math.max(0, end - pause.pausedAt));
-    return total + duration;
+    // Exception/rework history is retained, but pauses outside this start/end
+    // interval must not reduce the later visit's measured work.
+    const overlap = Math.max(0, Math.min(end, pause.resumedAt ?? end) - Math.max(job.startedAt!, pause.pausedAt));
+    return total + (job.visitEndedAt === undefined ? duration : Math.max(0, Math.min(duration, overlap)));
   }, 0);
   const currentPauseMs = job.currentPauseStartedAt === undefined
     ? 0

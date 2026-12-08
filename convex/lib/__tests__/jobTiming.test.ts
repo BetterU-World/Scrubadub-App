@@ -25,6 +25,16 @@ describe("job timing", () => {
     expect(getJobTiming({ startedAt: 1_000, timerStoppedAt: 61_000 }, 120_000)).toEqual({ elapsedMs: 60_000, totalPausedMs: 0, activeMs: 60_000, currentPauseMs: 0 });
   });
 
+  it("does not count ended exception-review time if the job is later cancelled", () => {
+    const job = { startedAt: 1_000, timerStoppedAt: 61_000, visitEndedAt: 61_000, cancelledAt: 121_000 };
+    expect(getJobTiming(job, 180_000).activeMs).toBe(60_000);
+  });
+
+  it("retains old pauses without subtracting them from a later exception/rework interval",()=>{
+    const job={startedAt:100_000,visitEndedAt:160_000,timerStoppedAt:160_000,pauseHistory:[{pausedAt:10_000,resumedAt:40_000,durationMs:30_000},{pausedAt:120_000,resumedAt:130_000,durationMs:10_000}]};
+    expect(getJobTiming(job)).toMatchObject({elapsedMs:60_000,totalPausedMs:10_000,activeMs:50_000});
+  });
+
   it("requires and trims Other notes", () => {
     expect(() => normalizePauseNote("other", "   ")).toThrow("required");
     expect(normalizePauseNote("other", "  Door code issue  ")).toBe("Door code issue");
