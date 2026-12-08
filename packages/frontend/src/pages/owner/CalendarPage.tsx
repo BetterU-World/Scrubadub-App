@@ -1,3 +1,4 @@
+import { ResidentialSchedulesPanel } from "@/components/owner/ResidentialSchedulesPanel";
 import { AssignmentSummary } from "@/components/AssignmentSummary";
 import { useState, useMemo } from "react";
 import { useQuery } from "convex/react";
@@ -250,6 +251,7 @@ export function CalendarPage() {
     <div>
       <PageHeader title={t("calendar.title")} description={t("guidance.owner.calendar")} />
       {user?.role === "owner" && <OwnerGuideLink topic="calendar" />}
+      <ResidentialSchedulesPanel />
 
       {user.role === "manager" && user.canSeeAllJobs && (
         <div className="mb-4 flex w-fit items-center gap-1 rounded-lg bg-gray-100 p-1" aria-label="Calendar scope">

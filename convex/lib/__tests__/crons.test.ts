@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const expectedSchedules = {
+  "residential-recurrence-generation": ["residentialSchedules:dispatch", { type: "interval", minutes: 5 }],
   "hub-presence-retention": ["adminPresence:prune", { type: "interval", minutes: 15 }],
   "calendar-sync-tick": ["mutations/calendarSync:cronTick", { type: "interval", minutes: 15 }],
   "expired-resource-upload-intents": ["mutations/resourceUploadIntents:cleanupExpired", { type: "interval", minutes: 15 }],

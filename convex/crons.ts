@@ -11,6 +11,7 @@ if (previewIsolation !== undefined && (previewIsolation !== "true" || !isExterna
 }
 
 if (previewIsolation === undefined) {
+  crons.interval("residential-recurrence-generation", { minutes: 5 }, internal.residentialSchedules.dispatch, {});
   crons.interval("hub-presence-retention", { minutes: 15 }, internal.adminPresence.prune, {});
 
   /**
