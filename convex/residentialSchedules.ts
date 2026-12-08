@@ -237,9 +237,9 @@ async function generateWindow(
       skippedCount++;
       continue;
     }
-    if (epoch && originalDate < epoch.firstDate) continue;
-    const identity = epoch ? { residentialScheduleId: schedule._id, residentialEpochId: epoch._id, residentialSlot: slotOrdinal(epoch, originalDate), originalOccurrenceDate: originalDate } : {};
-    if (epoch || !prepared) prepared = await prepareJobRequirements(ctx, {
+    const applicableEpoch = epoch && originalDate >= epoch.firstDate ? epoch : null;
+    const identity = applicableEpoch ? { residentialScheduleId: schedule._id, residentialEpochId: applicableEpoch._id, residentialSlot: slotOrdinal(applicableEpoch, originalDate), originalOccurrenceDate: originalDate } : {};
+    if (applicableEpoch || !prepared) prepared = await prepareJobRequirements(ctx, {
       ...identity,
       companyId: schedule.companyId,
       propertyId: schedule.propertyId,
@@ -251,7 +251,7 @@ async function generateWindow(
       scheduleId: schedule._id,
       originalDate,
       scheduleRevision: schedule.revision,
-      ...(epoch ? { epochId: epoch._id, slot: identity.residentialSlot } : {}),
+      ...(applicableEpoch ? { epochId: applicableEpoch._id, slot: identity.residentialSlot } : {}),
       status: "generated",
       generatedAt: Date.now(),
       originalStartTime: schedule.startTime,
