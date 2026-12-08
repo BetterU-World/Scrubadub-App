@@ -1,3 +1,4 @@
+import { periodicIdentity, periodicProvenance } from "./periodicModel";
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
 import { checklistJobType, checklistPropertyType, checklistSection } from "./checklistDefinitionModel";
@@ -21,6 +22,8 @@ export const executionRequirementsTables = {
     definitionId: v.optional(v.id("checklistDefinitions")), revisionId: v.optional(v.id("checklistRevisions")),
     bodyId: v.optional(v.id("executionRequirementBodies")),
     baseRevisionId: v.optional(v.id("checklistRevisions")),
+    periodicIdentity: v.optional(periodicIdentity),
+    periodicRevisions: v.optional(v.array(periodicProvenance)),
     addOnRevisions: v.optional(v.array(v.object({ sectionKey: v.string(), revisionId: v.id("checklistRevisions") }))),
     sharedSourceSnapshotId: v.optional(v.id("jobExecutionSnapshots")),
     // Per-job retry key, not supplied for creation. History remains immutable.

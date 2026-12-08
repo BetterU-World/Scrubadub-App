@@ -1,3 +1,5 @@
+import { cadenceKey, newEpoch, slotOrdinal } from "./lib/recurrenceEpochs";
+import { periodicCache } from "./lib/periodicRequirements";
 import { prepareJobRequirements } from "./lib/executionRequirements";
 import { v, ConvexError, type Infer } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
@@ -219,6 +221,9 @@ async function generateWindow(
   const company = await ctx.db.get(schedule.companyId);
   if (company?.timezone !== schedule.timezone) fail("timezone");
   let prepared: Awaited<ReturnType<typeof prepareJobRequirements>> | undefined;
+  const epoch = schedule.currentEpochId ? await ctx.db.get(schedule.currentEpochId) : null;
+  if (schedule.currentEpochId && (!epoch || epoch.companyId !== schedule.companyId || epoch.scheduleId !== schedule._id)) fail("notFound");
+  const cache = periodicCache();
   let createdCount = 0,
     skippedCount = 0;
   for (const originalDate of residentialDates(schedule, start, end)) {
@@ -232,17 +237,21 @@ async function generateWindow(
       skippedCount++;
       continue;
     }
-    prepared ??= await prepareJobRequirements(ctx, {
+    const applicableEpoch = epoch && originalDate >= epoch.firstDate ? epoch : null;
+    const identity = applicableEpoch ? { residentialScheduleId: schedule._id, residentialEpochId: applicableEpoch._id, residentialSlot: slotOrdinal(applicableEpoch, originalDate), originalOccurrenceDate: originalDate } : {};
+    if (applicableEpoch || !prepared) prepared = await prepareJobRequirements(ctx, {
+      ...identity,
       companyId: schedule.companyId,
       propertyId: schedule.propertyId,
       type: schedule.type,
       requiredAddOnSnapshots: operational,
-    });
+    }, cache);
     const occurrenceId = await ctx.db.insert("residentialOccurrences", {
       companyId: schedule.companyId,
       scheduleId: schedule._id,
       originalDate,
       scheduleRevision: schedule.revision,
+      ...(applicableEpoch ? { epochId: applicableEpoch._id, slot: identity.residentialSlot } : {}),
       status: "generated",
       generatedAt: Date.now(),
       originalStartTime: schedule.startTime,
@@ -264,6 +273,7 @@ async function generateWindow(
       residentialScheduleId: schedule._id,
       residentialOccurrenceId: occurrenceId,
       originalOccurrenceDate: originalDate,
+      residentialEpochId: identity.residentialEpochId, residentialSlot: identity.residentialSlot,
       preparedRequirements: prepared,
     });
     await ctx.db.patch(occurrenceId, { jobId });
@@ -335,6 +345,10 @@ export const save = mutation({
     if (current) {
       id = current._id;
       await ctx.db.patch(id, patch);
+      if (current.currentEpochId && cadenceKey({ ...current, ...patch }) !== cadenceKey(current)) {
+        const next = (await ctx.db.get(id))!;
+        await ctx.db.patch(id, { currentEpochId: await newEpoch(ctx, next, actor._id) });
+      }
     } else
       id = await ctx.db.insert("residentialSchedules", {
         ...patch,

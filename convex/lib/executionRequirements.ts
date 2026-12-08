@@ -1,3 +1,5 @@
+import { ConvexError } from "convex/values";
+import { composePeriodicRequirements, claimPeriodicMonths, type PeriodicCache } from "./periodicRequirements";
 import { composeAddOnRequirements, validateComposedRequirements } from "./addOnRequirements";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
@@ -9,7 +11,7 @@ import { isPropertyConditionSection, jobRequiresPropertyConditionCheck } from ".
 
 type Ctx = QueryCtx | MutationCtx;
 type Sections = ChecklistContent["sections"];
-export type RequirementContext = Pick<Doc<"jobs">, "companyId" | "type" | "propertyId" | "commercialAccountId" | "requiresPropertyConditionCheck" | "sharedFromJobId" | "propertySnapshot"> & Partial<Pick<Doc<"jobs">, "acceptedProposalAddOnSnapshots" | "requiredAddOnSnapshots">>;
+export type RequirementContext = Pick<Doc<"jobs">, "companyId" | "type" | "propertyId" | "commercialAccountId" | "requiresPropertyConditionCheck" | "sharedFromJobId" | "propertySnapshot"> & Partial<Pick<Doc<"jobs">, "acceptedProposalAddOnSnapshots" | "requiredAddOnSnapshots" | "residentialScheduleId" | "residentialEpochId" | "residentialSlot" | "originalOccurrenceDate">>;
 
 export async function sectionsDigest(sections: Sections) {
   const encoded = new TextEncoder().encode(JSON.stringify(sections));
@@ -33,7 +35,7 @@ export async function ownedProperty(ctx: Ctx, companyId: Id<"companies">, proper
   return property;
 }
 
-async function resolveBaseExecutionRequirements(ctx: Ctx, context: RequirementContext, options: { ignoreProperty?: boolean } = {}) {
+async function resolveBaseExecutionRequirements(ctx: Ctx, context: RequirementContext, options: { ignoreProperty?: boolean; periodicCache?: PeriodicCache } = {}) {
   if (context.sharedFromJobId) {
     // Only used by the already-authorized onward-share path for legacy sources.
     // Their server-created location snapshot is operational context, never a
@@ -75,10 +77,11 @@ async function resolveBaseExecutionRequirements(ctx: Ctx, context: RequirementCo
   return { source: "system" as const, propertyType, revision: null, sections: systemRequirementSections(context.type, propertyType) };
 }
 
-export async function resolveExecutionRequirements(ctx: Ctx, context: RequirementContext, options: { ignoreProperty?: boolean } = {}) {
+export async function resolveExecutionRequirements(ctx: Ctx, context: RequirementContext, options: { ignoreProperty?: boolean; periodicCache?: PeriodicCache } = {}) {
   const base = await resolveBaseExecutionRequirements(ctx, context, options);
   const composed = context.sharedFromJobId ? { sections: base.sections, revisions: [] } : await composeAddOnRequirements(ctx, context, base.sections, base.propertyType);
-  return { ...base, sections: composed.sections, addOnRevisions: composed.revisions, referenceRevisions: [...(base.revision ? base.sections.map(s => ({ sectionKey: s.key, revisionId: base.revision!._id })) : []), ...composed.revisions] };
+  const periodic = await composePeriodicRequirements(ctx, context, composed.sections, options.periodicCache);
+  return { ...base, periodicRevisions: periodic.periodicRevisions, sections: periodic.sections, addOnRevisions: composed.revisions, referenceRevisions: [...(base.revision ? base.sections.map(s => ({ sectionKey: s.key, revisionId: base.revision!._id })) : []), ...composed.revisions, ...periodic.periodicRevisions.map(row => ({ sectionKey: row.sectionKey, revisionId: row.checklistRevisionId }))] };
 }
 
 export async function storeRequirementBody(ctx: MutationCtx, companyId: Id<"companies">, sections: Sections) {
@@ -89,11 +92,20 @@ export async function storeRequirementBody(ctx: MutationCtx, companyId: Id<"comp
   return existing?._id ?? await ctx.db.insert("executionRequirementBodies", { companyId, digest, sections, createdAt: Date.now() });
 }
 
-const contextKey = (context: RequirementContext) => JSON.stringify([context.companyId, context.propertyId ?? null, context.commercialAccountId ?? null, context.type, (context.acceptedProposalAddOnSnapshots ?? context.requiredAddOnSnapshots ?? []).map(line => [line.sourceCompanyAddOnId ?? null, "sourceProposalLineItemId" in line ? line.sourceProposalLineItemId : line.snapshotId, line.name, line.quantity ?? null, line.unitLabel ?? null])]);
-export async function prepareJobRequirements(ctx: MutationCtx, context: RequirementContext) {
-  const resolved = await resolveExecutionRequirements(ctx, context);
+const contextKey = (context: RequirementContext) => JSON.stringify([context.companyId, context.propertyId ?? null, context.commercialAccountId ?? null, context.type, context.residentialEpochId ?? null, context.residentialSlot ?? null, context.residentialEpochId ? context.originalOccurrenceDate ?? null : null, (context.acceptedProposalAddOnSnapshots ?? context.requiredAddOnSnapshots ?? []).map(line => [line.sourceCompanyAddOnId ?? null, "sourceProposalLineItemId" in line ? line.sourceProposalLineItemId : line.snapshotId, line.name, line.quantity ?? null, line.unitLabel ?? null])]);
+export async function prepareJobRequirements(ctx: MutationCtx, context: RequirementContext, cache?: PeriodicCache) {
+  const resolved = await resolveExecutionRequirements(ctx, context, { periodicCache: cache });
+  if (cache && context.residentialEpochId) {
+    const digest = await sectionsDigest(resolved.sections);
+    cache.preparedBodies ??= new Set();
+    if (!cache.preparedBodies.has(digest)) {
+      const bytes = new TextEncoder().encode(JSON.stringify(resolved.sections)).byteLength;
+      if ((cache.preparedBytes ?? 0) + bytes > 4 * 1024 * 1024) throw new ConvexError("periodic.errors.batch");
+      cache.preparedBytes = (cache.preparedBytes ?? 0) + bytes; cache.preparedBodies.add(digest);
+    }
+  }
   return { contextKey: contextKey(context), fields: { source: resolved.source, propertyType: resolved.propertyType,
-    ...(resolved.addOnRevisions.length ? { bodyId: await storeRequirementBody(ctx, context.companyId, resolved.sections), baseRevisionId: resolved.revision?._id, addOnRevisions: resolved.addOnRevisions } : resolved.revision ? { definitionId: resolved.revision.definitionId, revisionId: resolved.revision._id }
+    ...(resolved.addOnRevisions.length || resolved.periodicRevisions.length || context.residentialEpochId ? { bodyId: await storeRequirementBody(ctx, context.companyId, resolved.sections), baseRevisionId: resolved.revision?._id, addOnRevisions: resolved.addOnRevisions, periodicRevisions: resolved.periodicRevisions, ...(context.residentialEpochId && context.residentialSlot && context.originalOccurrenceDate ? { periodicIdentity: { epochId: context.residentialEpochId, ordinal: context.residentialSlot, originalDate: context.originalOccurrenceDate } } : {}) } : resolved.revision ? { definitionId: resolved.revision.definitionId, revisionId: resolved.revision._id }
       : { bodyId: await storeRequirementBody(ctx, context.companyId, resolved.sections) }) } };
 }
 
@@ -123,7 +135,7 @@ async function legacyMaterializedSections(ctx: Ctx, job: Doc<"jobs">): Promise<S
     const identity = item.sectionKey ?? `legacy:${item.section}`;
     let section = groups.get(identity);
     if (!section) {
-      section = { ...(item.addOn ? { addOn: item.addOn } : {}), key: item.sectionKey ?? `shared-section-${groups.size}`, label: item.section, tasks: [] };
+      section = { ...(item.periodic ? { periodic: item.periodic } : {}), ...(item.addOn ? { addOn: item.addOn } : {}), key: item.sectionKey ?? `shared-section-${groups.size}`, label: item.section, tasks: [] };
       groups.set(identity, section);
       sections.push(section);
     }
@@ -159,6 +171,7 @@ export async function captureJobRequirements(ctx: MutationCtx, jobId: Id<"jobs">
     if (prepared.contextKey !== contextKey(job)) throw new Error("Prepared requirements context mismatch");
     fields = { ...prepared.fields, requiresPropertyConditionCheck: jobRequiresPropertyConditionCheck(job) };
   }
+  if ("periodicRevisions" in fields && fields.periodicRevisions) await claimPeriodicMonths(ctx, job, fields.periodicRevisions);
   const snapshotId = await ctx.db.insert("jobExecutionSnapshots", { companyId: job.companyId, jobId, jobType: job.type,
     ...fields, capturedAt: Date.now(), capturedByUserId: options.actorId,
     previousSnapshotId: job.executionSnapshotId, refreshRequestId: options.refreshRequestId });

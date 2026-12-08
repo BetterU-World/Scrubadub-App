@@ -12,7 +12,7 @@ import { isRoleCompatibleWithJobExecution } from "../lib/jobExecutionAuth";
 import { deriveJobInspectionStatus } from "../lib/jobInspectionStatus";
 
 function workerSafeJob(job: any) {
-  const { acceptedProposalAddOnSnapshots, requiredAddOnSnapshots, sourceProposalId: _sourceProposalId,
+  const { residentialEpochId: _epoch, residentialSlot: _slot, acceptedProposalAddOnSnapshots, requiredAddOnSnapshots, sourceProposalId: _sourceProposalId,
     serviceContactSnapshot: _serviceContactSnapshot, customerChargeCents: _customerChargeCents,
     customerPricingStatus: _pricingStatus, customerPricingSource: _pricingSource,
     customerPricingRevision: _pricingRevision, customerPricingSnapshot: _pricingSnapshot,

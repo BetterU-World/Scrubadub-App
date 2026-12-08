@@ -1,4 +1,6 @@
+import { periodicTables } from "./lib/periodicModel";
 import { residentialTables } from "./lib/residentialRecurrenceModel";
+import { periodicSectionContext } from "./lib/periodicModel";
 import { checklistTables } from "./lib/checklistDefinitionModel";
 import { referenceTables, referencePhotoIds } from "./lib/referencePhotoModel";
 import { executionRequirementsTables } from "./lib/executionRequirementsModel";
@@ -44,6 +46,7 @@ import {
 } from "./lib/securityEvents";
 
 export default defineSchema({
+  ...periodicTables,
   ...residentialTables,
   ...checklistTables,
   ...referenceTables,
@@ -1118,6 +1121,8 @@ export default defineSchema({
     residentialScheduleId: v.optional(v.id("residentialSchedules")),
     residentialOccurrenceId: v.optional(v.id("residentialOccurrences")),
     originalOccurrenceDate: v.optional(v.string()),
+    residentialEpochId: v.optional(v.id("residentialEpochs")),
+    residentialSlot: v.optional(v.number()),
     commercialScheduleId: v.optional(v.id("commercialSchedules")),
     generatedFromCommercialSchedule: v.optional(v.boolean()),
     requireConfirmation: v.optional(v.boolean()),
@@ -1285,6 +1290,7 @@ export default defineSchema({
     .index("by_cleanerId", ["cleanerId"]),
 
   formItems: defineTable({
+    periodic: v.optional(periodicSectionContext),
     addOn: v.optional(v.object({ lineKey: v.string(), name: v.string(), quantity: v.optional(v.number()), unitLabel: v.optional(v.string()) })),
     referencePhotoIds,
     sectionKey: v.optional(v.string()), taskKey: v.optional(v.string()),
