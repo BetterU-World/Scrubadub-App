@@ -123,7 +123,7 @@ export async function readCapturedRequirements(ctx: Ctx, job: Doc<"jobs">) {
   return { snapshot, sections: body.sections };
 }
 
-async function legacyMaterializedSections(ctx: Ctx, job: Doc<"jobs">): Promise<Sections | null> {
+export async function legacyMaterializedSections(ctx: Ctx, job: Doc<"jobs">): Promise<Sections | null> {
   const form = await ctx.db.query("forms").withIndex("by_jobId", q => q.eq("jobId", job._id)).first();
   if (!form) return null;
   if (form.companyId !== job.companyId) throw new Error("Invalid source execution form");

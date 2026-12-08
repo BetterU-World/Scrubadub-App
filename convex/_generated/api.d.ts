@@ -184,6 +184,7 @@ import type * as lib_relationshipDiagnostics from "../lib/relationshipDiagnostic
 import type * as lib_requestContext from "../lib/requestContext.js";
 import type * as lib_residentialDates from "../lib/residentialDates.js";
 import type * as lib_residentialRecurrenceModel from "../lib/residentialRecurrenceModel.js";
+import type * as lib_residentialScheduleAccess from "../lib/residentialScheduleAccess.js";
 import type * as lib_reviewInvitation from "../lib/reviewInvitation.js";
 import type * as lib_reviewInvitationModel from "../lib/reviewInvitationModel.js";
 import type * as lib_reviewInvitationOperations from "../lib/reviewInvitationOperations.js";
@@ -399,6 +400,7 @@ import type * as subscriptionOperationChecks from "../subscriptionOperationCheck
 import type * as subscriptionRecovery from "../subscriptionRecovery.js";
 import type * as testimonialDisplays from "../testimonialDisplays.js";
 import type * as testimonialSelections from "../testimonialSelections.js";
+import type * as upcomingServices from "../upcomingServices.js";
 import type * as workerCompensation from "../workerCompensation.js";
 import type * as workerDeclineReviews from "../workerDeclineReviews.js";
 
@@ -585,6 +587,7 @@ declare const fullApi: ApiFromModules<{
   "lib/requestContext": typeof lib_requestContext;
   "lib/residentialDates": typeof lib_residentialDates;
   "lib/residentialRecurrenceModel": typeof lib_residentialRecurrenceModel;
+  "lib/residentialScheduleAccess": typeof lib_residentialScheduleAccess;
   "lib/reviewInvitation": typeof lib_reviewInvitation;
   "lib/reviewInvitationModel": typeof lib_reviewInvitationModel;
   "lib/reviewInvitationOperations": typeof lib_reviewInvitationOperations;
@@ -800,6 +803,7 @@ declare const fullApi: ApiFromModules<{
   subscriptionRecovery: typeof subscriptionRecovery;
   testimonialDisplays: typeof testimonialDisplays;
   testimonialSelections: typeof testimonialSelections;
+  upcomingServices: typeof upcomingServices;
   workerCompensation: typeof workerCompensation;
   workerDeclineReviews: typeof workerDeclineReviews;
 }>;
