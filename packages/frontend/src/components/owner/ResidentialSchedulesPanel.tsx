@@ -1,3 +1,4 @@
+import { PeriodicRulesPanel } from "@/components/checklists/PeriodicRulesPanel";
 import { useWorkspaceRestriction } from "@/components/shared/RestrictedWorkspace";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
@@ -396,6 +397,7 @@ export function ResidentialSchedulesPanel() {
                 {t(editing ? "residential.edit" : "residential.create")}
               </h3>
               <p className="text-sm">{t("residential.futureOnly")}</p>
+              <p className="text-sm">{t("periodic.cadenceEdit")}</p>
               <label className="block text-sm">
                 {t("jobForm.property")}
                 <select
@@ -822,6 +824,7 @@ export function ResidentialSchedulesPanel() {
                   </button>
                 </div>
                 {jobs === row._id && <Occurrences scheduleId={row._id} />}
+              <PeriodicRulesPanel scheduleId={row._id} jobType={row.type} ended={row.status === "ended"} />
               </article>
             ))
           )}

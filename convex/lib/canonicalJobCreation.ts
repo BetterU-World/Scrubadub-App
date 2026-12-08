@@ -34,6 +34,8 @@ export type CanonicalJobCreation = {
   residentialScheduleId?: Id<"residentialSchedules">;
   residentialOccurrenceId?: Id<"residentialOccurrences">;
   originalOccurrenceDate?: string;
+  residentialEpochId?: Id<"residentialEpochs">;
+  residentialSlot?: number;
   preparedRequirements?: Awaited<ReturnType<typeof prepareJobRequirements>>;
 };
 
@@ -103,6 +105,7 @@ export async function createCanonicalJobForActor(
     residentialScheduleId: args.residentialScheduleId,
     residentialOccurrenceId: args.residentialOccurrenceId,
     originalOccurrenceDate: args.originalOccurrenceDate,
+    residentialEpochId: args.residentialEpochId, residentialSlot: args.residentialSlot,
     sourceProposalId: args.sourceProposalId,
     acceptedProposalAddOnSnapshots: args.acceptedProposalAddOnSnapshots,
     serviceContactSnapshot: args.serviceContactSnapshot,

@@ -1,3 +1,4 @@
+import { periodicSectionContext } from "./periodicModel";
 import { defineTable } from "convex/server";
 import { v, type Infer } from "convex/values";
 import { referencePhotoIds } from "./referencePhotoModel";
@@ -22,7 +23,7 @@ const taskFields = {
 };
 export const checklistTask = v.object({ key: v.string(), ...taskFields });
 export const addOnSectionContext = v.object({ lineKey: v.string(), name: v.string(), quantity: v.optional(v.number()), unitLabel: v.optional(v.string()) });
-export const checklistSection = v.object({ addOn: v.optional(addOnSectionContext), key: v.string(), label: v.string(), propertyConditionCheck: v.optional(v.boolean()), tasks: v.array(checklistTask) });
+export const checklistSection = v.object({ periodic: v.optional(periodicSectionContext), addOn: v.optional(addOnSectionContext), key: v.string(), label: v.string(), propertyConditionCheck: v.optional(v.boolean()), tasks: v.array(checklistTask) });
 // Array position is the single ordering representation; keys never encode order.
 export const checklistContent = {
   name: v.string(), purpose: checklistPurpose, applicability: checklistApplicability,

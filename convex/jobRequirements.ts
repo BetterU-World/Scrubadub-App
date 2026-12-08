@@ -15,7 +15,7 @@ import type { ChecklistContent } from "./lib/checklistDefinitionModel";
 
 // Database object field order is not a semantic checklist difference.
 async function comparisonDigest(sections: ChecklistContent["sections"]) {
-  const value = sections.map(section => [section.key, section.label, section.propertyConditionCheck ?? false, section.addOn ?? null,
+  const value = sections.map(section => [section.key, section.label, section.propertyConditionCheck ?? false, section.addOn ?? null, section.periodic ?? null,
     section.tasks.map(task => [task.key, task.label, task.instructions ?? "", task.completionRequired, task.photoRequired, task.notesAllowed, task.referencePhotoIds ?? []])]);
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(value)));
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
@@ -63,7 +63,7 @@ export const refresh = mutation({
     if (reason) throw new Error(reason === "shared" ? "Transferred partner requirements cannot be refreshed by the receiving company" : reason === "evidence" ? "Jobs with forms, inspections or execution evidence cannot refresh requirements" : "Only future jobs without execution activity can refresh requirements");
     if (args.expectedApplicableVersion) {
       const applicable = await resolveExecutionRequirements(ctx, job);
-      if (args.expectedApplicableVersion !== JSON.stringify([applicable.source, applicable.revision?._id ?? null, await comparisonDigest(applicable.sections), applicable.addOnRevisions])) throw new Error("Job requirements changed; review the current standard before refreshing");
+      if (args.expectedApplicableVersion !== JSON.stringify([applicable.source, applicable.revision?._id ?? null, await comparisonDigest(applicable.sections), applicable.addOnRevisions, applicable.periodicRevisions])) throw new Error("Job requirements changed; review the current standard before refreshing");
     }
     const snapshotId = await captureJobRequirements(ctx, job._id, { actorId: user._id, refreshRequestId: args.requestId });
     await logAudit(ctx, { companyId: user.companyId, userId: user._id, action: "refresh_job_requirements", entityType: "job", entityId: job._id,
@@ -87,9 +87,10 @@ export const previewRefresh = query({
     const saved = await readCapturedRequirements(ctx, job);
     const differs = !saved || saved.snapshot.source !== resolved.source || (saved.snapshot.revisionId ?? saved.snapshot.baseRevisionId) !== resolved.revision?._id ||
       JSON.stringify((saved.snapshot.addOnRevisions ?? []).map(row => [row.sectionKey, row.revisionId])) !== JSON.stringify(resolved.addOnRevisions.map(row => [row.sectionKey, row.revisionId])) ||
+      JSON.stringify((saved.snapshot.periodicRevisions ?? []).map(r => [r.ruleId, r.revisionId, r.slotKey, r.sectionKey, r.checklistRevisionId, r.monthly])) !== JSON.stringify(resolved.periodicRevisions.map(r => [r.ruleId, r.revisionId, r.slotKey, r.sectionKey, r.checklistRevisionId, r.monthly])) ||
       await comparisonDigest(saved.sections) !== await comparisonDigest(resolved.sections);
     return { reason: null, applicable: { referenceRevisions: resolved.referenceRevisions, source: resolved.source, revisionId: resolved.revision?._id ?? null, name: resolved.revision?.name ?? "SCRUB", sections: resolved.sections,
-      version: JSON.stringify([resolved.source, resolved.revision?._id ?? null, await comparisonDigest(resolved.sections), resolved.addOnRevisions]), requiresPropertyConditionCheck: job.requiresPropertyConditionCheck ?? true }, differs };
+      version: JSON.stringify([resolved.source, resolved.revision?._id ?? null, await comparisonDigest(resolved.sections), resolved.addOnRevisions, resolved.periodicRevisions]), requiresPropertyConditionCheck: job.requiresPropertyConditionCheck ?? true }, differs };
   },
 });
 

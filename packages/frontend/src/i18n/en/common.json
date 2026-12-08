@@ -6052,7 +6052,55 @@
       "timezone": "Check your company timezone.",
       "page": "Load at most 20 results at a time.",
       "save": "Unable to save. Check your permissions, subscription, property and assignments, then try again. Your draft is preserved.",
-      "generationFailed": "Job preparation needs attention. Review the subscription, scheduling staff permissions, property, assignments and selected add-ons, then save the future settings to retry. Existing jobs are unchanged."
+      "generationFailed": "Job preparation needs attention. Review the subscription, scheduling staff permissions, property, assignments, selected add-ons and periodic rules, then save the future settings to retry. Existing jobs are unchanged. Shorten combined checklists if they exceed safe limits."
+    }
+  },
+  "periodic": {
+    "title": "Periodic tasks (optional)",
+    "help": "Adds work to this residential recurring service only. New eligible jobs receive the published tasks; saved jobs keep their checklist. No prices or charges are created.",
+    "phase": "Rotation follows planned scheduled services, including cancelled and missed slots—not completed cleanings. A cadence change starts a new cycle after already prepared dates. Missed work is not carried forward.",
+    "cadenceEdit": "If periodic tasks are configured, changing the anchor, end date, weekdays, interval or timezone restarts rotation after already prepared dates. Other edits and pause/resume keep the cycle.",
+    "create": "Add periodic rule",
+    "name": "Rule name",
+    "cadence": "When to include this work",
+    "nth": "Every Nth scheduled service",
+    "rotation": "Rotate across scheduled services",
+    "monthly": "Once per calendar month",
+    "every": "Scheduled service interval (1–52)",
+    "summary": {
+      "nth": "Include this work once every {{count}} planned services, at position {{count}} of each saved cycle.",
+      "rotation": "Use one work group per planned service, in the published order, then repeat.",
+      "monthly": "Use the first planned eligible original service date after activation each month. Cancellation or missed dates do not move this work to another service."
+    },
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "work": "Additional work",
+    "editWork": "Edit tasks and references",
+    "slot": "Position {{count}}",
+    "addSlot": "Add rotation position",
+    "removeSlot": "Remove this rotation position? Existing job checklists stay saved.",
+    "publish": "Publish future work",
+    "edit": "Edit or disable",
+    "empty": "No periodic work configured. Normal recurring service is unchanged.",
+    "from": "Applies from {{date}} to newly generated eligible jobs.",
+    "discard": "Discard your unsaved periodic-rule changes?",
+    "stale": "Another version was published. Your draft is preserved. Inspect the latest version or deliberately reload it before saving.",
+    "inspect": "Inspect latest version",
+    "reload": "Discard draft and reload latest",
+    "section": "Periodic · {{name}} · {{slot}}",
+    "errors": {
+      "permission": "Scheduling, job creation and business configuration permissions are required.",
+      "access": "Periodic configuration not found or access denied.",
+      "bounds": "Use up to 8 active rules, 8 rotation positions and 100 tasks per rule. Check names and intervals. Limit each rule to 20 sections, 20 references and 64 KiB.",
+      "content": "Use a checklist for this service and residential properties, without property-condition sections.",
+      "date": "Choose a valid effective date.",
+      "stale": "This periodic rule changed. Your draft is preserved.",
+      "ended": "This recurring service has ended. Its saved jobs are unchanged.",
+      "save": "Unable to publish. Check the tasks, permissions and subscription, then try again. Your draft is preserved.",
+      "identity": "The saved recurrence identity is unavailable.",
+      "month": "This month already has periodic work assigned.",
+      "anchor": "No eligible planned service date was found.",
+      "batch": "The combined checklists are too large for one generation batch. Shorten the checklists or prepare a smaller date window."
     }
   }
 }

@@ -6067,7 +6067,55 @@
       "timezone": "Revisa la zona horaria de tu empresa.",
       "page": "Carga un máximo de 20 resultados a la vez.",
       "save": "No se pudo guardar. Revisa los permisos, suscripción, propiedad y asignaciones e inténtalo de nuevo. Tu borrador se conserva.",
-      "generationFailed": "La preparación necesita atención. Revisa la suscripción, permisos del personal, propiedad, asignaciones y complementos; luego guarda la configuración futura para reintentar. Los trabajos existentes no cambian."
+      "generationFailed": "La preparación necesita atención. Revisa la suscripción, permisos del personal, propiedad, asignaciones, complementos y reglas periódicas; luego guarda la configuración futura para reintentar. Los trabajos existentes no cambian. Reduce las listas combinadas si superan los límites."
+    }
+  },
+  "periodic": {
+    "title": "Tareas periódicas (opcional)",
+    "help": "Añade trabajo solo a este servicio residencial recurrente. Los nuevos trabajos elegibles reciben las tareas publicadas; los trabajos guardados conservan su lista. No se crean precios ni cargos.",
+    "phase": "La rotación sigue los servicios planificados, incluidos los cancelados y omitidos, no las limpiezas completadas. Un cambio de frecuencia inicia un ciclo nuevo después de las fechas ya preparadas. El trabajo omitido no se traslada.",
+    "cadenceEdit": "Si hay tareas periódicas, cambiar la fecha de referencia, fecha de fin, días, intervalo o zona horaria reinicia la rotación después de las fechas preparadas. Otros cambios y pausar/reanudar conservan el ciclo.",
+    "create": "Añadir regla periódica",
+    "name": "Nombre de la regla",
+    "cadence": "Cuándo incluir este trabajo",
+    "nth": "Cada enésimo servicio programado",
+    "rotation": "Rotar entre servicios programados",
+    "monthly": "Una vez por mes calendario",
+    "every": "Intervalo de servicios programados (1–52)",
+    "summary": {
+      "nth": "Incluye este trabajo cada {{count}} servicios planificados del ciclo guardado.",
+      "rotation": "Usa un grupo de trabajo por servicio planificado, en el orden publicado, y repite.",
+      "monthly": "Usa la primera fecha original elegible planificada tras la activación en cada mes. Cancelar u omitir fechas no traslada este trabajo a otro servicio."
+    },
+    "enabled": "Activada",
+    "disabled": "Desactivada",
+    "work": "Trabajo adicional",
+    "editWork": "Editar tareas y referencias",
+    "slot": "Posición {{count}}",
+    "addSlot": "Añadir posición de rotación",
+    "removeSlot": "¿Eliminar esta posición? Las listas de trabajos existentes permanecen guardadas.",
+    "publish": "Publicar trabajo futuro",
+    "edit": "Editar o desactivar",
+    "empty": "No hay trabajo periódico configurado. El servicio recurrente normal no cambia.",
+    "from": "Se aplica desde {{date}} a nuevos trabajos elegibles.",
+    "discard": "¿Descartar los cambios sin guardar de la regla periódica?",
+    "stale": "Se publicó otra versión. Tu borrador se conserva. Revisa la versión más reciente o recárgala de forma deliberada antes de guardar.",
+    "inspect": "Revisar la última versión",
+    "reload": "Descartar borrador y recargar",
+    "section": "Periódico · {{name}} · {{slot}}",
+    "errors": {
+      "permission": "Se requieren permisos de programación, creación de trabajos y configuración del negocio.",
+      "access": "Configuración periódica no encontrada o acceso denegado.",
+      "bounds": "Usa hasta 8 reglas activas, 8 posiciones y 100 tareas por regla. Revisa nombres e intervalos. Limita cada regla a 20 secciones, 20 referencias y 64 KiB.",
+      "content": "Usa una lista para este servicio y propiedades residenciales, sin secciones de condición de la propiedad.",
+      "date": "Elige una fecha de vigencia válida.",
+      "stale": "Esta regla cambió. Tu borrador se conserva.",
+      "ended": "Este servicio recurrente finalizó. Los trabajos guardados no cambian.",
+      "save": "No se pudo publicar. Revisa tareas, permisos y suscripción e inténtalo de nuevo. Tu borrador se conserva.",
+      "identity": "La identidad de recurrencia guardada no está disponible.",
+      "month": "Este mes ya tiene trabajo periódico asignado.",
+      "anchor": "No se encontró una fecha de servicio planificada elegible.",
+      "batch": "Las listas combinadas son demasiado grandes para un lote. Reduce las listas o prepara una ventana de fechas menor."
     }
   }
 }

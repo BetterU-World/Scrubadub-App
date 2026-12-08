@@ -35,7 +35,7 @@ export async function ensureJobExecutionForm(
     for (const section of captured.sections) {
       if (section.propertyConditionCheck && !captured.snapshot.requiresPropertyConditionCheck) continue;
       for (const task of section.tasks) await ctx.db.insert("formItems", {
-        formId, addOn: section.addOn, section: section.label, sectionKey: section.key, itemName: task.label, taskKey: task.key,
+        formId, periodic: section.periodic, addOn: section.addOn, section: section.label, sectionKey: section.key, itemName: task.label, taskKey: task.key,
         instructions: task.instructions, referencePhotoIds: task.referencePhotoIds, completionRequired: task.completionRequired, photoRequired: task.photoRequired, notesAllowed: task.notesAllowed,
         completed: false, isRedFlag: false, order: order++,
       });

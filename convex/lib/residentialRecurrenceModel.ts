@@ -29,6 +29,7 @@ export const residentialStatus = v.union(
 export const residentialTables = {
   residentialSchedules: defineTable({
     ...residentialSettings,
+    currentEpochId: v.optional(v.id("residentialEpochs")),
     companyId: v.id("companies"),
     clientRelationshipId: v.optional(v.id("clientRelationships")),
     timezone: v.string(),
@@ -58,6 +59,8 @@ export const residentialTables = {
     companyId: v.id("companies"),
     scheduleId: v.id("residentialSchedules"),
     originalDate: v.string(),
+    epochId: v.optional(v.id("residentialEpochs")),
+    slot: v.optional(v.number()),
     originalStartTime: v.string(),
     originalDurationMinutes: v.number(),
     timezone: v.string(),
