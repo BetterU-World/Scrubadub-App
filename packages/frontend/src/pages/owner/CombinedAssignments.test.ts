@@ -18,6 +18,7 @@ vi.mock("@/components/ui/FeedbackProvider", () => ({ useFeedback: () => ({ succe
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key.split(".").reduce((value: any, part) => value?.[part], language === "es" ? es : en) ?? key }) }));
 vi.mock("wouter", () => ({ useParams: () => params, useLocation: () => ["/jobs/job/edit", mocks.navigate], Link: ({ children, href, ...props }: { href: string; children: ReactNode }) => createElement("a", { href, ...props }, children) }));
 vi.mock("convex/react", () => ({
+  usePaginatedQuery: () => ({ results: [], status: "Exhausted", loadMore: vi.fn() }),
   useQuery: (ref: any, args: any) => {
     const name = getFunctionName(ref); mocks.queries(name, args);
     if (args === "skip") return undefined;

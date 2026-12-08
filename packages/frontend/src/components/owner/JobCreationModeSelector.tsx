@@ -1,8 +1,10 @@
+import { useAuth } from "@/hooks/useAuth";
 import { Link } from "wouter";
 import { useTranslation } from "react-i18next";
 
 export function JobCreationModeSelector({ mode }: { mode: "standard" | "quick" }) {
   const { t } = useTranslation();
+  const { user } = useAuth();
   return <nav aria-label={t("quick.creationMode")} className="mb-4 flex flex-wrap gap-2">
     {(["standard", "quick"] as const).map(value => {
       const active = mode === value;
@@ -12,5 +14,6 @@ export function JobCreationModeSelector({ mode }: { mode: "standard" | "quick" }
         {t(value === "standard" ? "quick.standardJob" : "quick.quickJob")}
       </Link>;
     })}
+    {(user?.role === "owner" || (user?.role === "manager" && user.canManageSchedule && user.canCreateJobs)) && <Link className="btn-secondary" href="/calendar?recurring=true">{t("residential.title")}</Link>}
   </nav>;
 }

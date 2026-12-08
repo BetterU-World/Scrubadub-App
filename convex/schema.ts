@@ -1,3 +1,4 @@
+import { residentialTables } from "./lib/residentialRecurrenceModel";
 import { checklistTables } from "./lib/checklistDefinitionModel";
 import { referenceTables, referencePhotoIds } from "./lib/referencePhotoModel";
 import { executionRequirementsTables } from "./lib/executionRequirementsModel";
@@ -43,6 +44,7 @@ import {
 } from "./lib/securityEvents";
 
 export default defineSchema({
+  ...residentialTables,
   ...checklistTables,
   ...referenceTables,
   ...executionRequirementsTables,
@@ -1113,6 +1115,9 @@ export default defineSchema({
       ),
     ),
     commercialAccountId: v.optional(v.id("commercialAccounts")),
+    residentialScheduleId: v.optional(v.id("residentialSchedules")),
+    residentialOccurrenceId: v.optional(v.id("residentialOccurrences")),
+    originalOccurrenceDate: v.optional(v.string()),
     commercialScheduleId: v.optional(v.id("commercialSchedules")),
     generatedFromCommercialSchedule: v.optional(v.boolean()),
     requireConfirmation: v.optional(v.boolean()),

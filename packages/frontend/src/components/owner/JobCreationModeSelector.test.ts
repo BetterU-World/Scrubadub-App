@@ -1,3 +1,4 @@
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { role: "owner" } }) }));
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement, type ReactNode } from "react";

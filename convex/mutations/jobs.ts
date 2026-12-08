@@ -1,10 +1,10 @@
-import { captureJobRequirements } from "../lib/executionRequirements";
+import { createCanonicalJobForActor, type CanonicalJobCreation } from "../lib/canonicalJobCreation";
 import { scheduleApprovedReviewRequest } from "../lib/reviewRequestEligibility";
 import { admitJobExecution, requireExistingWork, requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { recordClientSchedulingEvent } from "../lib/clientSchedulingEvents";
 import { operationalWorkerAvailable } from "../lib/operationalWorkerEligibility";
 import { notifyJobScheduleChange } from "../lib/jobScheduleNotifications";
-import { assertSchedule, sameSchedule } from "../lib/jobScheduleModel";
+import { assertSchedule, sameSchedule, scheduleWindow } from "../lib/jobScheduleModel";
 import { requireSharedJobAccepted } from "../lib/sharedJobAuthorization";
 import { freezePerformedWorkers } from "../lib/performedWorkers";
 import { retireLegacyOutgoing } from "../lib/legacyOutgoingRetirement";
@@ -19,22 +19,19 @@ import {
 } from "../lib/sessionAuth";
 import { requireActiveSubscription } from "../lib/subscriptionGating";
 import {
-  assertTeamInCompany,
   getJobRecipientUserIds,
 } from "../lib/teams";
 import { MAX_JOB_PAUSE_CYCLES, normalizePauseNote } from "../lib/jobTiming";
 import { copyAcceptedProposalAddOnSnapshots } from "../lib/acceptedProposalAddOnSnapshots";
 import { createJobFromClientRequest } from "../lib/clientRequestScheduling";
 import {
-  assertValidJobExecutionAssignees,
   requireAssignedJobExecutor,
 } from "../lib/jobExecutionAuth";
 import { ensureJobExecutionForm } from "../lib/jobExecutionForm";
 import { submitJobExecution } from "../lib/jobSubmission";
 import { requestWorkerDeclineReview } from "../lib/workerDeclineReviews";
-import { applyJobAssignmentChange, notifyInitialJobAssignment, normalizeWorkerIds } from "../lib/jobAssignments";
+import { applyJobAssignmentChange } from "../lib/jobAssignments";
 import { workerDeclineResult } from "../lib/workerDeclineReviewModel";
-import { resolvePropertyConditionRequirement } from "../lib/propertyConditionRequirements";
 import { hasOwnerOrManagerPermission } from "../lib/auth";
 import { acceptedOneTimeProposalPrice, checkedPriceSnapshot } from "../lib/jobPricing";
 
@@ -130,57 +127,9 @@ function findOpenPauseIndex(history: Array<{ resumedAt?: number }>) {
   return -1;
 }
 
-type CanonicalJobCreation = {
-  userId?: Id<"users">;
-  sessionToken: string;
-  companyId: Id<"companies">;
-  propertyId: Id<"properties">;
-  cleanerIds: Id<"users">[];
-  assignedTeamId?: Id<"teams">;
-  assignedManagerId?: Id<"users">;
-  type: Doc<"jobs">["type"];
-  scheduledDate: string;
-  startTime?: string;
-  durationMinutes: number;
-  notes?: string;
-  requireConfirmation?: boolean;
-  sourceProposalId?: Id<"proposals">;
-  acceptedProposalAddOnSnapshots?: Doc<"jobs">["acceptedProposalAddOnSnapshots"];
-  serviceContactSnapshot?: Doc<"jobs">["serviceContactSnapshot"];
-  customerChargeCents?: number;
-};
-
-async function createCanonicalJob(ctx: MutationCtx, args: CanonicalJobCreation) {
-    const owner = await requireOwnerManagerSession(ctx, args.sessionToken, args.userId);
-    if (!hasOwnerOrManagerPermission(owner, "canCreateJobs")) throw new Error("Job creation permission required");
-    if (owner.role === "manager" && (args.cleanerIds.length > 0 || args.assignedTeamId || args.assignedManagerId) && !owner.canAssignCleaners) throw new Error("Worker assignment permission required");
-    if (owner.companyId !== args.companyId) throw new Error("Not your company");
-    await requireActiveSubscription(ctx, args.companyId);
-    if (args.assignedTeamId) {
-      await assertTeamInCompany(ctx, args.assignedTeamId, args.companyId, { requireActive: true });
-    }
-    const cleanerIds = normalizeWorkerIds(args.cleanerIds);
-    await assertValidJobExecutionAssignees(ctx, args.companyId, args.type, cleanerIds);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(args.scheduledDate) || !Number.isInteger(args.durationMinutes) || args.durationMinutes <= 0 || (args.startTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(args.startTime))) throw new Error("Invalid job schedule");
-    if (args.customerChargeCents !== undefined && (!Number.isSafeInteger(args.customerChargeCents) || args.customerChargeCents < 0)) throw new Error("Invalid customer charge");
-    const property = await ctx.db.get(args.propertyId);
-    if (!property || property.companyId !== args.companyId) throw new Error("Property not found");
-    const requiresPropertyConditionCheck = await resolvePropertyConditionRequirement(ctx, { companyId: args.companyId, propertyId: args.propertyId });
-    const jobId = await ctx.db.insert("jobs", {
-      companyId: args.companyId, propertyId: args.propertyId, cleanerIds, assignmentRevision: 0,
-      assignedTeamId: args.assignedTeamId, assignedManagerId: args.assignedManagerId,
-      type: args.type, scheduledDate: args.scheduledDate, startTime: args.startTime,
-      durationMinutes: args.durationMinutes, notes: args.notes,
-      sourceProposalId: args.sourceProposalId, acceptedProposalAddOnSnapshots: args.acceptedProposalAddOnSnapshots,
-      serviceContactSnapshot: args.serviceContactSnapshot, customerChargeCents: args.customerChargeCents,
-      clientRelationshipId: property.clientRelationshipId, requiresPropertyConditionCheck,
-      status: args.requireConfirmation === false ? "confirmed" : "scheduled",
-      acceptanceStatus: args.requireConfirmation === false ? "accepted" : "pending", reworkCount: 0,
-    });
-    await captureJobRequirements(ctx, jobId, { actorId: owner._id });
-    await notifyInitialJobAssignment(ctx, (await ctx.db.get(jobId))!);
-    await logAudit(ctx, { companyId: args.companyId, userId: owner._id, action: "create_job", entityType: "job", entityId: jobId });
-    return jobId;
+async function createCanonicalJob(ctx: MutationCtx, args: CanonicalJobCreation & { userId?: Id<"users">; sessionToken: string }) {
+  const owner = await requireOwnerManagerSession(ctx, args.sessionToken, args.userId);
+  return createCanonicalJobForActor(ctx, owner, args);
 }
 
 export const create = mutation({
@@ -411,6 +360,11 @@ export const update = mutation({
     const updatedJob = await ctx.db.get(jobId);
     if (updatedJob) await notifyJobScheduleChange(ctx, job, updatedJob);
     if (updatedJob && !sameSchedule(job, updatedJob)) {
+      if (job.residentialOccurrenceId) {
+        const occurrence = await ctx.db.get(job.residentialOccurrenceId);
+        if (!occurrence || occurrence.companyId !== job.companyId || occurrence.jobId !== job._id) throw new Error("Residential occurrence mismatch");
+        await ctx.db.insert("residentialOccurrenceChanges", { companyId: job.companyId, occurrenceId: occurrence._id, jobId: job._id, before: scheduleWindow(job), after: scheduleWindow(updatedJob), changedBy: owner._id, changedAt: Date.now() });
+      }
       const committedJob = await ctx.db.get(jobId);
       if (committedJob) await recordClientSchedulingEvent(ctx, committedJob, "service_rescheduled", job);
     }
@@ -477,6 +431,11 @@ export const cancel = mutation({
       pauseHistory,
     });
 
+    if (job.residentialOccurrenceId) {
+      const occurrence = await ctx.db.get(job.residentialOccurrenceId);
+      if (!occurrence || occurrence.companyId !== job.companyId || occurrence.jobId !== job._id) throw new Error("Residential occurrence mismatch");
+      await ctx.db.patch(occurrence._id, { status: "cancelled", cancelledAt });
+    }
     const cancelledJob = await ctx.db.get(job._id);
     if (cancelledJob) await recordClientSchedulingEvent(ctx, cancelledJob, "service_cancelled");
     const recipientIds = new Set(await getJobRecipientUserIds(ctx, job));
