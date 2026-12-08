@@ -199,6 +199,7 @@ it("requires an explicit reason in the reviewer correction workflow", async () =
       id: "peer",
       kind: "note",
       authorName: "Riley",
+      editedByName: "Morgan",
       own: false,
       revision: 2,
       note: "Peer note",
@@ -206,6 +207,9 @@ it("requires an explicit reason in the reviewer correction workflow", async () =
     },
   ];
   await open();
+  expect(host.textContent).toContain(
+    t("collaboration.correctedBy", { name: "Morgan" }),
+  );
   await click("collaboration.correct");
   expect(host.querySelectorAll("textarea")).toHaveLength(2);
   await text("Reviewed correction");

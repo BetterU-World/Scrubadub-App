@@ -33,6 +33,8 @@ export const collaborationTables = {
     authorName: v.string(),
     createdAt: v.number(),
     updatedAt: v.number(),
+    updatedById: v.optional(v.id("users")),
+    updatedByName: v.optional(v.string()),
     revision: v.number(),
     note: v.optional(v.string()),
     photoStorageId: v.optional(v.id("_storage")),

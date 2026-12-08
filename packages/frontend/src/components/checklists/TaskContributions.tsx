@@ -196,6 +196,7 @@ function Content({ item }: { item: Doc<"formItems"> }) {
           className="border rounded p-2 space-y-2 min-w-0"
         >
           <p className="text-xs font-medium break-words">{entry.authorName}</p>
+          {entry.editedByName&&<p className="text-xs text-gray-600 break-words">{t("collaboration.correctedBy",{name:entry.editedByName})}</p>}
           {entry.note && (
             <p className="whitespace-pre-wrap break-words">{entry.note}</p>
           )}

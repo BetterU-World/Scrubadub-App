@@ -145,6 +145,7 @@ const publicContribution = v.object({
   id: v.id("taskContributions"),
   kind: contributionKind,
   authorName: v.string(),
+  editedByName: v.optional(v.string()),
   own: v.boolean(),
   revision: v.number(),
   note: v.optional(v.string()),
@@ -194,6 +195,10 @@ export const list = query({
           id: row._id,
           kind: row.kind,
           authorName: row.authorName,
+          editedByName:
+            row.updatedById && row.updatedById !== row.authorId
+              ? row.updatedByName
+              : undefined,
           own: row.authorId === c.actor._id,
           revision: row.revision,
           note: row.note,

@@ -42,6 +42,10 @@ export function useQuery(ref: any, args: any) {
           id: e.id,
           kind: e.kind,
           authorName: names[e.authorId],
+          editedByName:
+            e.editorId && e.editorId !== e.authorId
+              ? names[e.editorId]
+              : undefined,
           own: e.authorId === currentActor(),
           revision: e.revision,
           note: e.note,
@@ -180,6 +184,7 @@ export function useMutation(ref: any) {
             entry.note = args.note;
             entry.photoStorageId = args.photoStorageId;
             entry.revision++;
+            entry.editorId = currentActor();
             record(
               item,
               before,

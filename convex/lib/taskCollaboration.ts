@@ -273,6 +273,8 @@ export async function contribute(
         authorName: c.actor.name,
         createdAt: Date.now(),
         updatedAt: Date.now(),
+        updatedById: c.actor._id,
+        updatedByName: c.actor.name,
         revision: 0,
         ...next,
       });
@@ -280,6 +282,8 @@ export async function contribute(
     await ctx.db.patch(prior._id, {
       ...next,
       updatedAt: Date.now(),
+      updatedById: c.actor._id,
+      updatedByName: c.actor.name,
       revision: prior.revision + 1,
     });
   const patch: Partial<Doc<"formItems">> = {};

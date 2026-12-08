@@ -162,3 +162,9 @@ The clean final local full suite passed: **317 files passed, 1 skipped (318 tota
 The final browser source is unchanged by the later backend inventory compatibility fix; that fix and the approved undo contract were revalidated in the focused set, full suite and typechecks. Frozen notes-disabled policies remain enforced even for historical text; preserving history does not turn collaboration into a policy override. No hard deletion, destructive historical rewrite or financial eligibility change occurred.
 
 Fresh remote checks and final published SHA are recorded in the draft PR and external release record. Backend deployment remains a normal authorized release step; no manual deployment is performed here.
+
+### Current-corrector attribution follow-up
+
+Final review added optional current-head editor ID/name metadata and a localized current-correction caption. A corrected note/photo keeps its original contribution author while also identifying the actual reviewer responsible for its current state; changing one's own contribution again restores the ordinary author presentation. Full before/after history and reasons remain authoritative. This does not grant new authority, reassign credit or affect financial eligibility.
+
+After this small metadata/display follow-up, all 106 affected focused tests, both typechecks, the non-deploying frontend build and all four browser journeys passed again. Final screenshots include the current-corrector caption. The preceding clean full local suite passed 3,589 tests with one skip; fresh remote full-suite validation covers the final published head.

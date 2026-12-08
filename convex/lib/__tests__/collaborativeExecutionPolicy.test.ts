@@ -754,7 +754,10 @@ it("retains earlier photo bytes and versions for own and authorized reviewer cor
   expect(
     await s.t.run((ctx) => ctx.db.system.get("_storage", a.photoStorageId)),
   ).not.toBeNull();
-  expect((await entries(s)).entries[0].authorName).toBe("A");
+  expect((await entries(s)).entries[0]).toMatchObject({
+    authorName: "A",
+    editedByName: "manager",
+  });
   const raw = await s.t.run((ctx) =>
     ctx.db.query("taskContributionEvents").collect(),
   );

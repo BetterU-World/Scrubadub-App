@@ -6178,6 +6178,7 @@
     }
   },
   "collaboration": {
+    "correctedBy": "Current correction by {{name}}",
     "savedNote": "Saved note — author in contribution details",
     "completedBy": "Completed by {{name}}",
     "earlierContributor": "earlier contributor (name unavailable)",
