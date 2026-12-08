@@ -36,7 +36,7 @@ export async function existingWorkDecision(ctx: Ctx, job: Doc<"jobs">) {
   if (boundary === null) return { allowed: false, reason: "boundary_review" as const };
   const proof = job.subscriptionExecutionAdmission;
   const allowed = matchesExecutionAdmission(job) && !!proof && Math.floor(job._creationTime) <= proof.startedAt && proof.startedAt < boundary &&
-    ["in_progress", "submitted", "rework_requested", "approved"].includes(job.status);
+    ["in_progress", "exception_review", "submitted", "rework_requested", "approved"].includes(job.status);
   return { allowed, reason: allowed ? "admitted_execution" as const : "execution_review" as const };
 }
 export async function requireExistingWork(ctx: Ctx, job: Doc<"jobs">, executorId?: Id<"users">) {

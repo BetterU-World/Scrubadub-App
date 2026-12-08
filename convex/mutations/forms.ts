@@ -140,7 +140,7 @@ export const markAllComplete = mutation({
 
 export const confirmSection = mutation({
   args: { formId: v.id("forms"), section: v.string(), sectionKey: v.optional(v.string()), operationId:v.optional(v.string()), userId: v.optional(v.id("users")), sessionToken: v.string() },
-  returns: v.object({ completedCount: v.number() }),
+  returns: v.object({ completedCount: v.number(), excludedCount: v.optional(v.number()) }),
   handler: async (ctx, args) => {
     const form = await requireEditable(ctx, args.formId);
     const { user, job } = await requireAdmittedJobExecutor(ctx, args.sessionToken, form.jobId, args.userId);
@@ -164,7 +164,11 @@ export const confirmSection = mutation({
     const sectionContext={actor:user,job,form,item:items[0],reviewer:false,assigned:true};
     const fingerprint=JSON.stringify({formId:form._id,section:args.section,sectionKey:args.sectionKey});
     if(args.operationId&&await repeated(ctx,sectionContext,args.operationId,fingerprint))return {completedCount:0};
-    const unfinished = items.filter(item => !item.completed);
+    const activeReports = await ctx.db.query("taskExceptions").withIndex("by_jobId",q=>q.eq("jobId",job._id)).take(501);
+    if(activeReports.length>500) throw Error("exceptions.errors.limit");
+    const excluded=new Set(activeReports.filter(r=>r.active).map(r=>r.itemId));
+    const excludedCount=items.filter(item=>!item.completed&&excluded.has(item._id)).length;
+    const unfinished = items.filter(item => !item.completed && !excluded.has(item._id));
     const confirmedAt = Date.now();
     for (const item of unfinished) {
       const c={actor:user,job,form,item,reviewer:false,assigned:true};
@@ -177,7 +181,7 @@ export const confirmSection = mutation({
         section: items[0].section, ...(args.sectionKey ? { sectionKey: args.sectionKey } : {}), confirmedAt, completedCount: unfinished.length }),
     });
     if(args.operationId)await event(ctx,sectionContext,{operationId:args.operationId,fingerprint,kind:"section",before:{},after:{}},false);
-    return { completedCount: unfinished.length };
+    return { completedCount: unfinished.length, ...(excludedCount ? {excludedCount} : {}) };
   },
 });
 

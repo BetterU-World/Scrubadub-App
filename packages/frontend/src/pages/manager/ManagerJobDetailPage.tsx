@@ -1,3 +1,4 @@
+import {JobTaskExceptions} from "@/components/checklists/TaskExceptions";
 import { JobRequirementsPanel } from "@/components/checklists/JobRequirementsPanel";
 import { AssignmentSummary } from "@/components/AssignmentSummary";
 import { SharedWorkNotice } from "@/components/SharedWorkNotice";
@@ -252,6 +253,7 @@ export function ManagerJobDetailPage() {
         {/* Timeline */}
         <JobTimeline job={job as any} />
         <JobRequirementsPanel jobId={job._id} status={job.status} hasForm={Boolean(job.form)} />
+        {job.form && <JobTaskExceptions jobId={job._id}/>}
         <JobTimingPanel job={job as any} />
 
         {/* Form Submission Info */}

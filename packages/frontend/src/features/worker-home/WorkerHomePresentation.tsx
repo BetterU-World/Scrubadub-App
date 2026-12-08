@@ -53,7 +53,7 @@ function JobsSection({ title, icon, jobs, empty, href, action, mode, limit = 3 }
 
 export function WorkerHomePresentation({ model, interactionMode = "production", afterWelcome }: { model: WorkerHomeViewModel; interactionMode?: WorkerHomeInteractionMode; afterWelcome?: ReactNode }) {
   const { t } = useTranslation();
-  const activeVisible = model.activeJobs.filter((job) => job.status === "in_progress" || job.status === "rework_requested");
+  const activeVisible = model.activeJobs.filter((job) => job.status === "in_progress" || job.status === "exception_review" || job.status === "rework_requested");
   const visibleActive = activeVisible.length ? activeVisible : model.activeJobs;
   const requiredItems = model.onboarding.items.filter((item) => item.required !== false);
   const incompleteItems = requiredItems.filter((item) => item.status !== "complete" && item.status !== "waived");

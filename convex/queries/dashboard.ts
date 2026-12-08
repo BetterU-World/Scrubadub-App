@@ -78,6 +78,8 @@ export const getStats = query({
       totalJobCount: allJobs.length,
       openRedFlagCount: openRedFlags.length,
       awaitingApprovalCount,
+      exceptionReviewCount:allJobs.filter(j=>j.status==="exception_review").length,
+      exceptionReviewJobs:allJobs.filter(j=>j.status==="exception_review").slice(0,20).map(j=>({_id:j._id,status:j.status,scheduledDate:j.scheduledDate,disposition:j.exceptionDisposition})),
       openMaintenanceCount,
       upcomingJobs: enrichedJobs,
       recentRedFlags: openRedFlags.slice(0, 5),

@@ -63,6 +63,9 @@ export async function submitJobExecution(ctx: MutationCtx, args: SubmissionArgs)
     .query("formItems")
     .withIndex("by_formId", (q) => q.eq("formId", form._id))
     .collect();
+  const reports=await ctx.db.query("taskExceptions").withIndex("by_jobId",q=>q.eq("jobId",job._id)).take(501);
+  if(reports.length>500)throw Error("exceptions.errors.limit");
+  if(reports.some(r=>r.active && items.some(i=>i._id===r.itemId && i.completionRequired!==false)))throw Error("exceptions.errors.resolveFirst");
   const incomplete = items.filter(taskNeedsCompletion);
   if (incomplete.length > 0) {
     throw new Error(

@@ -168,6 +168,8 @@ export async function completeItem(
   ensureEditable(c);
   // Equivalent completions never transfer credit, even from an old client or retry.
   if (c.item.completed === args.completed) return;
+  if(args.completed && c.job.visitEndedAt !== undefined && c.job.currentPauseStartedAt !== undefined) throw Error("exceptions.errors.resume");
+  if(args.completed && await ctx.db.query("taskExceptions").withIndex("by_itemId_active",q=>q.eq("itemId",c.item._id).eq("active",true)).first()) throw Error("exceptions.errors.resolveFirst");
   checkRevision(c.item.completionRevision, args.expectedRevision);
   if (
     c.item.completed &&

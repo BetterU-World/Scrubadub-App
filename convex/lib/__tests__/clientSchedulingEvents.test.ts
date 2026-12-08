@@ -44,6 +44,17 @@ async function setup(commercial = false) {
 }
 
 describe("client scheduling communications", () => {
+  it("keeps exception-review requests and timeline facts client-safe and incomplete",async()=>{
+    const s=await setup();
+    const result=await s.confirm();
+    await s.t.run(ctx=>ctx.db.patch(result.jobId,{status:"exception_review",scheduledDate:"2020-01-01",visitEndedAt:NOW,timerStoppedAt:NOW,exceptionDisposition:"pending"}));
+    const view=await s.detail();
+    expect(view.request.status).toBe("in_progress");
+    expect(view.request.scheduledService.status).toBe("in_progress");
+    expect(view.request.timelineFacts.jobs[0].status).toBe("in_progress");
+    expect(JSON.stringify(view)).not.toContain("exception_review");
+    expect(JSON.stringify(view)).not.toContain("exceptionDisposition");
+  });
   it("distinguishes receipt from company confirmation and deduplicates concurrent/replayed confirmation", async () => {
     const s = await setup(); expect((await s.detail()).request.status).toBe("submitted"); expect(await s.events()).toHaveLength(0);
     await s.t.mutation(api.mutations.clientRequests.createAuthenticatedClientRequest, s.createArgs);

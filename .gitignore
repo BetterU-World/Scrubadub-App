@@ -5,6 +5,9 @@ dist/
 .DS_Store
 *.log
 
+# Reproducible local SEV2-09 browser captures (fixtures and harness are versioned).
+/artifacts/sev2-09-browser*/
+
 # local backups
 packages/frontend/.env.local.BACKUP
 packages/frontend/NUL

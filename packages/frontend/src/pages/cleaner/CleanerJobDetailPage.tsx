@@ -1,3 +1,4 @@
+import {JobTaskExceptions} from "@/components/checklists/TaskExceptions";
 import { ExistingWorkReview, useWorkspaceRestriction } from "@/components/shared/RestrictedWorkspace";
 import { useWorkerDeclineState, WorkerDeclineStatus } from "@/components/WorkerDeclineReviews";
 import { SharedWorkNotice } from "@/components/SharedWorkNotice";
@@ -164,6 +165,7 @@ export function CleanerJobDetailPage() {
           />
         )}
 
+        {job.form && <JobTaskExceptions jobId={job._id}/>}
         <JobTimingPanel job={job as any} userId={user?._id} controls />
 
         <JobTimeline job={job as any} />

@@ -92,7 +92,7 @@ export function CleanerJobListPage() {
         </div>
         <select aria-label={t("jobs.statusFilter")} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="input-field py-1.5 text-sm sm:w-40">
           <option value="all">{t("requests.all")}</option>
-          {(["scheduled", "confirmed", "in_progress", "submitted", "approved", "rework_requested", "cancelled"] as const).map((status) => <option key={status} value={status}>{t(`status.${status === "in_progress" ? "inProgress" : status === "rework_requested" ? "reworkRequested" : status}`)}</option>)}
+          {(["scheduled", "confirmed", "in_progress", "exception_review", "submitted", "approved", "rework_requested", "cancelled"] as const).map((status) => <option key={status} value={status}>{t(status === "exception_review" ? "exceptions.visitEnded" : `status.${status === "in_progress" ? "inProgress" : status === "rework_requested" ? "reworkRequested" : status}`)}</option>)}
         </select>
         <div className="relative sm:w-48">
           <ArrowUpDown className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />

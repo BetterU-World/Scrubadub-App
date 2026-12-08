@@ -234,6 +234,7 @@ import type * as lib_subscriptionReliabilityModel from "../lib/subscriptionRelia
 import type * as lib_subscriptionReliabilityState from "../lib/subscriptionReliabilityState.js";
 import type * as lib_subscriptionSnapshot from "../lib/subscriptionSnapshot.js";
 import type * as lib_taskCollaboration from "../lib/taskCollaboration.js";
+import type * as lib_taskExceptionModel from "../lib/taskExceptionModel.js";
 import type * as lib_teams from "../lib/teams.js";
 import type * as lib_testimonialDisplayModel from "../lib/testimonialDisplayModel.js";
 import type * as lib_testimonialSelection from "../lib/testimonialSelection.js";
@@ -401,6 +402,7 @@ import type * as subscriptionLifecycle from "../subscriptionLifecycle.js";
 import type * as subscriptionNotices from "../subscriptionNotices.js";
 import type * as subscriptionOperationChecks from "../subscriptionOperationChecks.js";
 import type * as subscriptionRecovery from "../subscriptionRecovery.js";
+import type * as taskExceptions from "../taskExceptions.js";
 import type * as testimonialDisplays from "../testimonialDisplays.js";
 import type * as testimonialSelections from "../testimonialSelections.js";
 import type * as upcomingServices from "../upcomingServices.js";
@@ -640,6 +642,7 @@ declare const fullApi: ApiFromModules<{
   "lib/subscriptionReliabilityState": typeof lib_subscriptionReliabilityState;
   "lib/subscriptionSnapshot": typeof lib_subscriptionSnapshot;
   "lib/taskCollaboration": typeof lib_taskCollaboration;
+  "lib/taskExceptionModel": typeof lib_taskExceptionModel;
   "lib/teams": typeof lib_teams;
   "lib/testimonialDisplayModel": typeof lib_testimonialDisplayModel;
   "lib/testimonialSelection": typeof lib_testimonialSelection;
@@ -807,6 +810,7 @@ declare const fullApi: ApiFromModules<{
   subscriptionNotices: typeof subscriptionNotices;
   subscriptionOperationChecks: typeof subscriptionOperationChecks;
   subscriptionRecovery: typeof subscriptionRecovery;
+  taskExceptions: typeof taskExceptions;
   testimonialDisplays: typeof testimonialDisplays;
   testimonialSelections: typeof testimonialSelections;
   upcomingServices: typeof upcomingServices;

@@ -24,6 +24,7 @@ const STATUS_FILTERS = [
   { value: "scheduled", labelKey: "status.scheduled" },
   { value: "confirmed", labelKey: "status.confirmed" },
   { value: "in_progress", labelKey: "status.inProgress" },
+  { value: "exception_review", labelKey: "exceptions.visitEnded" },
   { value: "submitted", labelKey: "status.submitted" },
   { value: "approved", labelKey: "status.approved" },
   { value: "rework_requested", labelKey: "jobs.rework" },

@@ -39,6 +39,7 @@ export function getJobPrimaryStatus(job: {
   sharedFromJobId?: unknown;
   partnerResponseStatus?: PartnerResponseStatus | null;
 }): string {
+  if (job.status === "exception_review") return job.status;
   if (job.partnerResponseStatus) {
     return job.partnerResponseStatus;
   }

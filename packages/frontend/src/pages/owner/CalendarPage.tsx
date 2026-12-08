@@ -232,6 +232,7 @@ export function CalendarPage() {
     if (job.partnerResponseStatus === "accepted") return "bg-green-100 text-green-800 hover:bg-green-200";
     if (job.partnerResponseStatus === "pending") return "bg-yellow-50 text-yellow-800 hover:bg-yellow-100";
     if (job.status === "cancelled") return "bg-gray-100 text-gray-400 hover:bg-gray-200";
+    if (job.status === "exception_review") return "bg-amber-100 text-amber-900 hover:bg-amber-200";
     if (job.status === "approved" || job.status === "submitted") return "bg-gray-200 text-gray-500 hover:bg-gray-300";
     const acceptance = job.acceptanceStatus ?? "pending";
     if (acceptance === "accepted") return "bg-green-100 text-green-800 hover:bg-green-200";

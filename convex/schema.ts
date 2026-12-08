@@ -1,3 +1,4 @@
+import {exceptionTables} from "./lib/taskExceptionModel";
 import {collaborationTables,completionConfirmation} from "./lib/collaborationModel";
 import { periodicTables } from "./lib/periodicModel";
 import { residentialTables } from "./lib/residentialRecurrenceModel";
@@ -48,6 +49,7 @@ import {
 
 export default defineSchema({
   ...collaborationTables,
+  ...exceptionTables,
   ...periodicTables,
   ...residentialTables,
   ...checklistTables,
@@ -1061,11 +1063,17 @@ export default defineSchema({
       v.literal("confirmed"),
       v.literal("denied"),
       v.literal("in_progress"),
+      v.literal("exception_review"),
       v.literal("submitted"),
       v.literal("approved"),
       v.literal("rework_requested"),
       v.literal("cancelled"),
     ),
+    exceptionReviewRevision: v.optional(v.number()),
+    visitEndedAt: v.optional(v.number()),
+    visitEndedById: v.optional(v.id("users")),
+    visitEndedByName: v.optional(v.string()),
+    exceptionDisposition: v.optional(v.union(v.literal("pending"),v.literal("acknowledged"),v.literal("followup"))),
     scheduleRevision: v.optional(v.number()),
     scheduledDate: v.string(),
     startTime: v.optional(v.string()),

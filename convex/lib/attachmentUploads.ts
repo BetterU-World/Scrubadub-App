@@ -11,6 +11,7 @@ import { isUserAssignedToJob } from "./teams";
 export const attachmentTarget = v.union(
   v.object({ kind: v.literal("checklistReference"), assetId: v.id("referencePhotoAssets") }),
   v.object({ kind: v.literal("formPhoto"), formId: v.id("forms") }),
+  v.object({ kind: v.literal("taskExceptionPhoto"), itemId: v.id("formItems") }),
   v.object({ kind: v.literal("formItemPhoto"), itemId: v.id("formItems") }),
   v.object({ kind: v.literal("formItemCorrectionPhoto"), itemId: v.id("formItems") }),
   v.object({ kind: v.literal("inspectionPhoto"), jobId: v.id("jobs") }),
@@ -76,12 +77,17 @@ export async function authorizeAttachment(ctx: Ctx, sessionToken: string, target
     await requireExistingWork(ctx, job);
     return user;
   }
-  if (target.kind === "formPhoto" || target.kind === "formItemPhoto") {
-    const item = target.kind === "formItemPhoto" ? await ctx.db.get(target.itemId) : null;
+  if (target.kind === "formPhoto" || target.kind === "formItemPhoto" || target.kind === "taskExceptionPhoto") {
+    const item = target.kind !== "formPhoto" ? await ctx.db.get(target.itemId) : null;
     const formId = target.kind === "formPhoto" ? target.formId : item?.formId;
     const form = formId ? await ctx.db.get(formId) : null;
     if (!form || form.status === "submitted" || form.status === "approved") throw new Error("Editable form required");
-    const { user } = await requireAdmittedJobExecutor(ctx, sessionToken, form.jobId);
+    const { user, job } = await requireAdmittedJobExecutor(ctx, sessionToken, form.jobId);
+    if(target.kind === "taskExceptionPhoto" && job.status !== "in_progress") throw Error("exceptions.errors.closed");
+    if(target.kind === "taskExceptionPhoto") {
+      const canonical=await ctx.db.query("forms").withIndex("by_jobId",q=>q.eq("jobId",job._id)).first();
+      if(canonical?._id!==form._id) throw Error("Access denied");
+    }
     if (form.companyId !== user.companyId) throw new Error("Access denied");
     return user;
   }

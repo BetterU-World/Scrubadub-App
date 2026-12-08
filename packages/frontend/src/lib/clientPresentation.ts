@@ -6,6 +6,7 @@ const statusKeys: Record<ClientPresentationEntity, Record<string, string>> = {
     confirmed: "confirmed",
     denied: "cancelled",
     in_progress: "inProgress",
+    exception_review: "inProgress",
     submitted: "completed",
     approved: "completed",
     rework_requested: "inProgress",

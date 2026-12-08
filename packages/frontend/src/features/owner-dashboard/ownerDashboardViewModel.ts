@@ -48,6 +48,7 @@ export interface OwnerDashboardViewModel {
       | "scheduled"
       | "confirmed"
       | "denied"
+      | "exception_review"
       | "in_progress"
       | "submitted"
       | "approved"

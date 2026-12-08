@@ -17,7 +17,7 @@ type WorkerJob = {
   assignedTeamName?: string | null;
 };
 
-const ACTIVE_STATUSES = new Set(["scheduled", "confirmed", "in_progress", "rework_requested"]);
+const ACTIVE_STATUSES = new Set(["scheduled", "confirmed", "in_progress", "exception_review", "rework_requested"]);
 const RECENT_STATUSES = new Set(["submitted", "approved"]);
 
 function todayString() {
