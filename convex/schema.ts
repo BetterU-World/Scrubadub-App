@@ -1261,6 +1261,7 @@ export default defineSchema({
     .index("by_propertyId", ["propertyId"])
     .index("by_sourceClientRequestId", ["sourceClientRequestId"])
     .index("by_commercialAccount", ["commercialAccountId"])
+    .index("by_residentialScheduleId_scheduledDate", ["residentialScheduleId", "scheduledDate"])
     .index("by_commercialSchedule", ["commercialScheduleId"]),
 
   forms: defineTable({

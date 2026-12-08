@@ -6117,5 +6117,79 @@
       "anchor": "No se encontró una fecha de servicio planificada elegible.",
       "batch": "Las listas combinadas son demasiado grandes para un lote. Reduce las listas o prepara una ventana de fechas menor."
     }
+  },
+  "upcoming": {
+    "title": "Próximos servicios",
+    "help": "Los trabajos guardados muestran su trabajo guardado. Las fechas sin trabajo son proyecciones del plan actual.",
+    "window": "Ventana de vista previa",
+    "days": "{{count}} días calendario",
+    "days_one": "{{count}} día calendario",
+    "days_other": "{{count}} días calendario",
+    "earlier": "Anterior",
+    "later": "Siguiente",
+    "paused": "La generación futura está pausada. Los trabajos ya creados siguen programados.",
+    "ended": "Este servicio recurrente finalizó. Los trabajos creados siguen visibles; no se proyectan servicios nuevos.",
+    "attention": "La generación futura necesita revisión",
+    "overflow": "Esta ventana contiene más trabajos guardados o detalles de los que la vista previa puede mostrar de forma segura. Elige una ventana menor o revisa los trabajos en el calendario. No se muestra una lista parcial de trabajos guardados.",
+    "calendar": "Revisar trabajos en el calendario",
+    "empty": "No hay servicios en esta ventana. Un servicio mensual puede caer en una ventana posterior.",
+    "claimed": "El trabajo mensual «{{name}}» ya está asignado para {{month}}. Su ocurrencia original sigue consumida; no se traslada automáticamente.",
+    "limited": "Esta vista de planificación es de solo lectura. La generación vuelve a comprobar permisos, suscripción, asignaciones, requisitos actuales y capacidad del lote. Aquí no se reserva, confirma ni actualiza nada.",
+    "state": {
+      "saved": "Lista guardada",
+      "projected": "Planificado — aún no generado",
+      "cancelled": "Cancelado — se conserva la ocurrencia original",
+      "review": "Planificado — necesita revisión",
+      "restricted": "Trabajo guardado o planificado fuera de tu acceso",
+      "missing": "Ocurrencia consumida — necesita revisión",
+      "unavailable": "Trabajo guardado — lista no disponible"
+    },
+    "moved": "Servicio original {{original}} · Ahora programado {{current}}",
+    "frozen": "Este trabajo conserva su lista capturada aunque cambie la configuración de la empresa.",
+    "materialized": "Se muestran los requisitos del formulario ya guardado. No se creó ningún formulario para esta vista.",
+    "projectedHelp": "No es una reserva confirmada. El trabajo puede cambiar antes de generar el trabajo.",
+    "periodic": "Trabajo periódico",
+    "addOns": "Complementos operativos",
+    "base": "{{source}} · {{count}} tareas habituales",
+    "base_one": "{{source}} · {{count}} tarea habitual",
+    "base_other": "{{source}} · {{count}} tareas habituales",
+    "source": {
+      "system": "Lista del sistema SCRUB",
+      "company": "Lista de la empresa",
+      "property": "Lista de la propiedad",
+      "shared": "Lista compartida guardada",
+      "legacy": "Formulario guardado",
+      "saved": "Trabajo habitual guardado"
+    },
+    "tasks": "Detalles de tareas ({{count}})",
+    "regular": "Tareas habituales ({{count}})",
+    "kind": {
+      "base": "Habitual",
+      "addon": "Complemento",
+      "periodic": "Periódico"
+    },
+    "required": "Tarea obligatoria",
+    "optional": "Tarea opcional",
+    "photo": "Foto de ejecución obligatoria",
+    "reference": "Ejemplo de referencia configurado",
+    "cancelledMonthly": "La asignación mensual original sigue consumida. No se programa una tarea de reemplazo automáticamente.",
+    "openJob": "Abrir trabajo guardado",
+    "issues": {
+      "reported": "El último intento de generación informó un problema. Revisa la configuración del servicio.",
+      "permissions": "El miembro del personal que genera trabajos ya no tiene los permisos necesarios.",
+      "subscription": "La suscripción limita actualmente el trabajo nuevo. El historial guardado sigue disponible.",
+      "property": "La propiedad residencial falta, está inactiva o ya no es válida para este servicio.",
+      "relationship": "La relación de cliente cambió o no está disponible. Revisa la configuración del servicio.",
+      "timezone": "La zona horaria guardada difiere de la de la empresa. Revisa la configuración del servicio.",
+      "assignments": "Revisa los trabajadores, equipo o gerente seleccionados.",
+      "addOns": "Revisa un complemento operativo seleccionado o su cantidad.",
+      "requirements": "La lista combinada proyectada no está disponible o supera los límites.",
+      "integrity": "Algunos requisitos guardados o enlaces de ocurrencias necesitan revisión. No se dedujo trabajo de reemplazo.",
+      "configuration": "La recurrencia o las asignaciones actuales necesitan revisión."
+    },
+    "errors": {
+      "window": "Elige una ventana limitada dentro de los próximos 90 días.",
+      "timezone": "Revisa la zona horaria guardada del servicio antes de abrir la vista."
+    }
   }
 }

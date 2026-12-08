@@ -6102,5 +6102,79 @@
       "anchor": "No eligible planned service date was found.",
       "batch": "The combined checklists are too large for one generation batch. Shorten the checklists or prepare a smaller date window."
     }
+  },
+  "upcoming": {
+    "title": "Upcoming services",
+    "help": "Saved jobs show their saved work. Dates without jobs are projections from the current service plan.",
+    "window": "Preview window",
+    "days": "{{count}} calendar days",
+    "days_one": "{{count}} calendar day",
+    "days_other": "{{count}} calendar days",
+    "earlier": "Earlier",
+    "later": "Later",
+    "paused": "Future generation paused. Previously created jobs remain scheduled.",
+    "ended": "This recurring service has ended. Previously created jobs remain visible; no new services are projected.",
+    "attention": "Future generation needs review",
+    "overflow": "This window contains more saved work or checklist detail than the preview can safely show. Choose a shorter window or review the jobs in the calendar. No partial saved-job list is shown.",
+    "calendar": "Review jobs in calendar",
+    "empty": "No services in this window. A monthly service may fall in a later window.",
+    "claimed": "Monthly work “{{name}}” is already assigned for {{month}}. Its original occurrence remains consumed; it is not moved automatically.",
+    "limited": "This is a read-only planning view. Generation checks permissions, subscription, assignments, current requirements and whole-batch capacity again. Nothing is booked, reserved or updated here.",
+    "state": {
+      "saved": "Checklist saved",
+      "projected": "Planned — not yet generated",
+      "cancelled": "Cancelled — original occurrence retained",
+      "review": "Planned — needs review",
+      "restricted": "Saved or planned work outside your job access",
+      "missing": "Consumed occurrence — needs review",
+      "unavailable": "Saved job — checklist unavailable"
+    },
+    "moved": "Original service {{original}} · Now scheduled {{current}}",
+    "frozen": "This job keeps its captured checklist even when company settings change.",
+    "materialized": "Showing the existing saved form requirements. No form was created to preview this job.",
+    "projectedHelp": "Not a confirmed booking. This work may change before a job is generated.",
+    "periodic": "Periodic work",
+    "addOns": "Operational add-ons",
+    "base": "{{source}} · {{count}} regular tasks",
+    "base_one": "{{source}} · {{count}} regular task",
+    "base_other": "{{source}} · {{count}} regular tasks",
+    "source": {
+      "system": "SCRUB system checklist",
+      "company": "Company checklist",
+      "property": "Property checklist",
+      "shared": "Shared saved checklist",
+      "legacy": "Saved form",
+      "saved": "Saved base work"
+    },
+    "tasks": "Task details ({{count}})",
+    "regular": "Regular tasks ({{count}})",
+    "kind": {
+      "base": "Regular",
+      "addon": "Add-on",
+      "periodic": "Periodic"
+    },
+    "required": "Required task",
+    "optional": "Optional task",
+    "photo": "Execution photo required",
+    "reference": "Reference example configured",
+    "cancelledMonthly": "The original monthly assignment stays consumed. No replacement task is scheduled automatically.",
+    "openJob": "Open saved job",
+    "issues": {
+      "reported": "The last generation attempt reported a problem. Review the recurring-service settings.",
+      "permissions": "The current generation staff member no longer has the required scheduling permissions.",
+      "subscription": "The subscription currently restricts new work. Saved job history remains available.",
+      "property": "The residential property is missing, inactive or no longer valid for this service.",
+      "relationship": "The property’s client relationship changed or is unavailable. Review the service settings.",
+      "timezone": "The saved service timezone differs from the company timezone. Review the service settings.",
+      "assignments": "Current worker, team or manager preferences need review.",
+      "addOns": "A selected operational add-on or quantity needs review.",
+      "requirements": "The projected combined checklist is unavailable or exceeds safe limits.",
+      "integrity": "Some saved requirements or occurrence links need review. No replacement work was inferred.",
+      "configuration": "Current recurrence or assignment settings need review."
+    },
+    "errors": {
+      "window": "Choose a bounded window within the next 90 days.",
+      "timezone": "Review the saved service timezone before opening its upcoming window."
+    }
   }
 }

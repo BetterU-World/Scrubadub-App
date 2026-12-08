@@ -1,3 +1,4 @@
+import { UpcomingServicesPanel } from "./UpcomingServicesPanel";
 import { PeriodicRulesPanel } from "@/components/checklists/PeriodicRulesPanel";
 import { useWorkspaceRestriction } from "@/components/shared/RestrictedWorkspace";
 import { useEffect, useRef, useState } from "react";
@@ -824,6 +825,7 @@ export function ResidentialSchedulesPanel() {
                   </button>
                 </div>
                 {jobs === row._id && <Occurrences scheduleId={row._id} />}
+              <UpcomingServicesPanel scheduleId={row._id} />
               <PeriodicRulesPanel scheduleId={row._id} jobType={row.type} ended={row.status === "ended"} />
               </article>
             ))
