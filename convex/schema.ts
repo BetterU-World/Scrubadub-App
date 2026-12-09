@@ -1,3 +1,4 @@
+import { qualityTables, formalInspection, qualitySummary } from "./lib/qualityInspectionModel";
 import {exceptionTables} from "./lib/taskExceptionModel";
 import {collaborationTables,completionConfirmation} from "./lib/collaborationModel";
 import { periodicTables } from "./lib/periodicModel";
@@ -1207,6 +1208,8 @@ export default defineSchema({
     assignedTeamId: v.optional(v.id("teams")),
     // Inspection cycle: false after manager submits, true when owner reopens
     inspectionCycleOpen: v.optional(v.boolean()),
+    activeQualityInspectionId: v.optional(v.id("managerInspections")),
+    qualityInspectionSummary: v.optional(qualitySummary),
     // Property snapshot for shared jobs (Owner2 sees property info without owning the record)
     propertySnapshot: v.optional(
       v.object({
@@ -2739,10 +2742,12 @@ export default defineSchema({
 
   // Manager Inspections (QA house checks)
   managerInspections: defineTable({
+    kind: v.optional(v.literal("formal")),
+    formal: v.optional(formalInspection),
     jobId: v.id("jobs"),
     companyId: v.id("companies"),
     managerId: v.id("users"),
-    readinessScore: v.number(), // 1-10
+    readinessScore: v.optional(v.number()), // Legacy numerical readiness only; formal results have no score.
     notes: v.optional(v.string()),
     severity: v.union(
       v.literal("none"),
@@ -2756,9 +2761,12 @@ export default defineSchema({
     createdAt: v.number(),
   })
     .index("by_jobId", ["jobId"])
+    .index("by_jobId_kind", ["jobId", "kind"])
+    .index("by_companyId_kind_createdAt", ["companyId", "kind", "createdAt"])
     .index("by_companyId_createdAt", ["companyId", "createdAt"]),
 
   // Inventory Templates (Sprint 2)
+  ...qualityTables,
   inventoryTemplates: defineTable({
     companyId: v.id("companies"),
     name: v.string(),

@@ -1,4 +1,5 @@
 import { ChecklistPreview } from "@/components/checklists/ChecklistPreview";
+import { QualityStandardsPanel } from "@/components/checklists/QualityStandardsPanel";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { useTranslation } from "react-i18next";
@@ -56,7 +57,8 @@ export function ChecklistLibraryPage() {
 function ChecklistLibrary() {
   const { t } = useTranslation();
   const auth = { sessionToken: getStaffSessionToken() };
-  const [tab, setTab] = useState<"company" | "starters" | "archived" | "defaults">("company");
+  const [tab, setTab] = useState<"company" | "starters" | "archived" | "defaults" | "quality">("company");
+  const [qualityEditing, setQualityEditing] = useState(false);
   const [editing, setEditing] = useState<Id<"checklistDefinitions"> | "new" | null>(null);
   const [preview, setPreview] = useState<ChecklistEdit | null>(null);
   const [previewDefinitionId, setPreviewDefinitionId] = useState<Id<"checklistDefinitions"> | null>(null);
@@ -99,8 +101,9 @@ function ChecklistLibrary() {
   const selected = selection?.id ?? binding?.definitionId ?? "";
   return <div className="mx-auto max-w-4xl space-y-6 pb-8">
     <Link href="/owner/settings" className="text-sm text-primary-700">{t("checklists.settingsBack")}</Link>
-    <header className="flex flex-wrap items-start justify-between gap-4"><div className="max-w-xl"><h1 className="text-2xl font-bold">{t("checklists.title")}</h1><p className="mt-2 text-gray-600">{t("checklists.intro")}</p></div><button className="btn-primary touch-target" onClick={() => setEditing("new")}>{t("checklists.create")}</button></header>
-    <nav aria-label={t("checklists.libraryViews")} className="flex flex-wrap gap-2">{(["company", "starters", "defaults", "archived"] as const).map(view => <button key={view} aria-pressed={view === tab} className={view === tab ? "btn-primary touch-target" : "btn-secondary touch-target"} onClick={() => { setTab(view); setPreview(null); }}>{t(`checklists.tabs.${view}`)}</button>)}</nav>
+    <header className="flex flex-wrap items-start justify-between gap-4"><div className="max-w-xl"><h1 className="text-2xl font-bold">{t("checklists.title")}</h1><p className="mt-2 text-gray-600">{t("checklists.intro")}</p></div>{tab !== "quality" && <button className="btn-primary touch-target" onClick={() => setEditing("new")}>{t("checklists.create")}</button>}</header>
+    <nav aria-label={t("checklists.libraryViews")} className="flex flex-wrap gap-2">{(["company", "starters", "defaults", "archived", "quality"] as const).map(view => <button key={view} disabled={qualityEditing} aria-pressed={view === tab} className={view === tab ? "btn-primary touch-target" : "btn-secondary touch-target"} onClick={() => { setTab(view); setPreview(null); }}>{t(view === "quality" ? "quality.standards" : `checklists.tabs.${view}`)}</button>)}</nav>
+    {tab === "quality" && <QualityStandardsPanel onEditingChange={setQualityEditing} />}
     {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</p>}
     {success && <p role="status" className="text-sm text-green-700">{success}</p>}
     {tab === "starters" && <><p className="text-sm text-gray-600">{t("checklists.starterHelp")}</p><div className="grid gap-4 sm:grid-cols-2">{starters.map(starter => {

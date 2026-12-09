@@ -57,7 +57,7 @@ export async function publishChecklistRevision(ctx: MutationCtx, user: { _id: Id
     await publishReferencePhotos(ctx, user, content);
     if (definition.scopePropertyId) {
       const property = await ctx.db.get(definition.scopePropertyId);
-      if (!property || property.companyId !== user.companyId || !property.active || content.purpose !== "execution" ||
+      if (!property || property.companyId !== user.companyId || !property.active || !["execution", "inspection"].includes(content.purpose) ||
         !content.applicability.propertyTypes.includes(property.type)) throw new Error("Invalid property checklist applicability");
     }
     const now = Date.now();

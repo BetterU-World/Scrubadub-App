@@ -45,6 +45,7 @@ export const submit = mutation({
     }
 
     // Enforce single inspection cycle: reject if cycle is closed
+    if (job.activeQualityInspectionId) throw Error("Finish or withdraw the formal inspection first");
     if (job.inspectionCycleOpen === false) {
       throw new Error("Inspection cycle is closed for this job. Owner must request re-inspection.");
     }
@@ -151,7 +152,7 @@ export const reopenInspection = mutation({
     const inspections = await ctx.db
       .query("managerInspections")
       .withIndex("by_jobId", (q) => q.eq("jobId", args.jobId))
-      .collect();
+      .take(1);
     if (inspections.length === 0) {
       throw new Error("No inspections exist for this job");
     }

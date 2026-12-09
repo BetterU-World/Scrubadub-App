@@ -1,4 +1,5 @@
 import {JobTaskExceptions} from "@/components/checklists/TaskExceptions";
+import { QualityInspectionPanel } from "@/components/checklists/QualityInspectionPanel";
 import { JobRequirementsPanel } from "@/components/checklists/JobRequirementsPanel";
 import { AssignmentSummary } from "@/components/AssignmentSummary";
 import { SharedWorkNotice } from "@/components/SharedWorkNotice";
@@ -194,10 +195,10 @@ export function ManagerJobDetailPage() {
             <span className="text-sm text-gray-500 capitalize">
               {job.type.replace(/_/g, " ")}
             </span>
-            {inspectionSummary && (
+            {inspectionSummary && inspectionSummary.count > 0 && (
               <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${severityColor(inspectionSummary.latestSeverity ?? "none")}`}>
                 <ClipboardCheck className="w-3 h-3" />
-                {t("inspection.inspected")} {inspectionSummary.latestScore}/10
+                {t("quality.readinessTitle")} {inspectionSummary.latestScore}/10
                 {inspectionSummary.latestSeverity !== "none" && (
                   <Flag className="w-3 h-3" />
                 )}
@@ -253,6 +254,7 @@ export function ManagerJobDetailPage() {
         {/* Timeline */}
         <JobTimeline job={job as any} />
         <JobRequirementsPanel jobId={job._id} status={job.status} hasForm={Boolean(job.form)} />
+        {job.sharedWorkAccess?.allowed !== false && <QualityInspectionPanel jobId={job._id} />}
         {job.form && <JobTaskExceptions jobId={job._id}/>}
         <JobTimingPanel job={job as any} />
 
@@ -352,7 +354,7 @@ export function ManagerJobDetailPage() {
             </div>
           </div>
         )}
-        {job.sharedWorkAccess?.allowed !== false && job.status !== "cancelled" && (!inspectionSummary || inspectionSummary.count === 0 || inspectionSummary.inspectionCycleOpen) && !showForm && (
+        {job.sharedWorkAccess?.allowed !== false && job.status !== "cancelled" && inspectionSummary?.formalState !== "draft" && (!inspectionSummary || inspectionSummary.count === 0 && !inspectionSummary.formalState || inspectionSummary.inspectionCycleOpen) && !showForm && (
           <button
             onClick={() => setShowForm(true)}
             className="btn-primary w-full flex items-center justify-center gap-2"
@@ -365,7 +367,7 @@ export function ManagerJobDetailPage() {
         {sharedWorkAllowed && job.status !== "cancelled" && showForm && (
           <div className="card border-blue-200">
             <h3 className="font-semibold text-blue-700 flex items-center gap-2 mb-4">
-              <ClipboardCheck className="w-5 h-5" /> {t("inspection.houseCheck")}
+              <ClipboardCheck className="w-5 h-5" /> {t("quality.readinessTitle")}
             </h3>
 
             <div className="space-y-4">
@@ -589,7 +591,7 @@ export function ManagerJobDetailPage() {
         {inspections && inspections.length > 0 && (
           <div className="card">
             <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
-              <ClipboardCheck className="w-4 h-4" /> {t("inspection.history")} ({inspections.length})
+              <ClipboardCheck className="w-4 h-4" /> {t("quality.readinessTitle")} ({inspections.length})
             </h3>
             <div className="space-y-3">
               {inspections.map((ins) => (

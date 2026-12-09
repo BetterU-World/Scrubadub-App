@@ -23,6 +23,16 @@ afterEach(async () => { await act(async () => root.unmount()); host.remove(); })
 const button = (text: string) => Array.from(host.querySelectorAll("button")).find(item => item.textContent === text)!;
 
 describe("checklist editor workflow", () => {
+  it("publishes inspection-only N/A and evidence policy without execution wording", async () => {
+    const save = vi.fn(async (_content: ChecklistEdit) => {});
+    await act(async () => root.render(createElement(ChecklistEditor, { initial: { ...content, purpose: "inspection" }, onSave: save, onCancel: vi.fn() })));
+    expect(host.textContent).toContain("quality.standardHelp");
+    expect(host.textContent).not.toContain("checklists.saveHelp");
+    const policy = Array.from(host.querySelectorAll("label")).find(label => label.textContent === "quality.allowNotApplicable")!.querySelector("input")!;
+    await act(async () => policy.click());
+    await act(async () => button("checklists.save").click());
+    expect(save.mock.calls[0][0]).toMatchObject({ purpose: "inspection", sections: [{ tasks: [{ allowNotApplicable: true, photoRequired: false }] }, { tasks: [{ photoRequired: true }] }] });
+  });
   it("inspects latest content without losing a draft and advances the expected parent only after confirmed reload", async () => {
     const first = "revision-one" as Id<"checklistRevisions">, latest = "revision-two" as Id<"checklistRevisions">;
     const save = vi.fn(async (_content: ChecklistEdit, expected: Id<"checklistRevisions">) => { if (expected === first) throw Error("Checklist revision changed"); });

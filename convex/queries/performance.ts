@@ -306,16 +306,16 @@ export const getWorkerSummary = query({
 
       const inspections = await ctx.db
         .query("managerInspections")
-        .withIndex("by_companyId_createdAt", (q) => q.eq("companyId", args.companyId))
+        .withIndex("by_companyId_kind_createdAt", (q) => q.eq("companyId", args.companyId).eq("kind", undefined))
         .take(COMPANY_QUERY_CAP);
       const workerInspections = inspections.filter(
         (inspection) =>
-          inspection.managerId === args.workerUserId ||
-          assignedJobIds.has(inspection.jobId)
+          inspection.kind !== "formal" && typeof inspection.readinessScore === "number" &&
+          (inspection.managerId === args.workerUserId || assignedJobIds.has(inspection.jobId))
       );
       const averageInspectionScore = workerInspections.length > 0
         ? Math.round(
-            (workerInspections.reduce((sum, inspection) => sum + inspection.readinessScore, 0) /
+            (workerInspections.reduce((sum, inspection) => sum + (inspection.readinessScore ?? 0), 0) /
               workerInspections.length) *
               10
           ) / 10

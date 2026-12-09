@@ -1099,6 +1099,7 @@ export const ownerSubmitInspection = mutation({
     ) {
       throw new Error("Readiness score must be an integer between 1 and 10");
     }
+    if (job.activeQualityInspectionId) throw Error("Finish or withdraw the formal inspection first");
 
     const now = Date.now();
     const inspectionId = await ctx.db.insert("managerInspections", {

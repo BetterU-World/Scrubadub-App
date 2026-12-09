@@ -12,7 +12,7 @@ import { isRoleCompatibleWithJobExecution } from "../lib/jobExecutionAuth";
 import { deriveJobInspectionStatus } from "../lib/jobInspectionStatus";
 
 function workerSafeJob(job: any) {
-  const { residentialEpochId: _epoch, residentialSlot: _slot, acceptedProposalAddOnSnapshots, requiredAddOnSnapshots, sourceProposalId: _sourceProposalId,
+  const { activeQualityInspectionId: _qualityId, qualityInspectionSummary: _qualitySummary, residentialEpochId: _epoch, residentialSlot: _slot, acceptedProposalAddOnSnapshots, requiredAddOnSnapshots, sourceProposalId: _sourceProposalId,
     serviceContactSnapshot: _serviceContactSnapshot, customerChargeCents: _customerChargeCents,
     customerPricingStatus: _pricingStatus, customerPricingSource: _pricingSource,
     customerPricingRevision: _pricingRevision, customerPricingSnapshot: _pricingSnapshot,
@@ -178,8 +178,8 @@ export const list = query({
           // Derive inspection status for badges
           const inspections = await ctx.db
             .query("managerInspections")
-            .withIndex("by_jobId", (q) => q.eq("jobId", job._id))
-            .collect();
+            .withIndex("by_jobId_kind", (q) => q.eq("jobId", job._id).eq("kind", undefined))
+            .take(1);
           const inspectionStatus = deriveJobInspectionStatus(job, inspections.length);
           const sharedAccess = await sharedJobAccess(ctx, job);
 
@@ -407,8 +407,8 @@ export const getForManager = query({
           // Derive inspection status (same logic as owner jobs list)
           const inspections = await ctx.db
             .query("managerInspections")
-            .withIndex("by_jobId", (q) => q.eq("jobId", job._id))
-            .collect();
+            .withIndex("by_jobId_kind", (q) => q.eq("jobId", job._id).eq("kind", undefined))
+            .take(1);
           const inspectionStatus = deriveJobInspectionStatus(job, inspections.length);
           const sharedAccess = await sharedJobAccess(ctx, job);
           return workerSafeJob({

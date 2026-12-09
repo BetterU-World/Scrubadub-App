@@ -17,6 +17,7 @@ export const checklistApplicability = v.object({
   variantKey: v.optional(v.string()),
 });
 const taskFields = {
+  allowNotApplicable: v.optional(v.boolean()),
   referencePhotoIds,
   label: v.string(), instructions: v.optional(v.string()),
   completionRequired: v.boolean(), photoRequired: v.boolean(), notesAllowed: v.boolean(),

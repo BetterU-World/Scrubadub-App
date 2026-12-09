@@ -3,6 +3,8 @@ import { initReactI18next } from "react-i18next";
 
 import en from "./en/common.json";
 import es from "./es/common.json";
+import qualityEn from "./en/quality.json";
+import qualityEs from "./es/quality.json";
 import { initialLanguage } from "./languagePreference";
 
 function getSavedLanguage(): string {
@@ -17,8 +19,8 @@ function getSavedLanguage(): string {
 
 i18n.use(initReactI18next).init({
   resources: {
-    en: { common: en },
-    es: { common: es },
+    en: { common: { ...en, quality: qualityEn } },
+    es: { common: { ...es, quality: qualityEs } },
   },
   lng: getSavedLanguage(),
   fallbackLng: "en",

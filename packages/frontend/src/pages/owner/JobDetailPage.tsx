@@ -1,4 +1,5 @@
 import {JobTaskExceptions} from "@/components/checklists/TaskExceptions";
+import { QualityInspectionPanel } from "@/components/checklists/QualityInspectionPanel";
 import {TaskContributions} from "@/components/checklists/TaskContributions";
 import { ReferencePhotos } from "@/components/checklists/ReferencePhotos";
 import { JobRequirementsPanel } from "@/components/checklists/JobRequirementsPanel";
@@ -216,7 +217,7 @@ export function JobDetailPage() {
             )}
             <span className="text-sm text-gray-500 capitalize">{t(`jobTypes.${job.type}`, { defaultValue: job.type.replace(/_/g, " ") })}</span>
             {/* Inspection state badge */}
-            {inspectionSummary && inspectionSummary.count > 0 && job.status !== "approved" && job.status !== "cancelled" && (
+            {inspectionSummary && !inspectionSummary.formalState && inspectionSummary.count > 0 && job.status !== "approved" && job.status !== "cancelled" && (
               <span className={`badge text-[10px] ${
                 inspectionSummary.inspectionCycleOpen
                   ? "bg-amber-100 text-amber-700"
@@ -227,7 +228,7 @@ export function JobDetailPage() {
                   : t("jobs.inspectionSubmitted")}
               </span>
             )}
-            {inspectionSummary && inspectionSummary.count === 0 && (
+            {inspectionSummary && !inspectionSummary.formalState && inspectionSummary.count === 0 && (
               <span className="badge bg-gray-100 text-gray-500 text-[10px]">
                 {t("jobs.notInspected")}
               </span>
@@ -283,6 +284,7 @@ export function JobDetailPage() {
 
         <JobTimeline job={job as any} />
         <JobRequirementsPanel jobId={job._id} status={job.status} hasForm={Boolean(job.form)} />
+        {job.sharedWorkAccess?.allowed !== false && <QualityInspectionPanel jobId={job._id} />}
         {job.form && <JobTaskExceptions jobId={job._id}/>}
         <JobTimingPanel job={job as any} userId={user?._id as any} controls={sharedWorkAllowed && job.status === "in_progress" && job.assignedManagerId === user?._id} ownerMode />
 
@@ -383,7 +385,7 @@ export function JobDetailPage() {
         {inspections && inspections.length > 0 && (
           <div className="card border-blue-200">
             <h3 className="font-semibold text-blue-700 flex items-center gap-2 mb-4">
-              <CheckCircle className="w-5 h-5" /> {t("inspection.managerInspections")} ({inspections.length})
+              <CheckCircle className="w-5 h-5" /> {t("quality.readinessTitle")} ({inspections.length})
             </h3>
             {inspectionSummary && inspectionSummary.latestScore !== null && (
               <div className="flex items-center gap-3 mb-4 p-2 bg-blue-50 rounded-lg flex-wrap">
@@ -803,7 +805,7 @@ export function JobDetailPage() {
 
           {/* House check / inspection actions */}
           <div className="space-y-2">
-            <p className="text-sm font-medium text-gray-700">{t("jobs.houseCheckWorkflow")}</p>
+            <p className="text-sm font-medium text-gray-700">{t("quality.readinessTitle")}</p>
             {!ownerInspectionSubmitted ? (
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
