@@ -23,12 +23,12 @@ import { ManualViewerPage } from "./ManualViewerPage";
 describe("published in-app guide rendering", () => {
   it.each([
     ["en", "Manager App Guide"], ["es", "Guía de la aplicación para gerentes"],
-  ])("renders the %s Manager Guide with 17 sections and no optional capability dependency", (language, title) => {
+  ])("renders the %s Manager Guide with 18 sections and no optional capability dependency", (language, title) => {
     route.slug = "manager"; route.language = language;
     const html = renderToStaticMarkup(createElement(ManualViewerPage));
     expect(html).toContain(`<h1>${title}</h1>`);
-    expect(html.match(/<h2>/g)).toHaveLength(17);
-    expect(html).toContain("October 30, 2026");
+    expect(html.match(/<h2>/g)).toHaveLength(18);
+    expect(html).toContain("December 9, 2026");
     expect(html).toContain('href="/manuals/cleaner"');
     expect(html).not.toContain("�");
   });
@@ -56,7 +56,7 @@ describe("published in-app guide rendering", () => {
     route.slug = "owner"; route.language = language;
     const html = renderToStaticMarkup(createElement(ManualViewerPage));
     expect(html).toContain(`<h1>${title}</h1>`);
-    expect(html.match(/<h2(?: |>)/g)).toHaveLength(21);
+    expect(html.match(/<h2(?: |>)/g)).toHaveLength(22);
     for (const [id, chapter] of Object.entries({
       "property-setup": 5, "cleaner-invitations": 6, "job-scheduling": 8,
       calendar: 9, "quality-review": 10, troubleshooting: 21,
@@ -64,7 +64,7 @@ describe("published in-app guide rendering", () => {
       expect(html).toContain(`id="${id}" class="scroll-mt-4">${chapter}.`);
     }
     expect(html).toContain("learningCenter.back");
-    expect(html).toContain("October 30, 2026");
+    expect(html).toContain("December 9, 2026");
     expect(html).not.toContain("March 1, 2026");
     expect(html).toContain('href="/manuals/cleaner"');
     expect(html).toContain('href="/jobs/quick"');
@@ -74,7 +74,7 @@ describe("published in-app guide rendering", () => {
   it.each(["en", "es"])("keeps the Cleaner Guide release date consistent in %s", language => {
     route.slug = "cleaner"; route.language = language;
     const html = renderToStaticMarkup(createElement(ManualViewerPage));
-    expect(html).toContain("October 30, 2026");
+    expect(html).toContain("December 9, 2026");
     expect(html).not.toContain("March 1, 2026");
   });
 
@@ -96,7 +96,7 @@ describe("published in-app guide rendering", () => {
 
   it("shows the same release date in the guide listing", () => {
     const listing = readFileSync(new URL("./ManualsPage.tsx", import.meta.url), "utf8");
-    expect(listing).toContain('date: "October 30, 2026"');
+    expect(listing).toContain('date: "December 9, 2026"');
     expect(listing).not.toContain("March 1, 2026");
   });
 });

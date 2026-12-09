@@ -429,4 +429,16 @@ Consulta la campana o **Notificaciones** y abre el registro relacionado para ver
 
 Consulta la [Guía del limpiador](/manuals/cleaner) para la lista. Si persiste el problema, anota trabajo/cliente/fecha y error, y contacta al administrador de tu empresa o a SCRUB en scrubadubsolutionsllc@gmail.com. No compartas contraseñas ni enlaces de invitación.
 
-*Última actualización: 30 de octubre de 2026*
+## Service Execution V2: configurar, ejecutar y revisar
+
+En **Empresa → Estándares de limpieza**, configura listas de empresa y personalizaciones por propiedad y servicio. La propiedad tiene prioridad sobre la empresa y luego SCRUB. Los trabajos nuevos guardan requisitos; editar estándares no cambia trabajo guardado. Solo trabajos futuros elegibles sin actividad permiten una actualización explícita revisada.
+
+Los complementos operativos del catálogo pueden incluir minilistas. La cantidad describe alcance sin duplicar tareas por unidad. Editar una cotización cambia precios, no requisitos guardados. Las fotos de referencia son ejemplos, no evidencia de ejecución.
+
+Los servicios residenciales recurrentes admiten días seleccionados, intervalos semanales y fechas mensuales. Los días 29–31 omiten meses sin esa fecha. La preparación automática cubre 14 días; las ventanas manuales están limitadas dentro de 90 días. Cancelar consume la ocurrencia original; reprogramar conserva su identidad. Las tareas periódicas siguen posiciones planificadas, incluidas las omitidas, no visitas completadas. Cambiar cadencia o fecha final inicia un ciclo prospectivo; no se traslada trabajo omitido. **Próximos servicios** distingue requisitos guardados y proyecciones variables; consultar no crea trabajos ni reservas mensuales. Estas reglas residenciales no se aplican a recurrencia comercial.
+
+Finalizar una visita incompleta la envía a revisión sin certificar finalización. Reconoce o solicita seguimiento sin eximir trabajo. Reabrir deja la visita pausada y un trabajador asignado debe reanudarla explícitamente. Las tareas y fotos obligatorias siguen siendo necesarias antes del envío normal. El cliente ve un estado seguro en curso sin reportes internos.
+
+Configura calidad por separado. La inspección formal se permite en trabajos enviados o aprobados. Pasar o fallar no aprueba el trabajo, solicita correcciones, revierte aprobación ni cambia compensación. Solicita correcciones por separado cuando tengas autoridad y el trabajo esté enviado. Conserva inspecciones e historial; las puntuaciones numéricas antiguas son observaciones independientes.
+
+*Última actualización: 9 de diciembre de 2026*

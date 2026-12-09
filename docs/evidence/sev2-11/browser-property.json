@@ -1,0 +1,59 @@
+{
+  "cases": [
+    {
+      "lang": "en",
+      "width": 375,
+      "propertyPreview": true,
+      "openDoesNotPersist": true,
+      "editAddSaveReopen": true,
+      "sourceUnchanged": true,
+      "resetFallback": true,
+      "savedJobPreview": true,
+      "eligibleRefresh": true,
+      "staleEligibility": true,
+      "noHorizontalOverflow": true
+    },
+    {
+      "lang": "en",
+      "width": 1280,
+      "propertyPreview": true,
+      "openDoesNotPersist": true,
+      "editAddSaveReopen": true,
+      "sourceUnchanged": true,
+      "resetFallback": true,
+      "savedJobPreview": true,
+      "eligibleRefresh": true,
+      "staleEligibility": true,
+      "noHorizontalOverflow": true
+    },
+    {
+      "lang": "es",
+      "width": 375,
+      "propertyPreview": true,
+      "openDoesNotPersist": true,
+      "editAddSaveReopen": true,
+      "sourceUnchanged": true,
+      "resetFallback": true,
+      "savedJobPreview": true,
+      "eligibleRefresh": true,
+      "staleEligibility": true,
+      "noHorizontalOverflow": true
+    },
+    {
+      "lang": "es",
+      "width": 1280,
+      "propertyPreview": true,
+      "openDoesNotPersist": true,
+      "editAddSaveReopen": true,
+      "sourceUnchanged": true,
+      "resetFallback": true,
+      "savedJobPreview": true,
+      "eligibleRefresh": true,
+      "staleEligibility": true,
+      "noHorizontalOverflow": true
+    }
+  ],
+  "failures": [],
+  "blocked": [],
+  "context": "Actual property/editor/job components in isolated Vite/Chrome with synthetic local Convex/auth fixtures. No live backend or production data. Backend contracts are separately tested with convex-test."
+}

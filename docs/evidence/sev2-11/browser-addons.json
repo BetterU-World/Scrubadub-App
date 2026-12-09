@@ -1,0 +1,67 @@
+{
+  "cases": [
+    {
+      "lang": "en",
+      "width": 375,
+      "cancelDoesNotActivate": true,
+      "explicitPublication": true,
+      "referenceMembership": true,
+      "savedMultipleAddons": true,
+      "historyFrozen": true,
+      "currentPreviewComposed": true,
+      "oneForm": true,
+      "miniFastModeOneTap": true,
+      "requiredPhotoStillMissing": true,
+      "noMandatoryViewing": true,
+      "noOverflow": true
+    },
+    {
+      "lang": "en",
+      "width": 1280,
+      "cancelDoesNotActivate": true,
+      "explicitPublication": true,
+      "referenceMembership": true,
+      "savedMultipleAddons": true,
+      "historyFrozen": true,
+      "currentPreviewComposed": true,
+      "oneForm": true,
+      "miniFastModeOneTap": true,
+      "requiredPhotoStillMissing": true,
+      "noMandatoryViewing": true,
+      "noOverflow": true
+    },
+    {
+      "lang": "es",
+      "width": 375,
+      "cancelDoesNotActivate": true,
+      "explicitPublication": true,
+      "referenceMembership": true,
+      "savedMultipleAddons": true,
+      "historyFrozen": true,
+      "currentPreviewComposed": true,
+      "oneForm": true,
+      "miniFastModeOneTap": true,
+      "requiredPhotoStillMissing": true,
+      "noMandatoryViewing": true,
+      "noOverflow": true
+    },
+    {
+      "lang": "es",
+      "width": 1280,
+      "cancelDoesNotActivate": true,
+      "explicitPublication": true,
+      "referenceMembership": true,
+      "savedMultipleAddons": true,
+      "historyFrozen": true,
+      "currentPreviewComposed": true,
+      "oneForm": true,
+      "miniFastModeOneTap": true,
+      "requiredPhotoStillMissing": true,
+      "noMandatoryViewing": true,
+      "noOverflow": true
+    }
+  ],
+  "failures": [],
+  "blocked": [],
+  "context": "Actual catalog/editor/preview/worker components, local synthetic auth/Convex/PNG fixtures. No live backend, deployment or production writes. Backend authorization and captures are independently tested with convex-test real handlers."
+}

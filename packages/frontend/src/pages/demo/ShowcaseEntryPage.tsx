@@ -125,6 +125,14 @@ export function ShowcaseEntryPage() {
                 unavailable, and the experience will keep growing alongside the
                 product.
               </p>
+              <p className="mt-2 max-w-4xl text-sm leading-6 text-primary-900/80">
+                These examples do not demonstrate every Service Execution V2
+                workflow. Property standards, add-on checklists, residential
+                periodic work and previews, collaborative contributions,
+                incomplete-visit review, and formal quality inspections require
+                configured jobs in your own workspace. See the app guides under
+                Manuals for those workflows.
+              </p>
             </section>
           </div>
         </section>

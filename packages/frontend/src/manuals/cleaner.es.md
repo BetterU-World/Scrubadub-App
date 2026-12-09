@@ -104,6 +104,16 @@ Utiliza la campana o **Notificaciones** para asignaciones, cambios de horario, a
 - **Se perdió la conexión o se interrumpió el formulario:** vuelve a conectarte y abre el mismo trabajo en el mismo navegador. Comprueba las casillas guardadas, notas, fotos adjuntas y estado del trabajo. Vuelve a introducir lo que falte, verifica el trabajo y espera un envío correcto. Si ya está Enviado o Aprobado, no lo envíes otra vez.
 - **Sin trabajadores disponibles, falta la asignación o temporizador cerrado:** contacta al propietario/gerente con la fecha/propiedad y el error. El propietario debe resolver el acceso inactivo de la empresa.
 
-*Última actualización: 30 de octubre de 2026*
+## Trabajo compartido y visitas incompletas
+
+Los trabajadores asignados usan una lista y un temporizador por trabajo. Completa tu trabajo y agrega tus propias notas y fotos. Las contribuciones ajenas conservan su autoría; corregirlas requiere un revisor autorizado y un motivo. Ante un conflicto, conserva el borrador y revisa lo guardado antes de reintentar o descartarlo. El modo rápido conserva el crédito ajeno y no aporta fotos obligatorias.
+
+Las fotos de referencia son ejemplos, no evidencia de ejecución. Las cantidades de complementos describen alcance sin duplicar filas. Las tareas periódicas guardadas pertenecen a la misma lista.
+
+Si no puedes completar una tarea por falta de acceso o seguridad, informa el impedimento en esa tarea con un motivo claro y evidencia opcional. Sigue incompleta. Las fotos del reporte no sustituyen las de ejecución. El modo rápido excluye tareas bloqueadas por reportes activos. Finalizar la visita para revisión detiene el trabajo, pero no significa envío exitoso ni aprobación.
+
+Después de que el revisor reabra la visita, reanuda explícitamente antes de corregir. Registra finalización real mediante el flujo de resolución y aporta evidencia obligatoria. Envía normalmente y confirma quién trabajó. El número de tareas y el temporizador compartido no calculan pago individual. Consulta al propietario si retiraron a alguien de la asignación; no inventes participación ni horas.
+
+*Última actualización: 9 de diciembre de 2026*
 
 *¿Necesitas ayuda? Contacta al propietario o gerente, o escribe a scrubadubsolutionsllc@gmail.com.*

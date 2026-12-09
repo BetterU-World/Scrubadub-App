@@ -13,9 +13,9 @@ import managerMd from "@/manuals/manager.md?raw";
 import managerMdEs from "@/manuals/manager.es.md?raw";
 
 const MANUALS: Record<string, { titleKey: string; content: Record<string, string>; lastUpdated: string }> = {
-  owner: { titleKey: "manuals.ownerManual", content: { en: ownerMd, es: ownerMdEs }, lastUpdated: "October 30, 2026" },
-  cleaner: { titleKey: "manuals.cleanerManual", content: { en: cleanerMd, es: cleanerMdEs }, lastUpdated: "October 30, 2026" },
-  manager: { titleKey: "manuals.managerGuide", content: { en: managerMd, es: managerMdEs }, lastUpdated: "October 30, 2026" },
+  owner: { titleKey: "manuals.ownerManual", content: { en: ownerMd, es: ownerMdEs }, lastUpdated: "December 9, 2026" },
+  cleaner: { titleKey: "manuals.cleanerManual", content: { en: cleanerMd, es: cleanerMdEs }, lastUpdated: "December 9, 2026" },
+  manager: { titleKey: "manuals.managerGuide", content: { en: managerMd, es: managerMdEs }, lastUpdated: "December 9, 2026" },
 };
 
 // Owner guides use the same numbered chapters in both languages.

@@ -205,4 +205,12 @@ Operational settings do not open the Owner Settings root. Owner site/partner adm
 
 Give the Owner the job/client/date, intended action, and displayed error. Never share passwords or invitation links. Use the [Cleaner App Guide](/manuals/cleaner) for authorized execution details, or contact SCRUB support at scrubadubsolutionsllc@gmail.com for an unresolved application problem.
 
-*Last updated: October 30, 2026*
+## Service Execution V2 review boundaries
+
+Configuration, scheduling, visibility, inspection, approval and rework are separate responsibilities. Company/property standards, catalog mini checklists and residential periodic settings affect future captures without rewriting saved requirements. References are not execution evidence. Upcoming projections are changeable plans, not confirmed jobs.
+
+An ended incomplete visit remains in exception review. Acknowledgment/follow-up requires approval authority and job visibility; reopening additionally requires rework authority. Reopening is paused; an assigned worker explicitly resumes. Required work is not waived, and client views omit internal reports.
+
+Formal quality standards are independent of execution. Inspect submitted or approved jobs with existing inspection authority; in-progress/exception-review visits cannot receive finalized formal results. Failure does not automatically request rework, and passing does not approve work. Use separate authorized rework for submitted jobs. Approved-job findings do not reverse approval. Keep numerical readiness and categorical results separate; neither authorizes pay.
+
+*Last updated: December 9, 2026*

@@ -205,4 +205,12 @@ Los ajustes operativos no abren Configuración del propietario. Administrar siti
 
 Comunica trabajo/cliente/fecha, acción prevista y error mostrado. Nunca compartas contraseñas ni invitaciones. Usa la [Guía del limpiador](/manuals/cleaner) para ejecución autorizada o contacta a SCRUB en scrubadubsolutionsllc@gmail.com si persiste un problema de la aplicación.
 
-*Última actualización: 30 de octubre de 2026*
+## Límites de revisión de Service Execution V2
+
+Configuración, programación, visibilidad, inspección, aprobación y solicitud de correcciones son permisos independientes. Los estándares de empresa/propiedad, minilistas y reglas residenciales afectan capturas futuras sin reescribir requisitos guardados. Las referencias no son evidencia de ejecución. Las proyecciones son planes variables, no trabajos confirmados.
+
+Una visita incompleta terminada permanece en revisión de excepciones. Reconocer o solicitar seguimiento requiere autoridad de aprobación y visibilidad; reabrir requiere además permiso para solicitar correcciones. Se reabre pausada y un trabajador asignado debe reanudarla. No se eximen tareas obligatorias y el cliente no ve reportes internos.
+
+La calidad formal es independiente. Inspecciona trabajos enviados o aprobados con autoridad existente; no se finalizan resultados durante trabajo en curso o revisión de excepciones. Fallar no solicita correcciones automáticamente y pasar no aprueba trabajo. Usa la acción separada autorizada para trabajos enviados. Los hallazgos posteriores no revierten aprobaciones. Puntuaciones numéricas y resultados categóricos permanecen separados; ninguno autoriza pagos.
+
+*Última actualización: 9 de diciembre de 2026*
