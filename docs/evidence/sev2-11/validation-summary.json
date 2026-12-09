@@ -1,0 +1,49 @@
+{
+  "date": "2026-12-09",
+  "base": "ced9e6706447272badb40a06c37434d780d16802",
+  "testedSource": "f156b5c7bc4296f0226e848f5a740200f9f66e69",
+  "fullSuite": {
+    "passed": 3688,
+    "skipped": 1,
+    "passedFiles": 322,
+    "skippedFiles": 1,
+    "seconds": 471.17,
+    "exitCode": 0
+  },
+  "crossFeature": {
+    "passed": 462,
+    "files": 11
+  },
+  "helpRegression": {
+    "passed": 54,
+    "files": 3
+  },
+  "browsers": {
+    "cases": 28,
+    "screenshots": 256,
+    "languages": [
+      "en",
+      "es"
+    ],
+    "widths": [
+      375,
+      1280
+    ],
+    "synthetic": true
+  },
+  "frontendTypecheck": 0,
+  "backendTypecheck": 0,
+  "nonDeployingFrontendBuild": 0,
+  "prerenderedDocuments": 24,
+  "productionSmoke": "NOT VERIFIED",
+  "backendDeployment": "NOT VERIFIED",
+  "founderAcceptance": "NOT VERIFIED",
+  "recommendation": "READY WITH DOCUMENTED LIMITATIONS",
+  "localLogSHA256": {
+    "full-tests-publication.log": "3c212c50e360b924df10440a4d2a36268f4a8b0b822274e0abeae6d21629b196",
+    "cross-feature.log": "3f2b4844c22214245c5efebd3cc72d967636b90a7880fa3638bfd20c4cf1eb12",
+    "help-regressions-final.log": "aa54af4ba253a27f1c35bf5be501b9cd5f81e68044e9f51e206da11b7aeb3c6c",
+    "typecheck-publication.log": "005e42f1cf15f7a5b9d2d329850cffe65ebacd68eeec56604277909d34a19300",
+    "build-publication.log": "33ba9831b7ccaf593c0109b1a07c62233902aaff3ce34f9f77478ea1862dc41a"
+  }
+}

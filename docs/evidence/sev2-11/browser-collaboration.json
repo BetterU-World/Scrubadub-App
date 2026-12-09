@@ -1,0 +1,82 @@
+{
+  "cases": [
+    {
+      "lang": "en",
+      "width": 375,
+      "simulatedWorkers": 2,
+      "canonicalJob": true,
+      "independentNotes": true,
+      "independentPhotos": true,
+      "fastModePreservedAttribution": true,
+      "missingEvidenceBlocked": true,
+      "staleDraftPreserved": true,
+      "reviewerReason": true,
+      "correctionHistory": true,
+      "revokedEditing": true,
+      "formerAttributionRetained": true,
+      "canonicalSubmission": true,
+      "noOverflow": true
+    },
+    {
+      "lang": "en",
+      "width": 1280,
+      "simulatedWorkers": 2,
+      "canonicalJob": true,
+      "independentNotes": true,
+      "independentPhotos": true,
+      "fastModePreservedAttribution": true,
+      "missingEvidenceBlocked": true,
+      "staleDraftPreserved": true,
+      "reviewerReason": true,
+      "correctionHistory": true,
+      "revokedEditing": true,
+      "formerAttributionRetained": true,
+      "canonicalSubmission": true,
+      "noOverflow": true
+    },
+    {
+      "lang": "es",
+      "width": 375,
+      "simulatedWorkers": 2,
+      "canonicalJob": true,
+      "independentNotes": true,
+      "independentPhotos": true,
+      "fastModePreservedAttribution": true,
+      "missingEvidenceBlocked": true,
+      "staleDraftPreserved": true,
+      "reviewerReason": true,
+      "correctionHistory": true,
+      "revokedEditing": true,
+      "formerAttributionRetained": true,
+      "canonicalSubmission": true,
+      "noOverflow": true
+    },
+    {
+      "lang": "es",
+      "width": 1280,
+      "simulatedWorkers": 2,
+      "canonicalJob": true,
+      "independentNotes": true,
+      "independentPhotos": true,
+      "fastModePreservedAttribution": true,
+      "missingEvidenceBlocked": true,
+      "staleDraftPreserved": true,
+      "reviewerReason": true,
+      "correctionHistory": true,
+      "revokedEditing": true,
+      "formerAttributionRetained": true,
+      "canonicalSubmission": true,
+      "noOverflow": true
+    }
+  ],
+  "screenshots": 44,
+  "confirmations": [
+    "Discard this unsaved contribution draft? Saved work and history will remain.",
+    "Discard this unsaved contribution draft? Saved work and history will remain.",
+    "¿Descartar este borrador sin guardar? El trabajo guardado y el historial se conservarán.",
+    "¿Descartar este borrador sin guardar? El trabajo guardado y el historial se conservarán."
+  ],
+  "failures": [],
+  "blocked": [],
+  "context": "Actual CleaningFormPage, task details/contribution and reviewer components. Local synthetic auth/Convex fixtures simulate two authorized workers and a reviewer on one canonical job. Independent real-handler tests prove backend ownership, transactions, media binding, tenant isolation and financial preservation. No production writes or deployment."
+}

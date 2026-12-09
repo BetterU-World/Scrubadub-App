@@ -314,6 +314,90 @@ const review = async (
     operationId: "review-" + action,
     ...extra,
   });
+describe("SEV2-11 integrated remediation and independent quality review", () => {
+  it("preserves two workers through handoff, actual remediation, failed inspection, rework and approval", async () => {
+    const s = await setup();
+    const standard = await s.t.mutation(api.mutations.checklistDefinitions.create, {
+      sessionToken: "owner",
+      content: {
+        name: "Synthetic final walkthrough", purpose: "inspection",
+        applicability: { jobTypes: ["standard"], propertyTypes: ["residential"] },
+        sections: [{ key: null, label: "Quality", tasks: [{ key: null,
+          label: "Room accessible and clean", completionRequired: true,
+          photoRequired: false, notesAllowed: true }] }],
+      },
+    });
+    await s.t.mutation(api.qualityInspections.setBinding, {
+      sessionToken: "owner", jobType: "standard", propertyType: "residential",
+      definitionId: standard.definitionId,
+    });
+    const revision = (await s.t.run(ctx => ctx.db.get(standard.revisionId)))!;
+    const begin = () => s.t.mutation(api.qualityInspections.begin, {
+      sessionToken: "manager", jobId: s.jobId,
+    });
+    await expect(begin()).rejects.toThrow("ineligible");
+    const exceptionId = await report(s);
+    await s.edit(s.items[1], { completed: true, expectedRevision: 0,
+      operationId: "integrated-peer-task" }, "B");
+    await handoff(s);
+    await expect(begin()).rejects.toThrow("ineligible");
+    await expect(s.t.mutation(api.mutations.forms.approve, {
+      ...s.auth("owner"), formId: s.formId,
+    })).rejects.toThrow();
+    await review(s, "acknowledge");
+    await review(s, "reopen");
+    await s.t.mutation(api.mutations.jobs.resumeJob, { ...s.auth(), jobId: s.jobId });
+    await change(s, exceptionId, "complete", { expectedCompletionRevision: 0 });
+    expect((await s.item(1))?.completionConfirmation?.confirmedById).toBe(s.users.B);
+    await s.t.mutation(api.mutations.forms.submit, {
+      ...s.auth(), formId: s.formId, performedWorkerIds: [s.users.A, s.users.B],
+    });
+    const first = await begin();
+    const assess = async (id: Id<"managerInspections">, outcome: "pass" | "fail") => {
+      await s.t.mutation(api.qualityInspections.saveCriterion, {
+        sessionToken: "manager", inspectionId: id, expectedVersion: 0,
+        operationId: crypto.randomUUID(), criterionKey: revision.sections[0].tasks[0].key,
+        outcome, note: outcome === "fail" ? "Residue requires another pass" : "",
+        photos: [],
+      });
+      await s.t.mutation(api.qualityInspections.finalize, {
+        sessionToken: "manager", inspectionId: id, expectedVersion: 1,
+        operationId: crypto.randomUUID(),
+      });
+    };
+    await assess(first, "fail");
+    expect((await s.t.run(ctx => ctx.db.get(s.jobId)))?.status).toBe("submitted");
+    await s.t.mutation(api.mutations.forms.requestRework, {
+      ...s.auth("owner"), formId: s.formId, notes: "Remediate the quality finding",
+    });
+    await s.t.mutation(api.mutations.jobs.startJob, { ...s.auth(), jobId: s.jobId });
+    await expect(begin()).rejects.toThrow("ineligible");
+    const priorCompletion = (await s.item())!.completionRevision ?? 0;
+    await s.edit(s.items[0], { completed: false, expectedRevision: priorCompletion,
+      operationId: "integrated-rework-reopen" });
+    await s.edit(s.items[0], { completed: true, expectedRevision: priorCompletion + 1,
+      operationId: "integrated-rework-complete" });
+    await s.t.mutation(api.mutations.forms.submit, {
+      ...s.auth(), formId: s.formId, performedWorkerIds: [s.users.A],
+    });
+    await s.t.mutation(api.mutations.inspections.reopenInspection, {
+      ...s.auth("owner"), jobId: s.jobId,
+    });
+    const second = await begin();
+    expect(second).not.toBe(first);
+    await assess(second, "pass");
+    expect((await s.t.run(ctx => ctx.db.get(s.jobId)))?.status).toBe("submitted");
+    await s.t.mutation(api.mutations.forms.approve, {
+      ...s.auth("owner"), formId: s.formId,
+    });
+    expect((await s.t.run(ctx => ctx.db.get(s.jobId)))?.status).toBe("approved");
+    expect((await s.t.run(ctx => ctx.db.get(first)))?.formal?.outcome).toBe("failed");
+    expect((await s.t.run(ctx => ctx.db.get(second)))?.formal?.outcome).toBe("passed");
+    expect((await current(s, "owner")).reports[0].reporterId).toBe(s.users.A);
+    expect(await s.t.run(ctx => ctx.db.query("outgoingObligations").collect())).toEqual([]);
+  });
+});
+
 describe("SEV2-09 exceptions and non-completion handoff", () => {
   it("rejects task reports from a duplicate non-canonical form", async () => {
     const s = await setup();

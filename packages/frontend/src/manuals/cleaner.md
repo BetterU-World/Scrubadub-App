@@ -104,6 +104,16 @@ Use the bell or **Notifications** for assignments, schedule updates, approvals, 
 - **Connection lost or form interrupted:** reconnect and reopen the same job in the same browser. Check the saved checklist entries, notes, attached photos, and job status. Re-enter any missing information, verify the work, and wait for successful submission. If the job is already Submitted or Approved, do not submit it again.
 - **No available workers, missing assignment, or closed timer:** contact your owner/manager with the job date/property and error. The owner must resolve inactive company access.
 
-*Last updated: October 30, 2026*
+## Shared work and incomplete visits
+
+Assigned workers use one shared checklist and one job timer. Complete your work and append your own notes/photos. Peer contributions retain their author; corrections require an authorized reviewer and a reason. Conflicts preserve your draft: inspect saved state before deliberately retrying or discarding it. Fast Mode preserves another worker's credit and does not supply required photos.
+
+Reference photos are examples, not execution evidence. Add-on quantities describe scope without duplicating task rows. Captured periodic tasks belong to the same checklist.
+
+For inaccessible or unsafe work, report inability on the specific task with a meaningful reason and optional supporting evidence. The task stays incomplete. Exception photos do not satisfy required execution photos; Fast Mode excludes active blocked tasks. Authorized end-visit handoff stops work for review; it is not successful submission or approval.
+
+After a reviewer reopens the visit, explicitly resume before remediation. Record actual completion through the report's resolution workflow and provide required execution evidence. Then submit normally and confirm who actually worked. Task counts and the shared timer do not calculate individual pay. Ask the owner about a contributor removed from assignment; do not invent participation or hours.
+
+*Last updated: December 9, 2026*
 
 *Need help? Contact your owner or manager, or email scrubadubsolutionsllc@gmail.com.*

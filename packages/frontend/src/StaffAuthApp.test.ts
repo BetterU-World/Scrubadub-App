@@ -214,7 +214,8 @@ describe("real App staff-auth boundary wiring", () => {
     await act(async () => card.click());
     expect(location.history?.at(-1)).toBe("/manuals/manager");
     expect(host.querySelector("h1")?.textContent).toBe(locale === "es" ? "Guía de la aplicación para gerentes" : "Manager App Guide");
-    expect(host.querySelectorAll("article h2")).toHaveLength(17);
+    expect(host.querySelectorAll("article h2")).toHaveLength(18);
+    expect(host.textContent).toContain(locale === "es" ? "Límites de revisión de Service Execution V2" : "Service Execution V2 review boundaries");
     expect(calls.every(name => ["authQueries:getCurrentUser", "queries/billing:getCompanySubscription", "queries/manuals:getVisibleManuals"].includes(name))).toBe(true);
   });
 

@@ -211,7 +211,7 @@ export function ManualsPage() {
             <h2 className="text-lg font-semibold">{t("learningCenter.manuals")}</h2>
           </>
         )}
-        <p className="text-xs text-gray-400">{t("manuals.lastUpdated", { date: "October 30, 2026" })}</p>
+        <p className="text-xs text-gray-400">{t("manuals.lastUpdated", { date: "December 9, 2026" })}</p>
 
         {/* Static in-app guides */}
         <section>

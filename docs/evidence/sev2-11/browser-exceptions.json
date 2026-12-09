@@ -1,0 +1,72 @@
+{
+  "cases": [
+    {
+      "lang": "en",
+      "width": 375,
+      "report": true,
+      "evidence": true,
+      "peerProtection": true,
+      "fastMode": true,
+      "staleDraft": true,
+      "handoff": true,
+      "review": true,
+      "reopening": true,
+      "explicitWorkerResume": true,
+      "history": true,
+      "attribution": true,
+      "noOverflow": true
+    },
+    {
+      "lang": "en",
+      "width": 1280,
+      "report": true,
+      "evidence": true,
+      "peerProtection": true,
+      "fastMode": true,
+      "staleDraft": true,
+      "handoff": true,
+      "review": true,
+      "reopening": true,
+      "explicitWorkerResume": true,
+      "history": true,
+      "attribution": true,
+      "noOverflow": true
+    },
+    {
+      "lang": "es",
+      "width": 375,
+      "report": true,
+      "evidence": true,
+      "peerProtection": true,
+      "fastMode": true,
+      "staleDraft": true,
+      "handoff": true,
+      "review": true,
+      "reopening": true,
+      "explicitWorkerResume": true,
+      "history": true,
+      "attribution": true,
+      "noOverflow": true
+    },
+    {
+      "lang": "es",
+      "width": 1280,
+      "report": true,
+      "evidence": true,
+      "peerProtection": true,
+      "fastMode": true,
+      "staleDraft": true,
+      "handoff": true,
+      "review": true,
+      "reopening": true,
+      "explicitWorkerResume": true,
+      "history": true,
+      "attribution": true,
+      "noOverflow": true
+    }
+  ],
+  "screenshots": 36,
+  "failures": [],
+  "blocked": [],
+  "context": "Actual CleaningFormPage, TaskExceptions and reviewer components with synthetic local auth/Convex fixtures. Backend authority, storage binding, concurrency and timer accounting are independently tested through actual registered handlers. No production writes."
+}

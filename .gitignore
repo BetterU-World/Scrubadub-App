@@ -8,6 +8,11 @@ dist/
 # Reproducible local SEV2-09 browser captures (fixtures and harness are versioned).
 /artifacts/sev2-09-browser*/
 
+# Local SEV2-11 validation captures; selected evidence is versioned in docs/evidence.
+/artifacts/sev2-11/
+/artifacts/sev2-02b-browser/
+/artifacts/sev2-07-browser/
+
 # local backups
 packages/frontend/.env.local.BACKUP
 packages/frontend/NUL

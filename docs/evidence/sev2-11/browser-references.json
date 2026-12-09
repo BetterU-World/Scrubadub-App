@@ -1,0 +1,59 @@
+{
+  "cases": [
+    {
+      "lang": "en",
+      "width": 375,
+      "actualUpload": true,
+      "removeSave": true,
+      "propertyIndependent": true,
+      "savedAndCurrentContexts": true,
+      "workerLazyViewer": true,
+      "keyboardClose": true,
+      "fastModeOneTapWithoutViewing": true,
+      "requiredEvidenceStillMissing": true,
+      "noOverflow": true
+    },
+    {
+      "lang": "en",
+      "width": 1280,
+      "actualUpload": true,
+      "removeSave": true,
+      "propertyIndependent": true,
+      "savedAndCurrentContexts": true,
+      "workerLazyViewer": true,
+      "keyboardClose": true,
+      "fastModeOneTapWithoutViewing": true,
+      "requiredEvidenceStillMissing": true,
+      "noOverflow": true
+    },
+    {
+      "lang": "es",
+      "width": 375,
+      "actualUpload": true,
+      "removeSave": true,
+      "propertyIndependent": true,
+      "savedAndCurrentContexts": true,
+      "workerLazyViewer": true,
+      "keyboardClose": true,
+      "fastModeOneTapWithoutViewing": true,
+      "requiredEvidenceStillMissing": true,
+      "noOverflow": true
+    },
+    {
+      "lang": "es",
+      "width": 1280,
+      "actualUpload": true,
+      "removeSave": true,
+      "propertyIndependent": true,
+      "savedAndCurrentContexts": true,
+      "workerLazyViewer": true,
+      "keyboardClose": true,
+      "fastModeOneTapWithoutViewing": true,
+      "requiredEvidenceStillMissing": true,
+      "noOverflow": true
+    }
+  ],
+  "failures": [],
+  "blocked": [],
+  "context": "Actual SCRUB components in isolated local Vite/Chrome with synthetic auth/Convex handlers and local PNG fixtures. No deployed-environment test or production write. Real backend handlers tested independently with convex-test."
+}

@@ -430,4 +430,16 @@ Check the bell or **Notifications**, then open the related record for its latest
 
 Use the [Cleaner App Guide](/manuals/cleaner) for checklist mechanics. For unresolved problems, note the job/client/date and displayed error, then contact your company administrator or SCRUB support at scrubadubsolutionsllc@gmail.com. Do not share passwords or invitation links.
 
-*Last updated: October 30, 2026*
+## Service Execution V2: configure, execute and review
+
+Use **Company → Cleaning standards** for company checklists and property/service customization. Property standards take precedence over company standards, then SCRUB defaults. New jobs capture requirements; editing standards does not rewrite saved work. Only eligible future, unstarted jobs offer an explicit reviewed update.
+
+Catalog-linked operational add-ons can include mini checklists. Quantity describes scope without cloning tasks per unit. Quote edits change pricing only, not saved cleaning requirements. Reference photos are examples, never required execution evidence.
+
+Residential recurring services support selected weekdays, week intervals and monthly dates. Dates 29–31 skip months without that date. Automatic preparation covers 14 days; manual windows are bounded within 90 days. Cancellation consumes the original occurrence; rescheduling retains its identity. Periodic work follows planned slots, including missed slots, rather than completed visits. Cadence/end-date changes start a prospective cycle; missed work is not carried forward. **Upcoming services** distinguishes saved requirements from changeable projections; viewing creates no jobs or monthly claims. Commercial recurrence does not support these residential periodic rules.
+
+An incomplete-visit handoff enters separate review, without successful completion. Acknowledge or request follow-up without waiving work. Reopening returns the same visit paused; an assigned worker must explicitly resume. Required work and execution photos remain necessary before normal submission. Clients see safe in-progress status without internal reports.
+
+Configure quality standards separately. Formal inspections apply to submitted or approved work. Pass/fail does not approve, request rework, reverse approval or change compensation. Request rework separately when authorized and the job is submitted. Retain prior inspections and execution history. Legacy numerical readiness scores remain separate observations.
+
+*Last updated: December 9, 2026*
