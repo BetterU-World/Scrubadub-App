@@ -201,23 +201,36 @@ PASS below means the stated **local synthetic contract** is validated, not deplo
 
 | Gate | Decision | Evidence / qualification |
 |---|---|---|
-| Canonical requirements; property/service standards | Pending final validation addendum | executionRequirements + property browser; creation-time capture/legacy distinction |
-| Add-on inclusion; reference media | Pending final validation addendum | real add-on/reference handlers; evidence separation |
-| Residential recurrence; periodic claims; upcoming projections | Pending final validation addendum | actual handlers + recurring preview browser; residential only |
-| Collaboration; exceptions; non-completion lifecycle | Pending final validation addendum | new joined handler journey, existing concurrency/authorization, exception browser |
-| Formal quality inspections | Pending final validation addendum | actual handler suite + quality browser; separate approval/rework |
-| Existing commercial execution | Pending final validation addendum | capture/add-on/invoice regressions; original-date dedup explicitly deferred |
-| Shared isolation; client projections; role/subscription; history; financial separation | Pending final validation addendum | real registered suites, not production accounts |
+| Canonical requirements | PASS (local) | executionRequirements/checklistExecution; captured/legacy distinction |
+| Property/service standards | PASS (local) | handler resolution/archive/refresh + property browser |
+| Add-on inclusion | PASS (local) | real catalog/commercial selection handlers + add-on browser |
+| Reference media | PASS (local) | scoped revision/job/form/media handlers + reference browser |
+| Residential recurrence | PASS (local) | weekly/monthly/local-date/original-identity/generation bounds |
+| Periodic eligibility/monthly claims | PASS (local) | epochs/ordinals/claims/rollback and frozen capture handlers |
+| Upcoming projections | PASS (local) | no-write comparison tests + preview browser |
+| Multi-worker collaboration | PASS (local) | actual contribution/CAS/retry/revocation handlers + browser |
+| Task exceptions | PASS (local) | real report/evidence/completion guards + browser |
+| Non-completion lifecycle | PASS (local) | joined handoff/paused reopen/resume/submission/rework journey |
+| Formal quality inspections | PASS (local) | actual handlers + quality browser; independent approval/rework |
+| Existing commercial execution | PASS (local, qualified) | capture/add-on/invoice regressions; original-date dedup explicitly deferred |
+| Shared job isolation | PASS (local) | accepted/pending/onward/source-recipient handler regressions |
+| Client projections | PASS (local) | clientPortal/taskExceptions privacy and incomplete-status tests; production browser pending |
+| Role/subscription authorization | PASS (local) | actual session/capability/subscription regressions |
+| Historical compatibility | PASS (local) | snapshots/legacy forms/readiness/rework/contribution retention |
+| Execution/financial separation | PASS (local) | joined no-obligation assertion and pricing/outgoing/inspection regressions |
 | Mobile/EN/ES accessibility | NOT VERIFIED in full | Representative component flows pass; complete integrated navigation/client/maintenance and comprehensive accessibility audit not established |
-| Showcase/onboarding alignment | Pending final validation addendum | six EN/ES guides and truthful Showcase limitation notice |
+| Showcase/onboarding alignment | PASS (local) | six EN/ES guides and truthful Showcase limitation notice |
 | Backend/frontend deployed compatibility | NOT VERIFIED | Local build/types do not prove production backend/index/alias |
 | Production smoke; founder acceptance | NOT VERIFIED | Checklist provided; no authorized production writes or founder release decision |
 
-Engineering recommendation is finalized in the validation addendum. Production release must not be represented as accepted while these production gates are unverified.
+**Engineering recommendation: READY WITH DOCUMENTED LIMITATIONS.** The package is ready for founder review and a supervised, explicitly authorized release process. This is not production certification or founder acceptance. Production release must not be represented as accepted while the production gates remain unverified. Commercial reschedule/dedup is explicitly deferred by this work package; dashboard/report scale and partial legacy localization remain visible P2 limitations.
 
 ## Validation addendum
 
 - Focused registered-handler cross-feature suite: **462 passed / 11 files**, no skips, 15.76 seconds. Includes the final integrated journey with actual task uncheck/recompletion during rework.
 - Help/route/Showcase regression: **54 passed / 3 files**, no skips, 10.22 seconds. Updated section-count/date assertions preserve all original permission and chapter-link checks. A prior full attempt exposed outdated manager-section expectations; it was superseded after these corrections and is not a passing full-suite claim.
 - Seven synthetic component browser harnesses: **28 cases**, EN/ES × 375/1280 each; **256 screenshots** total (property 24, upcoming 56, add-ons 32, collaboration 44, exceptions 36, quality 40, references 24). All final harnesses report no failures/blocked external requests. Final collaboration evidence uses `browser-collaboration-publication`; an intermediate recapture was invalidated by Vite hot reload after a test edit and rerun. JSON results and four representative screenshots are versioned in [evidence/sev2-11](evidence/sev2-11/). Full captures/logs remain local. Spanish mobile exception/archived-quality and English desktop saved-requirement screenshots were visually inspected; legacy English controls remain explicitly documented.
-- Fresh final full suite, typechecks/build and remote checks: publication validation in progress; exact final results must be recorded before delivery. No production result is claimed.
+- Complete corrected-source local suite: **3,688 passed, one skipped / 322 passing files, one skipped file**, exit 0, **471.17 seconds**. Command: npm test -- --maxWorkers=2 --pool=threads --reporter=verbose. The one skipped local case is packages/frontend/src/micrositePdfPolicy.test.ts, “checks real QPDF 12.4.2 and the guest policy against synthetic business PDFs”; required Linux native policy/integration is independently enforced by CI. The earlier single-worker run containing outdated guide assertions was stopped and is not counted as a successful full suite.
+- Both final frontend/backend typechecks passed, exit 0. Final non-deploying npm run build:frontend passed, exit 0, **24 public HTML documents**. git diff --check and staged checks passed. Existing Vite large-chunk advisories, missing installed TypeScript source-map warning, expected negative-path/error-boundary logs and TimeoutNegativeWarning did not fail checks.
+- Implementation/test source validated at f156b5c7bc4296f0226e848f5a740200f9f66e69; the final follow-up changes only this release record and its validation summary. Draft PR: [#380](https://github.com/BetterU-World/Scrubadub-App/pull/380). Both Vercel checks on that source passed; required Linux native PDF CI passed and the general check continued. Exact final-head CI/Vercel status is recorded in the PR/delivery report after monitoring; no production result is inferred. The PR remains draft; no merge/deployment/production writes.
+- Local logs: artifacts/sev2-11/{full-tests-publication,cross-feature,help-regressions-final,typecheck-publication,build-publication}.log. Versioned machine-readable summary: [validation-summary.json](evidence/sev2-11/validation-summary.json).
