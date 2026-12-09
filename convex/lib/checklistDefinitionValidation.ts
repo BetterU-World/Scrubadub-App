@@ -30,6 +30,8 @@ export function validateChecklistEdit(input: ChecklistEdit, parent?: ChecklistCo
   if (input.applicability.variantKey !== undefined && !/^[a-z][a-z0-9_-]{0,79}$/.test(input.applicability.variantKey)) throw new Error("Invalid checklist variant key");
   if (!input.sections.length || input.sections.length > CHECKLIST_LIMITS.sections) throw new Error("Checklist must contain 1–200 sections");
   const taskCount = input.sections.reduce((total, section) => total + section.tasks.length, 0);
+  if (input.purpose === "inspection" && taskCount > 200) throw new Error("Inspection standards support at most 200 criteria");
+  if (parent && parent.purpose !== input.purpose && [parent.purpose, input.purpose].includes("inspection")) throw new Error("Inspection purpose cannot be changed");
   if (input.sections.reduce((total, section) => total + section.tasks.reduce((count, task) => count + (task.referencePhotoIds?.length ?? 0), 0), 0) > REFERENCE_LIMITS.perChecklist) throw new Error("Checklist exceeds reference photo association limit");
   if (taskCount > CHECKLIST_LIMITS.tasks) throw new Error("Checklist exceeds 2000 tasks");
   const oldSections = new Set(parent?.sections.map(section => section.key));
@@ -52,6 +54,7 @@ export function validateChecklistEdit(input: ChecklistEdit, parent?: ChecklistCo
       tasks: (() => {
         if (!section.tasks.length) throw new Error("Checklist sections must contain at least one task");
         return section.tasks.map(task => {
+          if (input.purpose !== "inspection" && task.allowNotApplicable !== undefined) throw new Error("Not applicable is an inspection-only policy");
           const references = task.referencePhotoIds ?? (task.key ? previousReferences.get(task.key) : undefined);
           if (references && (!Array.isArray(references) || references.length > REFERENCE_LIMITS.perTask || new Set(references).size !== references.length)) throw new Error("Invalid reference photo associations");
           if ([task.completionRequired, task.photoRequired, task.notesAllowed].some(value => typeof value !== "boolean")) throw new Error("Invalid task requirement policy");
@@ -62,6 +65,7 @@ export function validateChecklistEdit(input: ChecklistEdit, parent?: ChecklistCo
             ...(references?.length ? { referencePhotoIds: [...references] } : {}),
             ...(instructions ? { instructions } : {}),
             completionRequired: task.completionRequired, photoRequired: task.photoRequired, notesAllowed: task.notesAllowed,
+            ...(task.allowNotApplicable !== undefined ? { allowNotApplicable: task.allowNotApplicable } : {}),
           };
         });
       })(),

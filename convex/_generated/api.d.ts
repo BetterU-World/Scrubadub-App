@@ -8,6 +8,11 @@
  * @module
  */
 
+import type {
+  ApiFromModules,
+  FilterApi,
+  FunctionReference,
+} from "convex/server";
 import type * as actions_affiliateStripeConnect from "../actions/affiliateStripeConnect.js";
 import type * as actions_billing from "../actions/billing.js";
 import type * as actions_calendarSync from "../actions/calendarSync.js";
@@ -178,6 +183,8 @@ import type * as lib_publicCompanyAddOns from "../lib/publicCompanyAddOns.js";
 import type * as lib_publicIntakeValidation from "../lib/publicIntakeValidation.js";
 import type * as lib_publicTestimonials from "../lib/publicTestimonials.js";
 import type * as lib_qaFixture from "../lib/qaFixture.js";
+import type * as lib_qualityInspectionAuth from "../lib/qualityInspectionAuth.js";
+import type * as lib_qualityInspectionModel from "../lib/qualityInspectionModel.js";
 import type * as lib_rateLimit from "../lib/rateLimit.js";
 import type * as lib_recurrenceEpochs from "../lib/recurrenceEpochs.js";
 import type * as lib_referencePhotoModel from "../lib/referencePhotoModel.js";
@@ -319,6 +326,7 @@ import type * as proposalDeliveryActions from "../proposalDeliveryActions.js";
 import type * as proposalDeliveryInternal from "../proposalDeliveryInternal.js";
 import type * as qaFixtures from "../qaFixtures.js";
 import type * as qaFixturesInternal from "../qaFixturesInternal.js";
+import type * as qualityInspections from "../qualityInspections.js";
 import type * as queries_admin from "../queries/admin.js";
 import type * as queries_adminAffiliates from "../queries/adminAffiliates.js";
 import type * as queries_affiliate from "../queries/affiliate.js";
@@ -409,12 +417,14 @@ import type * as upcomingServices from "../upcomingServices.js";
 import type * as workerCompensation from "../workerCompensation.js";
 import type * as workerDeclineReviews from "../workerDeclineReviews.js";
 
-import type {
-  ApiFromModules,
-  FilterApi,
-  FunctionReference,
-} from "convex/server";
-
+/**
+ * A utility for referencing Convex functions in your app's API.
+ *
+ * Usage:
+ * ```js
+ * const myFunctionReference = api.myModule.myFunction;
+ * ```
+ */
 declare const fullApi: ApiFromModules<{
   "actions/affiliateStripeConnect": typeof actions_affiliateStripeConnect;
   "actions/billing": typeof actions_billing;
@@ -586,6 +596,8 @@ declare const fullApi: ApiFromModules<{
   "lib/publicIntakeValidation": typeof lib_publicIntakeValidation;
   "lib/publicTestimonials": typeof lib_publicTestimonials;
   "lib/qaFixture": typeof lib_qaFixture;
+  "lib/qualityInspectionAuth": typeof lib_qualityInspectionAuth;
+  "lib/qualityInspectionModel": typeof lib_qualityInspectionModel;
   "lib/rateLimit": typeof lib_rateLimit;
   "lib/recurrenceEpochs": typeof lib_recurrenceEpochs;
   "lib/referencePhotoModel": typeof lib_referencePhotoModel;
@@ -727,6 +739,7 @@ declare const fullApi: ApiFromModules<{
   proposalDeliveryInternal: typeof proposalDeliveryInternal;
   qaFixtures: typeof qaFixtures;
   qaFixturesInternal: typeof qaFixturesInternal;
+  qualityInspections: typeof qualityInspections;
   "queries/admin": typeof queries_admin;
   "queries/adminAffiliates": typeof queries_adminAffiliates;
   "queries/affiliate": typeof queries_affiliate;
@@ -817,31 +830,11 @@ declare const fullApi: ApiFromModules<{
   workerCompensation: typeof workerCompensation;
   workerDeclineReviews: typeof workerDeclineReviews;
 }>;
-
-/**
- * A utility for referencing Convex functions in your app's public API.
- *
- * Usage:
- * ```js
- * const myFunctionReference = api.myModule.myFunction;
- * ```
- */
 export declare const api: FilterApi<
   typeof fullApi,
   FunctionReference<any, "public">
 >;
-
-/**
- * A utility for referencing Convex functions in your app's internal API.
- *
- * Usage:
- * ```js
- * const myFunctionReference = internal.myModule.myFunction;
- * ```
- */
 export declare const internal: FilterApi<
   typeof fullApi,
   FunctionReference<any, "internal">
 >;
-
-export declare const components: {};

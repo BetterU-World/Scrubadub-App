@@ -11,6 +11,7 @@ import { hasManagerPermission } from "./lib/auth";
 import { isUserAssignedToJob } from "./lib/teams";
 import { requireSharedJobAccepted } from "./lib/sharedJobAuthorization";
 import { readCapturedRequirements } from "./lib/executionRequirements";
+import { authorizeQualityInspection } from "./lib/qualityInspectionAuth";
 
 export const begin = mutation({
   args: { sessionToken: v.string(), mimeType: v.string() },
@@ -48,13 +49,20 @@ export const finish = mutation({
   },
 });
 
-const context = v.union(v.object({ kind: v.literal("configuration"), revisionId: v.optional(v.id("checklistRevisions")) }), v.object({ kind: v.literal("job"), jobId: v.id("jobs") }), v.object({ kind: v.literal("form"), formId: v.id("forms") }));
+const context = v.union(v.object({ kind: v.literal("inspection"), inspectionId: v.id("managerInspections") }), v.object({ kind: v.literal("configuration"), revisionId: v.optional(v.id("checklistRevisions")) }), v.object({ kind: v.literal("job"), jobId: v.id("jobs") }), v.object({ kind: v.literal("form"), formId: v.id("forms") }));
 export type ReferenceReadContext = Infer<typeof context>;
 export const urls = query({
   args: { sessionToken: v.string(), context, assetIds: v.array(v.id("referencePhotoAssets")) },
   returns: v.array(v.object({ assetId: v.id("referencePhotoAssets"), url: v.union(v.string(), v.null()) })),
   handler: async (ctx, args) => {
     if (args.assetIds.length > REFERENCE_LIMITS.perTask || new Set(args.assetIds).size !== args.assetIds.length) throw new Error("Invalid reference photo request");
+    if (args.context.kind === "inspection") {
+      const { user, formal } = await authorizeQualityInspection(ctx, args.sessionToken, args.context.inspectionId);
+      const revision = await ctx.db.get(formal.revisionId);
+      const included = new Set(revision ? referenceIds(revision.sections) : []);
+      if (args.assetIds.some(id => !included.has(id))) throw Error("Reference is not included in this inspection");
+      return referenceUrls(ctx, user.companyId, args.assetIds);
+    }
     if (args.context.kind === "configuration") {
       const user = await requireChecklistManager(ctx, args.sessionToken);
       // A revision is an explicit resource, with exactly the existing getRevision read policy.

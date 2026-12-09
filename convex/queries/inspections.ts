@@ -24,7 +24,7 @@ export const getByJob = query({
 
     const inspections = await ctx.db
       .query("managerInspections")
-      .withIndex("by_jobId", (q) => q.eq("jobId", args.jobId))
+      .withIndex("by_jobId_kind", (q) => q.eq("jobId", args.jobId).eq("kind", undefined))
       .collect();
 
     // Sort newest first
@@ -118,7 +118,7 @@ export const getSummary = query({
 
     const inspections = await ctx.db
       .query("managerInspections")
-      .withIndex("by_jobId", (q) => q.eq("jobId", args.jobId))
+      .withIndex("by_jobId_kind", (q) => q.eq("jobId", args.jobId).eq("kind", undefined))
       .collect();
 
     // Only true when owner explicitly reopened (not initial undefined state)
@@ -127,6 +127,7 @@ export const getSummary = query({
     if (inspections.length === 0) {
       return {
         count: 0,
+        formalState: job.qualityInspectionSummary?.state ?? null,
         latestScore: null,
         latestSeverity: null,
         latestDate: null,
@@ -140,6 +141,7 @@ export const getSummary = query({
 
     return {
       count: inspections.length,
+      formalState: job.qualityInspectionSummary?.state ?? null,
       latestScore: latest.readinessScore,
       latestSeverity: latest.severity,
       latestDate: latest.createdAt,
