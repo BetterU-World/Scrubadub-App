@@ -31,7 +31,10 @@ export const forJob = query({
     const request = job.sourceClientRequestId ? await ctx.db.get(job.sourceClientRequestId) : null;
     if (job.sourceClientRequestId && (!request || request.companyId !== actor.companyId || request.clientRelationshipId !== job.clientRelationshipId)) throw new Error("Invalid source request");
     const readiness = await resolveJobInvoiceablePricing(ctx, job._id, actor.companyId);
-    return { status: normalizedJobPrice(job), source: job.customerPricingSource, revision: job.customerPricingRevision ?? 0, chargeCents: job.customerChargeCents, snapshot: job.customerPricingSnapshot, consent: job.customerPriceConsent, noChargeReason: job.customerNoChargeReason, offer, readiness, requestedAddOns: request?.requestedAddOnSnapshots ?? [], canManage: actor.role === "owner" || actor.canManageSalesAndCommercial === true };
+    const relationship = job.clientRelationshipId ? await ctx.db.get(job.clientRelationshipId) : null;
+    const clientState = !job.clientRelationshipId ? "missing" :
+      relationship?.companyId === actor.companyId && relationship.status === "active" ? "active" : "inactive";
+    return { clientState, cancelled: job.status === "cancelled", status: normalizedJobPrice(job), source: job.customerPricingSource, revision: job.customerPricingRevision ?? 0, chargeCents: job.customerChargeCents, snapshot: job.customerPricingSnapshot, consent: job.customerPriceConsent, noChargeReason: job.customerNoChargeReason, offer, readiness, requestedAddOns: request?.requestedAddOnSnapshots ?? [], canManage: actor.role === "owner" || actor.canManageSalesAndCommercial === true };
   },
 });
 

@@ -284,11 +284,11 @@ export function JobDetailPage() {
         <OwnerFirstWinNextAction goal="schedule" ownerId={user._id} />}
 
       <div className="space-y-6">
+        {sharedWorkAllowed && <ServicePricingPanel jobId={job._id} propertyId={job.sharedFromJobId ? undefined : job.propertyId} commercial={Boolean(job.commercialAccountId)} />}
+        {sharedWorkAllowed && <JobInvoiceBillingPanel job={job} />}
+        {sharedWorkAllowed && !job.commercialAccountId && <ResidentialInvoicePanel jobId={job._id} noClient={!job.clientRelationshipId && (user?.role === "owner" || user?.canViewFinancials || user?.canManageSalesAndCommercial)} />}
         {sharedWorkAllowed && <WorkerDeclineReviews jobId={job._id} />}
         {sharedWorkAllowed && <JobCompensation jobId={job._id} />}
-        {sharedWorkAllowed && <ServicePricingPanel jobId={job._id} commercial={Boolean(job.commercialAccountId)} />}
-        {sharedWorkAllowed && <JobInvoiceBillingPanel job={job} />}
-        {sharedWorkAllowed && !job.commercialAccountId && <ResidentialInvoicePanel jobId={job._id} />}
         {/* Job info card */}
         <div className="card space-y-4">
           <div className="flex items-center gap-2 flex-wrap">

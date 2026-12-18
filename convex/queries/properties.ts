@@ -1,3 +1,4 @@
+import { canLinkQuickLocation } from "../lib/clientRelationships";
 import { query } from "../_generated/server";
 import { v } from "convex/values";
 import { requireOwnerManagerCompany, requireOwnerManagerSession } from "../lib/sessionAuth";
@@ -43,6 +44,17 @@ export const list = query({
     const activeOnly = args.activeOnly !== false;
     const filtered = activeOnly ? all.filter((p) => p.active) : all;
     return await Promise.all(filtered.map((property) => decorateProperty(ctx, property)));
+  },
+});
+
+export const canLinkDuringScheduling = query({
+  args: { userId: v.id("users"), sessionToken: v.string(), propertyId: v.id("properties") },
+  returns: v.boolean(),
+  handler: async (ctx, args) => {
+    const actor = await requireOwnerManagerSession(ctx, args.sessionToken, args.userId);
+    if (!hasOwnerOrManagerPermission(actor, "canManageClients") || !hasOwnerOrManagerPermission(actor, "canCreateJobs")) return false;
+    const property = await ctx.db.get(args.propertyId);
+    return property?.companyId === actor.companyId && canLinkQuickLocation(ctx, property);
   },
 });
 
