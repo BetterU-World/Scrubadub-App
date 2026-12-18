@@ -34,7 +34,17 @@ describe("residential pricing presentation", () => {
     const accepted = renderToStaticMarkup(createElement(ServicePricingPanel, { jobId: "job" }));
     expect(accepted).toContain("$150.00");
     expect(accepted).toContain("Agreement recorded outside SCRUB");
-    expect(accepted).toContain("Price is ready for invoicing");
+    expect(accepted).toContain("The agreed price is ready to invoice.");
+  });
+
+  it("explains missing and inactive clients without offering a pricing action", () => {
+    for (const clientState of ["missing", "inactive"]) {
+      mock.result = { clientState, status: "pending", revision: 0, readiness: { ok: false, reason: "missing_relationship" }, canManage: true };
+      const html = renderToStaticMarkup(createElement(ServicePricingPanel, { jobId: "job" }));
+      expect(html).toContain(clientState === "missing" ? en.quickBilling.noClient : en.quickBilling.inactive);
+      expect(html).not.toContain("<button");
+    }
+    expect(Object.keys(en.quickBilling).sort()).toEqual(Object.keys(es.quickBilling).sort());
   });
 
   it("shows the exact current quote and acceptance actions in the client Request experience", () => {

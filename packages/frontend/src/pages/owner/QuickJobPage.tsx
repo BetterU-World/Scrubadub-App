@@ -1,3 +1,4 @@
+import { QuickClientSection, emptyClient, quickClientInput } from "@/components/owner/QuickClientSection";
 import { AssignmentControls } from "@/components/AssignmentControls";
 import { assignmentPayload } from "@/lib/jobAssignment";
 import { FormEvent, useLayoutEffect, useRef, useState } from "react";
@@ -57,6 +58,11 @@ export function QuickJobPage() {
   const matching = (properties ?? []).filter(p => p.active && `${p.name} ${p.address} ${p.contactName ?? ""}`.toLowerCase().includes(search.toLowerCase()));
 
   const selected = properties?.find(p => p.active && p._id === propertyId);
+  const [clientDraft, setClientDraft] = useState(emptyClient);
+  const linked = newLocation ? null : selected?.clientRelationship ?? null;
+  const locationKey = newLocation ? "new" : propertyId + ":" + (selected?.clientRelationshipId ?? "");
+  const staleClient = (clientDraft.locationKey && clientDraft.locationKey !== locationKey) ||
+    (clientDraft.amount && linked && linked.status !== "active");
   const canSelfAssign = user?.role === "owner" && type !== "maintenance";
 
   function fillContact(property?: typeof selected) {
@@ -68,6 +74,7 @@ export function QuickJobPage() {
 
   function switchLocation(createNew: boolean) {
     if (createNew === newLocation) return;
+    setClientDraft(emptyClient);
     setAddingLocation(createNew);
     fillContact(createNew ? undefined : selected);
   }
@@ -81,11 +88,15 @@ export function QuickJobPage() {
     event.preventDefault();
     if (saving.current) return;
     if (!user?.companyId || (!newLocation && !selected)) { showError(t("quick.chooseLocation")); return; }
+    if (staleClient) { showError(t("quickBilling.changed")); return; }
+    const billing = quickClientInput(clientDraft, linked, !newLocation);
+    if (billing.error) { showError(t(billing.error)); return; }
     saving.current = true;
     setBusy(true); setError("");
     try {
       const id = await create({
         userId: user._id, sessionToken, companyId: user.companyId,
+        ...billing.payload,
         ...(newLocation ? { newProperty: { address, name: name || undefined, type: propertyType } } : { propertyId: propertyId as Id<"properties"> }),
         contact: { name: contactName || undefined, phone: contactPhone || undefined, email: contactEmail || undefined },
         updatePropertyContact: !newLocation && canManage && updateContact,
@@ -98,9 +109,12 @@ export function QuickJobPage() {
       navigate(`/jobs/${id}`, {
         state: user.role === "owner" && type !== "maintenance" ? { ownerFirstWin: "schedule", ownerId: user._id } : undefined,
       });
-    } catch {
+    } catch (cause) {
       saving.current = false;
-      showError(t("quick.saveFailed"));
+      const message = cause instanceof Error ? cause.message : "";
+      if (message.includes("Client email already recorded")) showError(t("quickBilling.duplicate"));
+      else if (/Location client changed|Location requires client review|Active client relationship required/.test(message)) showError(t("quickBilling.changed"));
+      else showError(t("quick.saveFailed"));
     }
     finally { setBusy(false); }
   };
@@ -136,7 +150,7 @@ export function QuickJobPage() {
           {selected && <p className="text-sm font-medium break-words" role="status">{t("quick.selected")} {selected.name} · {selected.address}</p>}
           <div className="max-h-56 overflow-y-auto divide-y rounded-lg border-gray-200">
             {matching.map(p => <button type="button" key={p._id} aria-pressed={propertyId === p._id}
-              onClick={() => { setPropertyId(p._id); fillContact(p); }}
+              onClick={() => { if (propertyId !== p._id) { setClientDraft(emptyClient); setPropertyId(p._id); fillContact(p); } }}
               className={`w-full text-left p-3 break-words hover:bg-gray-50 focus-visible:outline-offset-[-2px] ${propertyId === p._id ? "bg-primary-50" : ""}`}>
               <span className="font-medium">{propertyId === p._id && "✓ "}{p.name}</span>
               <span className="ml-2 text-xs">{t(`quick.${p.managementStatus ?? "managed"}`)}</span>
@@ -155,7 +169,7 @@ export function QuickJobPage() {
         <label className="block text-sm">{t("jobForm.jobType")}
           <select className="input-field mt-1" value={type} onChange={e => {
             setType(e.target.value as typeof type);
-            if (e.target.value === "maintenance") setSelfAssign(false);
+            if (e.target.value === "maintenance") { setSelfAssign(false); setClientDraft(emptyClient); }
           }}>{jobTypes.map(value => <option key={value} value={value}>{t(`jobTypes.${value}`)}</option>)}</select>
         </label>
       </section>
@@ -173,6 +187,13 @@ export function QuickJobPage() {
             selectedWorkerIds={workerIds} teamId={teamId} onTeamChange={setTeamId} onWorkersChange={setWorkerIds} maintenance={type === "maintenance"} />
         </details>
       </section>}
+      {staleClient ? <div role="alert">
+        <p>{t("quickBilling.changed")}</p>
+        <button type="button" className="btn-secondary mt-2" onClick={() => setClientDraft(emptyClient)}>{t("quickBilling.reset")}</button>
+      </div> : type !== "maintenance" && (newLocation || selected) && (
+        <QuickClientSection key={locationKey} propertyId={newLocation ? undefined : selected?._id}
+          linked={linked} draft={clientDraft} onChange={draft => { setError(""); setClientDraft({ ...draft, locationKey }); }} />
+      )}
       <details className="border-t">
         <summary className="py-3 cursor-pointer font-medium text-primary-700">{t("quick.details")}</summary>
         <div className="grid gap-3 sm:grid-cols-2">

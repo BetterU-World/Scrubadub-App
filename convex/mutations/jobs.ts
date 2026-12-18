@@ -1,3 +1,4 @@
+import { canLinkQuickLocation, clientTypeValidator, createRelationshipForActor } from "../lib/clientRelationships";
 import { createCanonicalJobForActor, type CanonicalJobCreation } from "../lib/canonicalJobCreation";
 import { scheduleApprovedReviewRequest } from "../lib/reviewRequestEligibility";
 import { admitJobExecution, requireExistingWork, requireSubscriptionOperation } from "../lib/subscriptionOperations";
@@ -207,6 +208,11 @@ export const createQuick = mutation({
     newProperty: v.optional(v.object({ address: v.string(), name: v.optional(v.string()), type: v.union(v.literal("residential"), v.literal("commercial"), v.literal("vacation_rental"), v.literal("office")) })),
     updatePropertyContact: v.optional(v.boolean()),
     selfAssign: v.optional(v.boolean()),
+    client: v.optional(v.union(
+      v.object({ kind: v.literal("linked"), id: v.id("clientRelationships") }),
+      v.object({ kind: v.literal("select"), id: v.id("clientRelationships"), confirmLocation: v.boolean() }),
+      v.object({ kind: v.literal("create"), displayName: v.string(), email: v.optional(v.string()), clientType: clientTypeValidator, confirmLocation: v.boolean() }),
+    )),
     contact: v.optional(v.object({ name: v.optional(v.string()), phone: v.optional(v.string()), email: v.optional(v.string()) })),
     customerChargeCents: v.optional(v.number()),
     cleanerIds: v.array(v.id("users")), assignedTeamId: v.optional(v.id("teams")),
@@ -243,6 +249,42 @@ export const createQuick = mutation({
         if (!mayManageProperty) throw new Error("Property management permission required");
         await ctx.db.patch(property._id, { contactName: args.contact?.name?.trim() || undefined, contactPhone: args.contact?.phone?.trim() || undefined, contactEmail: args.contact?.email?.trim() || undefined });
         await logAudit(ctx, { companyId: args.companyId, userId: actor._id, action: "update_property", entityType: "property", entityId: property._id });
+      }
+    }
+    // The property is the source of the job snapshot. Never replace an existing link.
+    const client = args.client;
+    if (client) {
+      if (args.type === "maintenance") throw new Error("Cleaning client required");
+      if (args.customerChargeCents !== undefined && args.customerChargeCents <= 0) throw new Error("Invalid base charge");
+      const location = await ctx.db.get(propertyId!);
+      if (!location || location.companyId !== actor.companyId || !location.active) throw new Error("Active property not found");
+      if (client.kind === "linked") {
+        if (location.clientRelationshipId !== client.id) throw new Error("Location client changed");
+      } else {
+        if (!mayManageProperty) throw new Error("Client management permission required");
+        await requireSubscriptionOperation(ctx, actor.companyId, "new_operational_work");
+        if (location.clientRelationshipId || (args.propertyId && (!client.confirmLocation || !await canLinkQuickLocation(ctx, location)))) {
+          throw new Error("Location requires client review");
+        }
+      }
+      if (client.kind === "create") {
+        const email = client.email?.trim().toLowerCase() || undefined;
+        if (!client.displayName.trim() || client.displayName.trim().length > 200 ||
+            (email && (email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))) throw new Error("Invalid client details");
+        if (email && await ctx.db.query("clientRelationships").withIndex("by_companyId_email", q =>
+          q.eq("companyId", actor.companyId).eq("email", email)).first()) throw new Error("Client email already recorded");
+        await createRelationshipForActor(ctx, actor, {
+          originatingPropertyId: location._id, displayName: client.displayName, clientType: client.clientType, email, status: "active",
+        });
+      } else {
+        const relationship = await ctx.db.get(client.id);
+        if (!relationship || relationship.companyId !== actor.companyId || relationship.status !== "active") {
+          throw new Error("Active client relationship required");
+        }
+        if (client.kind === "select") {
+          await ctx.db.patch(location._id, { clientRelationshipId: relationship._id });
+          await logAudit(ctx, { companyId: actor.companyId, userId: actor._id, action: "update_property", entityType: "property", entityId: location._id });
+        }
       }
     }
     const contact = {

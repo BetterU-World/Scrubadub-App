@@ -30,6 +30,7 @@ vi.mock("convex/react", () => ({
       case "queries/jobs:getCalendarJobs": return [existing];
       case "queries/walkthroughs:listCalendarWalkthroughs": return [];
       case "queries/employees:getCleaners": return workers;
+      case "queries/clientRelationships:listForSelect": return [];
       case "queries/properties:list": return emptyProperties ? [] : [{ _id: "property", name: "Location", address: "1 Main", active: true }];
       case "queries/employees:getJobAssignees": return workers;
       case "queries/employees:getMaintenanceWorkers": return maintenance;
@@ -128,6 +129,33 @@ describe("combined assignment forms", () => {
     expect(create).toHaveBeenCalledTimes(2);
     expect(create.mock.calls[1][0]).toMatchObject({ selfAssign: true, newProperty: { address: "8 Maple" }, cleanerIds: [], durationMinutes: 120, startTime: "10:00" });
     expect(mocks.navigate).toHaveBeenCalledWith("/jobs/savedJob", { state: { ownerFirstWin: "schedule", ownerId: "owner" } });
+  });
+  it("retains inline client details through validation and a failed quote save", async () => {
+    emptyProperties = true; params = {};
+    await render(QuickJobPage);
+    await change(host.querySelector("input[required]")!, "8 Maple");
+    await change(host.querySelector('input[type="date"]')!, "2030-01-02");
+    const select = host.querySelector('option[value="new"]')!.closest("select")!;
+    const section = select.closest("details")!;
+    await act(async () => { section.open = true; section.dispatchEvent(new Event("toggle")); });
+    await change(select, "new");
+    const name = section.querySelector<HTMLInputElement>("input[required]")!;
+    const amount = section.querySelector<HTMLInputElement>("input[inputmode=decimal]")!;
+    await change(name, " Ava ");
+    await change(amount, "0");
+    await submit();
+    const create = mocks.mutations.get("mutations/jobs:createQuick")!;
+    expect(create).not.toHaveBeenCalled();
+    await change(amount, "150,25");
+    create.mockRejectedValueOnce(new Error("failed"));
+    await submit();
+    expect(name.value).toBe(" Ava ");
+    expect(amount.value).toBe("150,25");
+    await submit();
+    expect(create.mock.calls[1][0]).toMatchObject({
+      client: { kind: "create", displayName: "Ava", clientType: "residential" },
+      customerChargeCents: 15025,
+    });
   });
   it("clears cleaning intent for maintenance and never offers it to managers", async () => {
     params = {}; await render(QuickJobPage);

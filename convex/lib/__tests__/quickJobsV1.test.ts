@@ -36,6 +36,119 @@ describe("quick jobs V1", () => {
     process.env.APP_URL = "http://localhost:5173";
   });
 
+  it("schedules for a client, requires actual agreement and approval, and creates one invoice", async () => {
+    const s = await setup();
+    const auth = { userId: s.ownerId, sessionToken: s.ownerAuth.sessionToken };
+    const jobId = await s.t.mutation(api.mutations.jobs.createQuick, {
+      ...auth, ...s.base, selfAssign: true, newProperty: { address: "14 Oak", type: "residential" },
+      client: { kind: "select", id: s.clientId, confirmLocation: false }, customerChargeCents: 15000,
+    });
+    const work = { ...auth, jobId };
+    const read = () => s.t.run(ctx => ctx.db.get(jobId));
+    const job = (await read())!;
+    expect(job).toMatchObject({ clientRelationshipId: s.clientId, customerPricingRevision: 1, customerPricingStatus: "awaiting_acceptance" });
+    expect(job.customerPriceConsent).toBeUndefined();
+    expect(job.customerChargeCents).toBeUndefined();
+    expect((await s.t.run(ctx => ctx.db.get(job.propertyId!)))?.clientRelationshipId).toBe(s.clientId);
+    const offerId = job.customerPriceOfferId!;
+    expect(await s.t.run(ctx => ctx.db.get(offerId))).toMatchObject({ jobId, status: "issued", snapshot: { totalCents: 15000, currency: "usd" } });
+    const record = (evidenceNote: string, expectedRevision = 1) => s.t.mutation(api.mutations.servicePriceOffers.recordOutsideAcceptance, { ...auth, offerId, evidenceNote, expectedRevision });
+    await expect(record("")).rejects.toThrow("Describe");
+    await expect(record("By phone", 2)).rejects.toThrow("current");
+    const invoice = () => s.t.mutation(api.mutations.invoices.createFromJob, work);
+    await expect(invoice()).rejects.toThrow("not_approved");
+    await s.t.mutation(api.mutations.jobs.ownerStartJob, work);
+    await s.t.mutation(api.mutations.jobs.ownerCompleteJob, { ...work, performedWorkerIds: [s.ownerId] });
+    await expect(invoice()).rejects.toThrow("consent_pending");
+    await record("Confirmed by phone on Thursday");
+    expect((await read())?.customerPriceConsent).toMatchObject({ source: "owner_reported_outside", recordedByUserId: s.ownerId, acceptedAmountCents: 15000 });
+    expect(await s.t.query(api.queries.invoices.getForResidentialJob, work)).toMatchObject({ readiness: { ok: true }, activeInvoice: null });
+    const id = await invoice();
+    expect(await invoice()).toBe(id);
+    expect(await s.t.run(ctx => ctx.db.get(id))).toMatchObject({ status: "draft", totalCents: 15000, clientRelationshipId: s.clientId });
+    expect(await s.t.query(api.queries.invoices.getForResidentialJob, work)).toMatchObject({ activeInvoice: { _id: id } });
+  });
+
+  it("rolls back a new client with the job, normalizes on retry and never enrolls or invites", async () => {
+    const s = await setup();
+    const args = { ...s.base, userId: s.ownerId, sessionToken: s.ownerAuth.sessionToken,
+      newProperty: { address: "12 Hill", type: "residential" as const },
+      client: { kind: "create" as const, displayName: "  Sarah  ", clientType: "residential" as const,
+        email: " SARAH@example.test ", confirmLocation: false } };
+    const count = () => s.t.run(async ctx => (await ctx.db.query("clientRelationships").take(10)).length);
+    await expect(s.t.mutation(api.mutations.jobs.createQuick, { ...args, durationMinutes: 0 })).rejects.toThrow("schedule");
+    await expect(s.t.mutation(api.mutations.jobs.createQuick, { ...args, client: { ...args.client, displayName: " " } })).rejects.toThrow("details");
+    for (const customerChargeCents of [-1, 0, 100_000_001, 1.5]) {
+      await expect(s.t.mutation(api.mutations.jobs.createQuick, { ...args, customerChargeCents })).rejects.toThrow();
+    }
+    expect(await count()).toBe(1);
+    expect(await s.t.run(ctx => ctx.db.query("properties").first())).toBeNull();
+    const jobId = await s.t.mutation(api.mutations.jobs.createQuick, args);
+    const job = (await s.t.run(ctx => ctx.db.get(jobId)))!;
+    const client = await s.t.run(ctx => ctx.db.get(job.clientRelationshipId!));
+    expect(client).toMatchObject({ companyId: s.companyId, displayName: "Sarah", email: "sarah@example.test", status: "active" });
+    expect(client?.clientUserId).toBeUndefined();
+    expect(client?.inviteTokenHash).toBeUndefined();
+    expect(await s.t.run(ctx => ctx.db.query("clientUsers").take(3))).toHaveLength(1);
+    expect(job.customerPriceOfferId).toBeUndefined();
+    await expect(s.t.mutation(api.mutations.jobs.createQuick, args)).rejects.toThrow("already recorded");
+    expect(await count()).toBe(2);
+  });
+
+  it("links a saved location only with confirmation and never backfills an approved job", async () => {
+    const s = await setup();
+    const auth = { userId: s.ownerId, sessionToken: s.ownerAuth.sessionToken };
+    const args = { ...auth, ...s.base };
+    const old = await s.t.mutation(api.mutations.jobs.createQuick, { ...args, selfAssign: true, newProperty: { address: "9 Oak", type: "residential" } });
+    await s.t.mutation(api.mutations.jobs.ownerStartJob, { ...auth, jobId: old });
+    await s.t.mutation(api.mutations.jobs.ownerCompleteJob, { ...auth, jobId: old, performedWorkerIds: [s.ownerId] });
+    const before = (await s.t.run(ctx => ctx.db.get(old)))!;
+    const propertyId = before.propertyId!;
+    const client = { kind: "select" as const, id: s.clientId, confirmLocation: true };
+    await expect(s.t.mutation(api.mutations.jobs.createQuick, { ...args, propertyId, client: { ...client, confirmLocation: false } })).rejects.toThrow("review");
+    const feed = await s.t.run(ctx => ctx.db.insert("calendarConnections", {
+      companyId: s.companyId, propertyId, createdBy: s.ownerId, platform: "airbnb",
+      icalUrl: "https://calendar.example/feed.ics", enabled: true, lastSyncAt: 1,
+      lastSyncStatus: "success", initialSyncCutoff: "2026-10-25", consecutiveErrors: 0, createdAt: 1,
+    }));
+    expect(await s.t.query(api.queries.properties.canLinkDuringScheduling, { ...auth, propertyId })).toBe(false);
+    await expect(s.t.mutation(api.mutations.jobs.createQuick, { ...args, propertyId, client })).rejects.toThrow("review");
+    await s.t.run(ctx => ctx.db.delete(feed));
+    const next = await s.t.mutation(api.mutations.jobs.createQuick, { ...args, propertyId, client });
+    expect((await s.t.run(ctx => ctx.db.get(next)))?.clientRelationshipId).toBe(s.clientId);
+    expect(await s.t.run(ctx => ctx.db.get(old))).toEqual(before);
+    await expect(s.t.mutation(api.mutations.jobs.createQuick, { ...args, propertyId, client })).rejects.toThrow("review");
+    const linked = { kind: "linked" as const, id: s.clientId };
+    const quoted = await s.t.mutation(api.mutations.jobs.createQuick, { ...args, propertyId, client: linked, customerChargeCents: 3200 });
+    expect((await s.t.run(ctx => ctx.db.get(quoted)))?.customerPricingStatus).toBe("awaiting_acceptance");
+    await s.t.run(ctx => ctx.db.patch(s.clientId, { status: "inactive" }));
+    await expect(s.t.mutation(api.mutations.jobs.createQuick, { ...args, propertyId, client: linked, customerChargeCents: 3200 })).rejects.toThrow("Active client");
+    const saved = await s.t.mutation(api.mutations.jobs.createQuick, { ...args, propertyId });
+    expect((await s.t.run(ctx => ctx.db.get(saved)))?.clientRelationshipId).toBe(s.clientId);
+  });
+
+  it("enforces independent client, scheduling and pricing capabilities and tenant ownership", async () => {
+    const s = await setup();
+    const auth = { userId: s.ownerId, sessionToken: s.ownerAuth.sessionToken };
+    const first = await s.t.mutation(api.mutations.jobs.createQuick, { ...s.base, ...auth, newProperty: { address: "4 Oak", type: "residential" } });
+    const propertyId = (await s.t.run(ctx => ctx.db.get(first)))!.propertyId!;
+    const other = await s.t.run(async ctx => {
+      const companyId = await ctx.db.insert("companies", { name: "Other", timezone: "UTC" });
+      return ctx.db.insert("clientRelationships", { companyId, displayName: "Other", clientType: "residential", status: "active", createdAt: 1, updatedAt: 1 });
+    });
+    const args = { ...s.base, propertyId, userId: s.managerId, sessionToken: s.managerAuth.sessionToken,
+      client: { kind: "select" as const, id: s.clientId, confirmLocation: true } };
+    await expect(s.t.mutation(api.mutations.jobs.createQuick, { ...args, client: { ...args.client, id: other } })).rejects.toThrow("Active client");
+    await s.t.run(ctx => ctx.db.patch(s.managerId, { canManageClients: false }));
+    await expect(s.t.mutation(api.mutations.jobs.createQuick, args)).rejects.toThrow("management");
+    await s.t.run(ctx => ctx.db.patch(s.managerId, { canManageClients: true }));
+    await expect(s.t.mutation(api.mutations.jobs.createQuick, { ...args, customerChargeCents: 1000 })).rejects.toThrow("Pricing");
+    await s.t.run(ctx => ctx.db.patch(s.managerId, { canManageSalesAndCommercial: true }));
+    const jobId = await s.t.mutation(api.mutations.jobs.createQuick, { ...args, customerChargeCents: 1000 });
+    await expect(s.t.mutation(api.mutations.invoices.createFromJob, { userId: s.managerId, sessionToken: args.sessionToken, jobId })).rejects.toThrow();
+    await expect(s.t.mutation(api.mutations.jobs.createQuick, { ...args, client: { kind: "linked", id: other } })).rejects.toThrow("changed");
+  });
+
   it("takes an explicit solo cleaning through canonical timing, evidence and approval", async () => {
     const s = await setup();
     const auth = { userId: s.ownerId, sessionToken: s.ownerAuth.sessionToken };
