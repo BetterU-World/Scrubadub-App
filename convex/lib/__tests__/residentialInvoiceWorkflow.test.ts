@@ -225,6 +225,31 @@ describe("guest invoice access", () => {
     expect((await s.post("open", s.link())).status).toBe(403);
   });
 
+  it("keeps portal-first residential returns independent of guest storage and reuses the open session", async () => {
+    const s = await fixture(true);
+    await s.enable();
+    const sent = await s.send();
+    const args = { ...s.clientAuth, invoiceId: s.invoiceId };
+    const first = await s.t.action(api.invoiceActions.createInvoiceCheckout, args);
+    const [params] = checkout.mock.calls[0];
+    expect(params.success_url).toBe("https://scrub.example.test/client/billing?invoice_payment=processing");
+    expect(params.cancel_url).toBe("https://scrub.example.test/client/billing?invoice_payment=cancel");
+
+    // A guest proof cannot convert a portal-only session or start a second payment.
+    const { proof, invoice } = await (await s.post("open", s.link())).json();
+    expect(invoice.pay).toBe(false);
+    expect((await s.post("pay", proof)).status).toBe(409);
+    await s.t.mutation(api.mutations.invoices.revokeGuestAccess, {
+      ...s.ownerAuth, invoiceId: s.invoiceId, expectedRevision: 0, expectedAttempt: sent.attemptId,
+    });
+    expect(await s.t.action(api.invoiceActions.createInvoiceCheckout, args)).toEqual(first);
+    expect(checkout).toHaveBeenCalledTimes(1);
+    const attempts = await s.t.query(internal.invoicePaymentInternal.getOpenForInvoice, { invoiceId: s.invoiceId });
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0].guestReturn).toBeUndefined();
+    expect(attempts[0].expirationRequested).toBeUndefined();
+  });
+
   it("shares a canonical attempt with the portal and waits for payment evidence", async () => {
     const s = await fixture(true);
     await s.enable();
@@ -237,6 +262,11 @@ describe("guest invoice access", () => {
     expect(checkout).toHaveBeenCalledTimes(1);
     const [params] = checkout.mock.calls[0];
     expect(params.success_url).toBe("https://scrub.example.test/invoice.html?invoice_payment=processing");
+    expect(params.cancel_url).toBe("https://scrub.example.test/invoice.html?invoice_payment=cancel");
+    const attempts = await s.t.query(internal.invoicePaymentInternal.getOpenForInvoice, { invoiceId: s.invoiceId });
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0].guestReturn).toBe(true);
+    expect(retrieve).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(params)).not.toContain(s.link());
     expect(JSON.stringify(params)).not.toContain(proof);
     const read = async () => (await (await s.post("read", proof)).json()).invoice;

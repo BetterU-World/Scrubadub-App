@@ -4,6 +4,8 @@ import type { guestProjection } from "../../../convex/lib/guestInvoice";
 type Invoice = Awaited<ReturnType<typeof guestProjection>>;
 let secret = location.hash.slice(1);
 const result = new URLSearchParams(location.search).get("invoice_payment");
+const billingReturn = !secret && (result === "processing" || result === "cancel")
+  ? "/client/billing?invoice_payment=" + result : null;
 history.replaceState(null, "", location.pathname);
 
 const page = document.querySelector("article")!;
@@ -54,6 +56,15 @@ function render() {
   page.replaceChildren();
   page.setAttribute("aria-busy", String(busy));
   if (!invoice) {
+    if (billingReturn) {
+      // An existing guest-route Checkout can be resumed from Billing in another tab.
+      // Without a proof or navigation hint, offer both recovery paths without inferring payment.
+      add(page, "h1", tr("Check invoice status", "Consulta el estado de la factura"));
+      add(page, "p", tr("Reopen your invoice email or return to the client portal to check your payment.",
+        "Vuelve a abrir el correo de la factura o regresa al portal del cliente para consultar tu pago."));
+      add(page, "a", tr("Return to Billing", "Volver a Facturación")).href = billingReturn;
+      return;
+    }
     add(page, "h1", tr("Invoice unavailable", "Factura no disponible"));
     add(page, "p", tr("Reopen the latest invoice email. If the link has expired or been disabled, ask the business for a new one.",
       "Abre el último correo de la factura. Si el enlace venció o se desactivó, solicita otro a la empresa."));
@@ -146,8 +157,8 @@ window.addEventListener("hashchange", () => {
 });
 window.addEventListener("pageshow", event => { if (event.persisted) { busy = false; void refresh(); } });
 window.addEventListener("pagehide", () => { page.replaceChildren(); });
-if (result && !secret && store("invoice-origin") === "portal") {
-  location.replace("/client/billing?invoice_payment=" + (result === "processing" ? "processing" : "cancel"));
+if (billingReturn && store("invoice-origin") === "portal") {
+  location.replace(billingReturn);
 } else {
   if (secret) { store("invoice-wait", ""); store("invoice-tab", ""); store("invoice-origin", "guest"); }
   void refresh();

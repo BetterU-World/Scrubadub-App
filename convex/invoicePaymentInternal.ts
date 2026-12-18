@@ -1,7 +1,7 @@
 import { internal } from "./_generated/api";
 import type { MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
-import { guestInvoice, guestEnabled } from "./lib/guestInvoice";
+import { guestInvoice } from "./lib/guestInvoice";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { v } from "convex/values";
 import { assertInvoiceInvariant, invoiceDisplayLines } from "./lib/invoiceModel";
@@ -62,7 +62,9 @@ export const reserve = internalMutation({
     }
     const now = Date.now();
     return await ctx.db.insert("invoicePaymentAttempts", {
-      ...(type === "job" && guestEnabled() ? { guestReturn: true, guestAccessRevision: invoice.guestRevision ?? 0,
+      // Freeze the return route from the authorization that won the reservation.
+      // A later browser may resume the same attempt but cannot change its Stripe parameters.
+      ...(type === "job" && args.proofHash ? { guestReturn: true, guestAccessRevision: invoice.guestRevision ?? 0,
         guestRecipientRevision: relationship.invoiceRecipientRevision ?? 0 } : {}),
       companyId: invoice.companyId, invoiceId: invoice._id, invoiceType: type, clientRelationshipId: relationship._id, amountCents: invoice.totalCents, currency: "usd", chargeModel: "direct", connectedStripeAccountId: args.connectedStripeAccountId, platformFeeCents: computeInvoicePlatformFee(invoice.totalCents), status: "creating", createdAt: now, updatedAt: now });
   },
