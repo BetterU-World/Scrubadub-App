@@ -58,6 +58,7 @@ describe("Phase 3 authoritative subscription operation policy", () => {
     const creation = { ...s.owner, companyId: s.companyId, propertyId: s.propertyId, cleanerIds: [s.worker.userId], type: "standard" as const, scheduledDate: "2026-12-04", durationMinutes: 60 };
     await expect(s.t.mutation(api.mutations.jobs.create, creation)).rejects.toThrow();
     await expect(s.t.mutation(api.mutations.jobs.createQuick, { ...creation, propertyId: undefined, newProperty: { address: "Never persisted", type: "residential" } })).rejects.toThrow();
+    await expect(s.t.mutation(api.mutations.jobs.createQuick, { ...creation, selfAssign: true, cleanerIds: [] })).rejects.toThrow();
     await expect(s.start()).rejects.toThrow("temporarily unavailable");
     await s.t.run(ctx => ctx.db.patch(s.jobId, { assignedManagerId: s.owner.userId }));
     await expect(s.t.mutation(api.mutations.jobs.ownerStartJob, { ...s.owner, jobId: s.jobId })).rejects.toThrow("temporarily unavailable");

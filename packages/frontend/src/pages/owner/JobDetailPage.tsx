@@ -12,7 +12,8 @@ import { compensationError } from "@/components/payments/compensationErrors";
 import { usePerformedWorkers, PerformedWorkerPicker } from "@/components/payments/PerformedWorkerPicker";
 import { LegacyOutgoingNotice } from "@/components/payments/LegacyOutgoingNotice";
 import { useFeedbackState } from "@/components/ui/FeedbackProvider";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
+import { useHistoryState } from "wouter/use-browser-location";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../../../../convex/_generated/api";
 import { Id } from "../../../../../convex/_generated/dataModel";
@@ -69,6 +70,16 @@ export function JobDetailPage() {
   const job = useQuery(api.queries.jobs.get,
     user ? { refreshKey, jobId: params.id as Id<"jobs">, userId: user._id, sessionToken: getStaffSessionToken() } : "skip"
   );
+  const entry = useHistoryState<{ ownerFirstWin?: string; ownerId?: string } | null>();
+  const detail = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (job?._id && entry?.ownerFirstWin === "schedule" && entry.ownerId === user?._id) {
+      // Mobile uses document scrolling and may still be at the bottom of the form.
+      detail.current?.focus({ preventScroll: true });
+      detail.current?.scrollIntoView?.({ block: "start" });
+    }
+  }, [job?._id, entry?.ownerFirstWin, entry?.ownerId, user?._id]);
+
   const formItems = useQuery(
     api.queries.forms.getItems,
     job?.form && user ? { formId: job.form._id, userId: user._id, sessionToken: getStaffSessionToken() } : "skip"
@@ -155,13 +166,21 @@ export function JobDetailPage() {
   if (job === null) return <div className="text-center py-12 text-gray-500">{t("jobs.jobNotFound")}</div>;
 
   const sharedWorkAllowed = job.sharedWorkAccess?.allowed !== false;
+  const canStartCleaning = job.subscriptionCanStart !== false &&
+    ["scheduled", "confirmed", "rework_requested"].includes(job.status);
+  const ownerAssigned = user?.role === "owner" && job.assignedManagerId === user._id;
+  const staffed = !!job.assignedTeamId || job.cleanerIds.length > 0;
+  const ownerTiming = sharedWorkAllowed && ownerAssigned && job.type !== "maintenance" && job.status === "in_progress";
+  const timingPanel = (
+    <JobTimingPanel job={job} userId={user?._id} controls={sharedWorkAllowed && job.status === "in_progress" && job.assignedManagerId === user?._id} ownerMode />
+  );
   const canReview = sharedWorkAllowed && job.status === "submitted" && job.form?.status === "submitted";
   const canCancel = sharedWorkAllowed && !["cancelled", "submitted", "approved"].includes(job.status);
   const detailPartnerStatus = incomingShared?.status
     ?? getPartnerResponseStatus((sharedStatus ?? []).map((status) => status.status));
 
   return (
-    <div className="max-w-3xl mx-auto">
+    <div ref={detail} tabIndex={-1} className="max-w-3xl mx-auto scroll-mt-20 focus:outline-none">
       <SharedWorkNotice access={job.sharedWorkAccess} />
       <ExistingWorkReview jobId={job._id} required={job.subscriptionReviewRequired === true} />
       <PageHeader
@@ -169,7 +188,7 @@ export function JobDetailPage() {
         description={t("guidance.owner.jobDetail")}
         back={{ href: "/jobs", label: t("navigation.backToJobs") }}
         action={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2 sm:max-w-sm sm:justify-end">
             {(job as any).canCurrentUserExecute && !["cancelled", "submitted", "approved"].includes(job.status) && (
               <Link href={`/jobs/${job._id}/work`} className="btn-primary flex items-center gap-2">
                 <CheckCircle className="h-4 w-4" /> {t("jobs.openChecklist")}
@@ -198,8 +217,70 @@ export function JobDetailPage() {
           </div>
         }
       />
+      {sharedWorkAllowed && ownerAssigned && job.type !== "maintenance" &&
+        (canStartCleaning || job.status === "in_progress" || job.status === "approved") && (
+        <section className="card border-primary-200 mb-4 space-y-3">
+          <p className="font-semibold">{t("quick.assignedSelf")}</p>
+          <p className="text-sm text-gray-600">{job.scheduledDate} {job.startTime}</p>
+          {job.status === "in_progress" && <PerformedWorkerPicker {...roster} />}
+          {canStartCleaning && (
+            <button
+              onClick={async () => {
+                const uid = requireUserId(user);
+                if (!uid) return;
+                try {
+                  await ownerStartJobMut({ jobId: job._id, userId: uid, sessionToken: getStaffSessionToken() });
+                  setToast({ message: t("jobs.cleanStarted"), type: "success" });
+                } catch (err: any) {
+                  setToast({ message: err.message ?? t("common.failed"), type: "error" });
+                }
+              }}
+              className="btn-primary text-sm flex items-center gap-2"
+            >
+              <Play className="w-4 h-4" /> {t("jobs.startClean")}
+            </button>
+          )}
+          {job.status === "in_progress" && (
+            <button
+              disabled={!roster.selected.length || job.currentPauseStartedAt !== undefined || job.timerStoppedAt !== undefined || job.subscriptionCanContinue === false}
+              onClick={async () => {
+                const uid = requireUserId(user);
+                if (!uid) return;
+                try {
+                  await ownerCompleteJobMut({ performedWorkerIds: roster.selected, jobId: job._id, userId: uid, sessionToken: getStaffSessionToken() });
+                  setToast({ message: t("jobs.cleanCompleted"), type: "success" });
+                } catch (err: any) {
+                  setToast({ message: compensationError(err, t), type: "error" });
+                }
+              }}
+              className="btn-primary text-sm flex items-center gap-2"
+            >
+              <CheckCircle className="w-4 h-4" /> {t("jobs.completeClean")}
+            </button>
+          )}
+          {job.status === "approved" && (
+            <span className="text-sm text-green-600 font-medium">{t("jobs.cleanDone")}</span>
+          )}
+        </section>
+      )}
+      {ownerTiming && <div className="mb-4">{timingPanel}</div>}
+      {user?.role === "owner" && sharedWorkAllowed && !job.sharedFromJobId && !job.assignedManagerId &&
+        sharedStatus?.length === 0 && !job.commercialAccountId &&
+        job.type !== "maintenance" && canStartCleaning && (
+        <div className="card mb-4 flex flex-wrap gap-2 items-center justify-between">
+          {staffed ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <AssignmentSummary job={job} />
+              {job.acceptanceStatus && <StatusBadge status={job.acceptanceStatus} />}
+            </div>
+          ) : <>
+            <p className="text-sm">{t("quick.unassigned")}</p>
+            <Link href={`/jobs/${job._id}/edit`} className="btn-secondary inline-flex items-center">{t("quick.assign")}</Link>
+          </>}
+        </div>
+      )}
       {user?.role === "owner" && canReview && <OwnerGuideLink topic="quality-review" />}
-      {user?.role === "owner" && job.status !== "cancelled" && job.status !== "denied" && job.type !== "maintenance" &&
+      {user?.role === "owner" && ["scheduled", "confirmed"].includes(job.status) && job.type !== "maintenance" &&
         <OwnerFirstWinNextAction goal="schedule" ownerId={user._id} />}
 
       <div className="space-y-6">
@@ -261,7 +342,7 @@ export function JobDetailPage() {
             </div>
             <div className="flex items-center gap-2 text-gray-600">
               <Users className="w-4 h-4 text-gray-400" />
-              <AssignmentSummary job={job} />
+              {ownerAssigned && job.type !== "maintenance" && !staffed ? t("quick.assignedSelf") : <AssignmentSummary job={job} />}
             </div>
           </div>
 
@@ -286,7 +367,7 @@ export function JobDetailPage() {
         <JobRequirementsPanel jobId={job._id} status={job.status} hasForm={Boolean(job.form)} />
         {job.sharedWorkAccess?.allowed !== false && <QualityInspectionPanel jobId={job._id} />}
         {job.form && <JobTaskExceptions jobId={job._id}/>}
-        <JobTimingPanel job={job as any} userId={user?._id as any} controls={sharedWorkAllowed && job.status === "in_progress" && job.assignedManagerId === user?._id} ownerMode />
+        {!ownerTiming && timingPanel}
 
         {/* Owner2: shared job accept/reject banner */}
         {incomingShared && incomingShared.status === "pending" && (
@@ -753,59 +834,14 @@ export function JobDetailPage() {
       {sharedWorkAllowed && job.status !== "cancelled" && user?.role === "owner" && (job as any).assignedManagerId === user._id && (
         <div className="card border-primary-200 mt-6">
           <h3 className="font-semibold text-gray-900 flex items-center gap-2 mb-3">
-            <CheckCircle className="w-5 h-5 text-primary-600" /> {t("jobs.ownerExecution")}
+            <CheckCircle className="w-5 h-5 text-primary-600" /> {t(job.type === "maintenance" ? "jobs.ownerExecution" : "quality.readinessTitle")}
           </h3>
-          <p className="text-xs text-gray-400 mb-4">{t("jobs.ownerExecutionDesc")}</p>
+          {job.type === "maintenance" && <p className="text-xs text-gray-600 mb-4">{t("jobs.ownerExecutionDesc")}</p>}
 
-          {job.status === "in_progress" && <PerformedWorkerPicker {...roster} />}
-          {/* Clean workflow actions */}
-          {job.type !== "maintenance" && (
-            <div className="space-y-2 mb-4">
-              <p className="text-sm font-medium text-gray-700">{t("jobs.cleanWorkflow")}</p>
-              {job.subscriptionCanStart !== false && (job.status === "scheduled" || job.status === "confirmed" || job.status === "rework_requested") && (
-                <button
-                  onClick={async () => {
-                    const uid = requireUserId(user);
-                    if (!uid) return;
-                    try {
-                      await ownerStartJobMut({ jobId: job._id, userId: uid, sessionToken: getStaffSessionToken() });
-                      setToast({ message: t("jobs.cleanStarted"), type: "success" });
-                    } catch (err: any) {
-                      setToast({ message: err.message ?? t("common.failed"), type: "error" });
-                    }
-                  }}
-                  className="btn-primary text-sm flex items-center gap-2"
-                >
-                  <Play className="w-4 h-4" /> {t("jobs.startClean")}
-                </button>
-              )}
-              {job.status === "in_progress" && (
-                <button
-                  disabled={!roster.selected.length || job.currentPauseStartedAt !== undefined}
-                  onClick={async () => {
-                    const uid = requireUserId(user);
-                    if (!uid) return;
-                    try {
-                      await ownerCompleteJobMut({ performedWorkerIds: roster.selected, jobId: job._id, userId: uid, sessionToken: getStaffSessionToken() });
-                      setToast({ message: t("jobs.cleanCompleted"), type: "success" });
-                    } catch (err: any) {
-                      setToast({ message: compensationError(err, t), type: "error" });
-                    }
-                  }}
-                  className={`text-sm flex items-center gap-2 ${job.currentPauseStartedAt === undefined ? "btn-primary" : "btn-secondary opacity-60 cursor-not-allowed"}`}
-                >
-                  <CheckCircle className="w-4 h-4" /> {t("jobs.completeClean")}
-                </button>
-              )}
-              {job.status === "approved" && (
-                <span className="text-sm text-green-600 font-medium">{t("jobs.cleanDone")}</span>
-              )}
-            </div>
-          )}
-
+          {job.type === "maintenance" && job.status === "in_progress" && <PerformedWorkerPicker {...roster} />}
           {/* House check / inspection actions */}
           <div className="space-y-2">
-            <p className="text-sm font-medium text-gray-700">{t("quality.readinessTitle")}</p>
+            {job.type === "maintenance" && <p className="text-sm font-medium text-gray-700">{t("quality.readinessTitle")}</p>}
             {!ownerInspectionSubmitted ? (
               <div className="space-y-2">
                 <div className="flex items-center gap-2">

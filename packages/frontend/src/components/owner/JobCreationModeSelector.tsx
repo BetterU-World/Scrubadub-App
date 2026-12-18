@@ -10,7 +10,7 @@ export function JobCreationModeSelector({ mode }: { mode: "standard" | "quick" }
       const active = mode === value;
       return <Link key={value} href={value === "standard" ? "/jobs/new" : "/jobs/quick"}
         aria-current={active ? "page" : undefined}
-        className={`inline-flex min-h-10 items-center justify-center rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${active ? "border-primary-600 bg-primary-600 text-white" : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"}`}>
+        className={`inline-flex min-h-11 items-center justify-center rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${active ? "border-primary-600 bg-primary-600 text-white" : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"}`}>
         {t(value === "standard" ? "quick.standardJob" : "quick.quickJob")}
       </Link>;
     })}
