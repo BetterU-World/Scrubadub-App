@@ -9,7 +9,7 @@ export const invoiceEmailState = v.union(v.literal("pending"), v.literal("provid
 export const invoiceEmailResponse = v.object({ attemptId: v.id("transactionalDocumentDeliveryAttempts"), status: invoiceEmailState, sentAt: v.union(v.number(), v.null()) });
 export const invoiceEmailPayloadValidator = v.object({
   recipientEmail: v.string(), clientName: v.string(), companyName: v.string(), replyTo: v.optional(v.string()),
-  relationshipId: v.id("clientRelationships"), clientUserId: v.id("clientUsers"),
+  relationshipId: v.id("clientRelationships"), clientUserId: v.optional(v.id("clientUsers")),
   invoice: v.object({ invoiceNumber: v.string(), title: v.string(), dueDate: v.string(), invoiceType: v.union(v.literal("job"), v.literal("commercial")),
     baseSubtotalCents: v.number(), addOnSubtotalCents: v.number(), subtotalCents: v.number(), taxCents: v.number(), totalCents: v.number(),
     addOnLineItems: v.array(v.object({ name: v.string(), quantity: v.optional(v.number()), unitLabel: v.optional(v.string()), lineTotalCents: v.number() })) }),
@@ -18,7 +18,7 @@ export class InvoiceEmailIneligible extends Error {}
 
 type Ctx = QueryCtx | MutationCtx;
 
-export async function invoiceEmailPayload(ctx: Ctx, companyId: Id<"companies">, invoiceId: Id<"invoices">) {
+export async function invoiceEmailPayload(ctx: Ctx, companyId: Id<"companies">, invoiceId: Id<"invoices">, guest = false) {
   const invoice = await ctx.db.get(invoiceId);
   if (!invoice || invoice.companyId !== companyId) throw new InvoiceEmailIneligible("Access denied");
   const type = assertInvoiceInvariant(invoice);
@@ -26,7 +26,7 @@ export async function invoiceEmailPayload(ctx: Ctx, companyId: Id<"companies">, 
   const relationship = invoice.clientRelationshipId ? await ctx.db.get(invoice.clientRelationshipId) : null;
   if (!relationship || relationship.companyId !== companyId) throw new InvoiceEmailIneligible("A linked client relationship is required");
   const client = relationship.clientUserId ? await ctx.db.get(relationship.clientUserId) : null;
-  if (relationship.status !== "active" || !client || client.status !== "active") throw new InvoiceEmailIneligible("Client portal access is required before emailing this invoice");
+  if (relationship.status !== "active" || (!(guest && type === "job") && (!client || client.status !== "active"))) throw new InvoiceEmailIneligible("Client portal access is required before emailing this invoice");
   const email = relationship.email?.trim();
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new InvoiceEmailIneligible("A valid client email is required");
   const company = await ctx.db.get(companyId);
@@ -44,7 +44,7 @@ export async function invoiceEmailPayload(ctx: Ctx, companyId: Id<"companies">, 
   const lines = type === "job" ? invoiceDisplayLines(invoice) : publicInvoiceAddOns(invoice.addOnLineItems);
   return { recipientEmail: email, clientName: invoice.billToSnapshot?.displayName ?? relationship.displayName,
     companyName: company.companyDisplayName ?? company.name ?? "Your Cleaning Company", replyTo,
-    relationshipId: relationship._id, clientUserId: client._id,
+    relationshipId: relationship._id, clientUserId: client?._id,
     invoice: { invoiceNumber: invoice.invoiceNumber, title: invoice.title, dueDate: invoice.dueDate!, invoiceType: type, ...totals,
       addOnLineItems: lines.map((line: { name: string; quantity?: number; unitLabel?: string; lineTotalCents: number }) =>
         ({ name: line.name, quantity: line.quantity, unitLabel: line.unitLabel, lineTotalCents: line.lineTotalCents })) } };

@@ -1,3 +1,4 @@
+import { stopGuestCheckout } from "../invoicePaymentInternal";
 import { requireJobFinancialSettlement } from "../lib/subscriptionOperations";
 import { mutation } from "../_generated/server";
 import { internal } from "../_generated/api";
@@ -446,5 +447,19 @@ export const voidInvoice = mutation({
     });
     const attempts = await ctx.db.query("invoicePaymentAttempts").withIndex("by_invoiceId", q => q.eq("invoiceId", args.invoiceId)).collect();
     if (attempts.some(a => a.status === "creating" || a.status === "open")) await ctx.scheduler.runAfter(0, (internal as any).invoiceActions.expireInvoiceCheckoutSessions, { invoiceId: args.invoiceId });
+  },
+});
+
+
+export const revokeGuestAccess = mutation({
+  args: { userId: v.id("users"), sessionToken: v.string(), invoiceId: v.id("invoices"),
+    expectedRevision: v.number(), expectedAttempt: v.id("transactionalDocumentDeliveryAttempts") },
+  handler: async (ctx, args) => {
+    const { invoice } = await getOwnedInvoice(ctx, args.sessionToken, args.userId, args.invoiceId);
+    if (invoice.invoiceType !== "job" || invoice.latestEmailAttemptId !== args.expectedAttempt ||
+        (invoice.guestRevision ?? 0) !== args.expectedRevision) throw Error("Refresh invoice");
+    await ctx.db.patch(args.invoiceId, { guestRevision: args.expectedRevision + 1, guestDeliveryId: undefined,
+      guestRevokedAt: Date.now(), guestRevokedBy: args.userId });
+    await stopGuestCheckout(ctx, args.invoiceId);
   },
 });

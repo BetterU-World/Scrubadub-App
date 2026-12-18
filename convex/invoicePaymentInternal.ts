@@ -1,3 +1,7 @@
+import { internal } from "./_generated/api";
+import type { MutationCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
+import { guestInvoice, guestEnabled } from "./lib/guestInvoice";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { v } from "convex/values";
 import { assertInvoiceInvariant, invoiceDisplayLines } from "./lib/invoiceModel";
@@ -5,14 +9,22 @@ import { calculateInvoiceTotals } from "./lib/invoiceAddOnLineItems";
 import { computeInvoicePlatformFee, validatePaymentEventAccount, resolvePaymentAttemptChargeModel } from "./lib/invoiceStripeContext";
 import { paymentNeedsAttention } from "./lib/invoicePaymentExperience";
 
-async function payable(ctx: any, invoiceId: any, clientUserId: any) {
+import { assertInvoicePaymentsEnabled } from "./lib/environment";
+
+async function payable(ctx: any, invoiceId: any, clientUserId: any, proofHash?: string) {
   const invoice = await ctx.db.get(invoiceId);
   if (!invoice || invoice.status !== "issued") throw new Error("Invoice is not payable");
   const type = assertInvoiceInvariant(invoice);
   const relationship = invoice.clientRelationshipId ? await ctx.db.get(invoice.clientRelationshipId) : null;
-  if (!relationship || relationship.status !== "active" || relationship.companyId !== invoice.companyId || relationship.clientUserId !== clientUserId) throw new Error("Access denied");
-  const client = await ctx.db.get(clientUserId);
-  if (!client || client.status !== "active") throw new Error("Client portal access required");
+  if (!relationship || relationship.status !== "active" || relationship.companyId !== invoice.companyId) throw new Error("Access denied");
+  if (proofHash) {
+    assertInvoicePaymentsEnabled();
+    if (clientUserId || (await guestInvoice(ctx, proofHash))._id !== invoiceId) throw Error("Unavailable");
+  } else {
+    if (!clientUserId || relationship.clientUserId !== clientUserId) throw new Error("Access denied");
+    const client = await ctx.db.get(clientUserId);
+    if (!client || client.status !== "active") throw new Error("Client portal access required");
+  }
   const attempts = await ctx.db.query("invoicePaymentAttempts").withIndex("by_invoiceId", (q: any) => q.eq("invoiceId", invoice._id)).collect();
   const exceptions = await ctx.db.query("invoicePaymentExceptions").withIndex("by_invoiceIdCandidate", (q: any) => q.eq("invoiceIdCandidate", String(invoice._id))).collect();
   if (paymentNeedsAttention(invoice, attempts, exceptions)) throw new Error("Payment requires review before another Checkout can be started");
@@ -25,9 +37,9 @@ async function payable(ctx: any, invoiceId: any, clientUserId: any) {
 }
 
 export const inspect = internalQuery({
-  args: { invoiceId: v.id("invoices"), clientUserId: v.id("clientUsers") },
+  args: { invoiceId: v.id("invoices"), clientUserId: v.optional(v.id("clientUsers")), proofHash: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    const { invoice, type, relationship, company } = await payable(ctx, args.invoiceId, args.clientUserId);
+    const { invoice, type, relationship, company } = await payable(ctx, args.invoiceId, args.clientUserId, args.proofHash);
     const attempts = await ctx.db.query("invoicePaymentAttempts").withIndex("by_invoiceId", q => q.eq("invoiceId", invoice._id)).collect();
     const active = attempts.find(a => a.status === "creating" || a.status === "open");
     return { invoiceId: invoice._id, invoiceNumber: invoice.invoiceNumber, invoiceType: type, companyId: invoice.companyId, clientRelationshipId: relationship._id, amountCents: invoice.totalCents, connectedStripeAccountId: company.stripeConnectAccountId, activeAttemptId: active?._id, activeSessionId: active?.stripeCheckoutSessionId };
@@ -35,18 +47,24 @@ export const inspect = internalQuery({
 });
 
 export const reserve = internalMutation({
-  args: { invoiceId: v.id("invoices"), clientUserId: v.id("clientUsers"), connectedStripeAccountId: v.string() },
+  args: { invoiceId: v.id("invoices"), clientUserId: v.optional(v.id("clientUsers")), proofHash: v.optional(v.string()), connectedStripeAccountId: v.string() },
   handler: async (ctx, args) => {
-    const { invoice, type, relationship, company } = await payable(ctx, args.invoiceId, args.clientUserId);
+    const { invoice, type, relationship, company } = await payable(ctx, args.invoiceId, args.clientUserId, args.proofHash);
     if (company.stripeConnectAccountId !== args.connectedStripeAccountId) throw new Error("Online payment account changed");
     const attempts = await ctx.db.query("invoicePaymentAttempts").withIndex("by_invoiceId", q => q.eq("invoiceId", invoice._id)).collect();
     const active = attempts.find(a => a.status === "creating" || a.status === "open");
     if (active) {
+      if (active.amountCents !== invoice.totalCents || active.companyId !== invoice.companyId || active.clientRelationshipId !== relationship._id || active.expirationRequested || (args.proofHash && !active.guestReturn) ||
+          (active.guestReturn && (active.guestAccessRevision !== (invoice.guestRevision ?? 0) ||
+           active.guestRecipientRevision !== (relationship.invoiceRecipientRevision ?? 0)))) throw Error("Previous payment requires review");
       if (active.chargeModel !== "direct" || active.connectedStripeAccountId !== args.connectedStripeAccountId) throw new Error("Previous payment requires reconciliation or expiration");
       return active._id;
     }
     const now = Date.now();
-    return await ctx.db.insert("invoicePaymentAttempts", { companyId: invoice.companyId, invoiceId: invoice._id, invoiceType: type, clientRelationshipId: relationship._id, amountCents: invoice.totalCents, currency: "usd", chargeModel: "direct", connectedStripeAccountId: args.connectedStripeAccountId, platformFeeCents: computeInvoicePlatformFee(invoice.totalCents), status: "creating", createdAt: now, updatedAt: now });
+    return await ctx.db.insert("invoicePaymentAttempts", {
+      ...(type === "job" && guestEnabled() ? { guestReturn: true, guestAccessRevision: invoice.guestRevision ?? 0,
+        guestRecipientRevision: relationship.invoiceRecipientRevision ?? 0 } : {}),
+      companyId: invoice.companyId, invoiceId: invoice._id, invoiceType: type, clientRelationshipId: relationship._id, amountCents: invoice.totalCents, currency: "usd", chargeModel: "direct", connectedStripeAccountId: args.connectedStripeAccountId, platformFeeCents: computeInvoicePlatformFee(invoice.totalCents), status: "creating", createdAt: now, updatedAt: now });
   },
 });
 
@@ -68,7 +86,14 @@ export const opened = internalMutation({
     const attempt = await ctx.db.get(args.attemptId);
     if (!attempt || !["creating", "open"].includes(attempt.status)) throw new Error("Payment attempt is no longer open");
     if (attempt.stripeCheckoutSessionId && attempt.stripeCheckoutSessionId !== args.sessionId) throw new Error("Checkout session mismatch");
-    await ctx.db.patch(args.attemptId, { status: "open", stripeCheckoutSessionId: args.sessionId, stripeCheckoutUrl: args.url, updatedAt: Date.now() });
+    await ctx.db.patch(args.attemptId, { status: "open", stripeCheckoutSessionId: args.sessionId,
+      stripeCheckoutUrl: attempt.guestReturn ? undefined : args.url, updatedAt: Date.now() });
+    const invoice = await ctx.db.get(attempt.invoiceId);
+    const relationship = await ctx.db.get(attempt.clientRelationshipId);
+    const invalidated = attempt.guestReturn && (attempt.guestAccessRevision !== (invoice?.guestRevision ?? 0) ||
+      attempt.guestRecipientRevision !== (relationship?.invoiceRecipientRevision ?? 0));
+    if (attempt.expirationRequested || invoice?.status !== "issued" || invalidated) await ctx.scheduler.runAfter(0, internal.invoiceActions.expireInvoiceCheckoutSessions,
+      { invoiceId: attempt.invoiceId, attemptId: attempt._id });
   },
 });
 
@@ -145,5 +170,40 @@ export const applySuccess = internalMutation({
     await ctx.db.patch(attempt._id, { status: "paid", stripePaymentIntentId: args.paymentIntentId, completedAt: now, updatedAt: now });
     await ctx.db.patch(invoice!._id, { status: "paid", paymentSource: "online", canonicalPaymentAttemptId: attempt._id, stripeCheckoutSessionId: args.sessionId, stripePaymentIntentId: args.paymentIntentId, paidAt: now, updatedAt: now });
     return "paid";
+  },
+});
+
+export async function stopGuestCheckout(ctx: MutationCtx, invoiceId: Id<"invoices">, beforeRevision?: number) {
+  const attempts = await ctx.db.query("invoicePaymentAttempts").withIndex("by_invoiceId", q => q.eq("invoiceId", invoiceId)).collect();
+  for (const attempt of attempts) {
+    if (!attempt.guestReturn || !["creating", "open"].includes(attempt.status) ||
+        (beforeRevision !== undefined && (attempt.guestRecipientRevision ?? 0) >= beforeRevision)) continue;
+    await ctx.db.patch(attempt._id, { expirationRequested: true });
+    await ctx.scheduler.runAfter(0, internal.invoiceActions.expireInvoiceCheckoutSessions, { invoiceId, attemptId: attempt._id });
+  }
+}
+
+export const invalidateRecipient = internalMutation({
+  args: { companyId: v.id("companies"), relationshipId: v.id("clientRelationships"), revision: v.number(), cursor: v.union(v.string(), v.null()) },
+  handler: async (ctx, args) => {
+    const page = await ctx.db.query("invoices").withIndex("by_companyId_clientRelationshipId_updatedAt", q =>
+      q.eq("companyId", args.companyId).eq("clientRelationshipId", args.relationshipId)).paginate({ cursor: args.cursor, numItems: 25 });
+    for (const invoice of page.page) {
+      if (invoice.invoiceType === "job" && invoice.status === "issued") await stopGuestCheckout(ctx, invoice._id, args.revision);
+    }
+    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.invoicePaymentInternal.invalidateRecipient, { ...args, cursor: page.continueCursor });
+  },
+});
+
+export const verifyRelease = internalQuery({
+  args: { attemptId: v.id("invoicePaymentAttempts"), clientUserId: v.optional(v.id("clientUsers")), proofHash: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const attempt = await ctx.db.get(args.attemptId);
+    if (!attempt || attempt.status !== "open" || attempt.expirationRequested) throw Error("Unavailable");
+    const { invoice, relationship, company } = await payable(ctx, attempt.invoiceId, args.clientUserId, args.proofHash);
+    if (invoice.totalCents !== attempt.amountCents || relationship._id !== attempt.clientRelationshipId ||
+        company.stripeConnectAccountId !== attempt.connectedStripeAccountId || (args.proofHash && !company.stripeConnectModernReady) ||
+        (attempt.guestReturn && (attempt.guestAccessRevision !== (invoice.guestRevision ?? 0) ||
+        attempt.guestRecipientRevision !== (relationship.invoiceRecipientRevision ?? 0)))) throw Error("Unavailable");
   },
 });

@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { accessExpiry } from "../guestInvoice";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { convexTest } from "convex-test";
 import schema from "../../schema";
 import { api, internal } from "../../_generated/api";
@@ -116,5 +117,226 @@ describe("residential single-job invoices", () => {
     await s.t.mutation(api.mutations.invoices.markPaid, { ...s.managerAuth, invoiceId: id });
     expect((await s.t.run(ctx => ctx.db.get(id)))?.status).toBe("paid");
     await expect(s.t.mutation(api.mutations.invoices.voidInvoice, { ...s.managerAuth, invoiceId: id })).rejects.toThrow("Paid invoices cannot be voided");
+  });
+});
+
+
+const { sendMail, checkout, retrieve, readiness, expire } = vi.hoisted(() => ({
+  sendMail: vi.fn(), checkout: vi.fn(), retrieve: vi.fn(), readiness: vi.fn(), expire: vi.fn(),
+}));
+vi.mock("resend", () => ({ Resend: class { emails = { send: sendMail }; } }));
+vi.mock("../stripe", async original => ({
+  ...await original<typeof import("../stripe")>(),
+  getStripeClientOrNull: () => ({ checkout: { sessions: { create: checkout, retrieve, expire } } }),
+}));
+vi.mock("../companyStripeMerchant", () => ({ retrieveCompanyMerchantReadiness: readiness }));
+
+describe("guest invoice access", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.stubEnv("APP_URL", "https://scrub.example.test");
+    vi.stubEnv("SCRUB_GUEST_INVOICES", "true");
+    vi.stubEnv("SCRUB_DISABLE_EXTERNAL_SIDE_EFFECTS", "false");
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_synthetic");
+    vi.stubEnv("RESEND_API_KEY", "test-key");
+    vi.stubEnv("RESEND_FROM_EMAIL", "mail@example.test");
+    sendMail.mockReset().mockResolvedValue({ data: { id: "49a3999c-0ce1-4ea6-ab68-afcd6dc2e794" }, error: null });
+    readiness.mockReset().mockResolvedValue({ account: { id: "acct_test" }, ready: true,
+      snapshot: { modernReady: true, chargesEnabled: true, payoutsEnabled: true, detailsSubmitted: true, requirementsDue: false } });
+    const session = { id: "cs_test", status: "open", url: "https://checkout.stripe.com/test" };
+    checkout.mockReset().mockResolvedValue(session);
+    retrieve.mockReset().mockResolvedValue(session);
+    expire.mockReset().mockResolvedValue({ ...session, status: "expired" });
+  });
+  afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllEnvs(); });
+
+  it("clamps to 14–60 days and includes the full seventh day after the UTC due date", () => {
+    const now = Date.parse("2030-01-01T12:00:00Z");
+    expect(accessExpiry(now)).toBe(now + 14 * 86400000);
+    expect(accessExpiry(now, "2030-01-02")).toBe(accessExpiry(now));
+    expect(accessExpiry(now, "2030-01-31")).toBe(Date.parse("2030-02-08T00:00:00Z"));
+    expect(accessExpiry(now, "2031-01-01")).toBe(now + 60 * 86400000);
+  });
+
+  async function fixture(portal = false) {
+    const s = await setup();
+    const invoiceId = await s.t.mutation(api.mutations.invoices.createFromJob, { ...s.ownerAuth, jobId: s.job });
+    await s.t.mutation(api.mutations.invoices.markIssued, { ...s.ownerAuth, invoiceId });
+    if (!portal) await s.t.run(ctx => ctx.db.patch(s.relationship, { clientUserId: undefined }));
+    const send = (extra = {}) => s.t.action(api.invoiceActions.sendInvoice, { ...s.managerAuth, invoiceId,
+      confirmedRecipient: "home-client@test.dev", confirmedRevision: 0, requestKey: "guest-initial-0001", ...extra });
+    const post = (op: string, token: string) => s.t.fetch("/invoice-access", {
+      method: "POST", headers: { origin: "https://scrub.example.test", "content-type": "text/plain" }, body: op + ":" + token,
+    });
+    const link = () => sendMail.mock.calls[sendMail.mock.calls.length - 1][0].html.match(/invoice\.html#([0-9a-f]{64})/)[1];
+    const enable = () => s.t.run(ctx => ctx.db.patch(s.company, {
+      stripeConnectAccountId: "acct_test", stripeConnectArchitecture: "merchant_direct_v2", stripeConnectModernReady: true,
+    }));
+    return { ...s, invoiceId, send, post, link, enable };
+  }
+
+  it("sends without a portal or Stripe, skips duplicate dispatch and exposes only the invoice projection", async () => {
+    const s = await fixture();
+    await expect(s.send({ ...s.viewerAuth })).rejects.toThrow();
+    await expect(s.send({ confirmedRecipient: "wrong@example.test" })).rejects.toThrow();
+    const sent = await s.send();
+    expect(sent.status).toBe("provider_accepted");
+    expect(await s.send()).toEqual(sent);
+    expect(sendMail).toHaveBeenCalledTimes(1);
+    expect((await s.post("open", "0".repeat(64))).status).toBe(403);
+    const { invoice, proof } = await (await s.post("open", s.link())).json();
+    expect(invoice).toMatchObject({ total: 17500, pay: false, state: "payable" });
+    expect(JSON.stringify(invoice)).not.toMatch(/1 Main|Original Home|home-client|clientRelationship|companyId|consent|jobId/);
+    expect((await s.post("open", s.link())).status).toBe(200);
+    expect((await s.post("pay", proof)).status).toBe(409);
+    expect(checkout).not.toHaveBeenCalled();
+    expect((await s.t.run(ctx => ctx.db.get(s.relationship)))?.clientUserId).toBeUndefined();
+    expect(JSON.stringify(await s.t.run(ctx => ctx.db.get(sent.attemptId)))).not.toContain(s.link());
+    await s.t.run(ctx => ctx.db.patch(sent.attemptId, { guestExpiresAt: Date.now() }));
+    expect((await s.post("read", proof)).status).toBe(403);
+  });
+
+  it.each(["failed", "unknown", "provider_accepted"])("rotates only on accepted replacement (%s)", async outcome => {
+    const s = await fixture();
+    const first = await s.send();
+    const old = s.link();
+    if (outcome === "unknown") sendMail.mockRejectedValueOnce(Error("network"));
+    if (outcome === "failed") sendMail.mockResolvedValueOnce({ data: null, error: { name: "validation_error", statusCode: 422 } });
+    const replacement = await s.send({ resend: true, previousAttemptId: first.attemptId, requestKey: "replacement-key-01" });
+    expect(replacement.status).toBe(outcome);
+    expect((await s.post("open", old)).status).toBe(outcome === "provider_accepted" ? 403 : 200);
+    expect((await s.post("open", s.link())).status).toBe(outcome === "provider_accepted" ? 200 : 403);
+  });
+
+  it("blocks stale recipients at dispatch, after change and after archival", async () => {
+    const s = await fixture();
+    const sent = await s.send();
+    const pending = await s.t.mutation(internal.invoiceDeliveryInternal.prepareEmail, {
+      ...s.ownerAuth, invoiceId: s.invoiceId, guestHash: "new", confirmedRecipient: "home-client@test.dev",
+      confirmedRevision: 0, requestKey: "pending-request-123", resend: true, previousAttemptId: sent.attemptId,
+    });
+    const update = (email: string, status: "active" | "archived") => s.t.mutation(api.mutations.clientRelationships.update,
+      { ...s.ownerAuth, relationshipId: s.relationship, displayName: "Client", clientType: "residential", email, status });
+    await update("changed@test.dev", "active");
+    expect(await s.t.mutation(internal.invoiceDeliveryInternal.authorizeDispatch, { ...s.ownerAuth, attemptId: pending.response.attemptId })).toBeNull();
+    await update("home-client@test.dev", "active");
+    expect((await s.post("open", s.link())).status).toBe(403);
+    await update("home-client@test.dev", "archived");
+    expect((await s.post("open", s.link())).status).toBe(403);
+  });
+
+  it("shares a canonical attempt with the portal and waits for payment evidence", async () => {
+    const s = await fixture(true);
+    await s.enable();
+    await s.send();
+    const { proof } = await (await s.post("open", s.link())).json();
+    const payment = await s.post("pay", proof);
+    expect(payment.status).toBe(200);
+    expect((await s.post("pay", proof)).status).toBe(200);
+    await s.t.action(api.invoiceActions.createInvoiceCheckout, { ...s.clientAuth, invoiceId: s.invoiceId });
+    expect(checkout).toHaveBeenCalledTimes(1);
+    const [params] = checkout.mock.calls[0];
+    expect(params.success_url).toBe("https://scrub.example.test/invoice.html?invoice_payment=processing");
+    expect(JSON.stringify(params)).not.toContain(s.link());
+    expect(JSON.stringify(params)).not.toContain(proof);
+    const read = async () => (await (await s.post("read", proof)).json()).invoice;
+    expect((await read()).state).toBe("processing");
+    const facts = { attemptId: params.metadata.invoicePaymentAttemptId, sessionId: "cs_test", paymentIntentId: "pi_test",
+      amountCents: 17500, currency: "usd", destination: "", feeCents: 200, eventAccount: "acct_test", eventSource: "connect",
+      invoiceIdMetadata: s.invoiceId, companyIdMetadata: s.company };
+    expect(await s.t.mutation(internal.invoicePaymentInternal.applySuccess, facts)).toBe("paid");
+    expect(await s.t.mutation(internal.invoicePaymentInternal.applySuccess, facts)).toBe("already_paid");
+    expect((await read()).state).toBe("paid");
+    expect((await s.post("pay", proof)).status).toBe(409);
+  });
+
+  it("limits public attempts, rejects cross-tenant credentials and keeps pending invites separate", async () => {
+    const s = await fixture();
+    await s.t.run(ctx => ctx.db.patch(s.relationship, { pendingInviteClientUserId: s.client }));
+    await s.send();
+    const { proof } = await (await s.post("open", s.link())).json();
+    const session = await s.t.run(ctx => ctx.db.query("guestInvoiceSessions").first());
+    expect(session?.proofHash).not.toBe(proof);
+    const foreign = await s.t.run(async ctx => {
+      const { _id, _creationTime, ...fields } = (await ctx.db.get(s.invoiceId))!;
+      return ctx.db.insert("invoices", { ...fields, companyId: s.otherCompany });
+    });
+    await expect(s.t.query(internal.invoicePaymentInternal.inspect, {
+      invoiceId: foreign, proofHash: session!.proofHash,
+    })).rejects.toThrow();
+    expect((await s.t.run(ctx => ctx.db.get(s.relationship)))?.pendingInviteClientUserId).toBe(s.client);
+    await s.t.run(ctx => ctx.db.patch(session!._id, { expiresAt: Date.now() }));
+    expect((await s.post("read", proof)).status).toBe(403);
+    const key = await s.t.run(ctx => ctx.db.query("rateLimits").withIndex("by_key", q => q.eq("key", "invoice-access:global")).first());
+    await s.t.run(ctx => ctx.db.patch(key!._id, { count: 2400, windowStartMs: Date.now() }));
+    expect((await s.post("open", s.link())).status).toBe(403);
+  });
+
+  it("does not issue guest access for missing email, invalid email, disabled rollout or invalid merchant state", async () => {
+    const s = await fixture();
+    for (const email of [undefined, "not-an-address"]) {
+      await s.t.run(ctx => ctx.db.patch(s.relationship, { email }));
+      await expect(s.send()).rejects.toThrow();
+    }
+    await s.t.run(ctx => ctx.db.patch(s.relationship, { email: "home-client@test.dev" }));
+    vi.stubEnv("SCRUB_GUEST_INVOICES", "false");
+    await expect(s.send()).rejects.toThrow();
+    vi.stubEnv("SCRUB_GUEST_INVOICES", "true");
+    await s.enable();
+    await s.send();
+    const { proof } = await (await s.post("open", s.link())).json();
+    vi.stubEnv("SCRUB_DISABLE_EXTERNAL_SIDE_EFFECTS", "true");
+    expect((await s.post("pay", proof)).status).toBe(409);
+    vi.stubEnv("SCRUB_DISABLE_EXTERNAL_SIDE_EFFECTS", "false");
+    readiness.mockResolvedValueOnce({ ready: false, account: { id: "acct_test" }, snapshot: {
+      modernReady: false, chargesEnabled: false, payoutsEnabled: false, requirementsDue: true, detailsSubmitted: false,
+    } });
+    expect((await s.post("pay", proof)).status).toBe(409);
+    expect(checkout).not.toHaveBeenCalled();
+    expect((await s.post("read", proof)).status).toBe(200);
+  });
+
+  it("converges concurrent guest and portal reservations and fails closed on unconfirmed expiry", async () => {
+    const s = await fixture(true);
+    await s.enable();
+    const sent = await s.send();
+    await s.post("open", s.link());
+    const { proofHash } = (await s.t.run(ctx => ctx.db.query("guestInvoiceSessions").first()))!;
+    const args = { invoiceId: s.invoiceId, connectedStripeAccountId: "acct_test" };
+    const ids = await Promise.all([{ proofHash }, { clientUserId: s.client }, { proofHash }].map(auth =>
+      s.t.mutation(internal.invoicePaymentInternal.reserve, { ...args, ...auth })));
+    expect(new Set(ids).size).toBe(1);
+    await s.t.mutation(internal.invoicePaymentInternal.opened, { attemptId: ids[0], sessionId: "cs_test", url: "https://checkout.stripe.com/test" });
+    const revoke = { invoiceId: s.invoiceId, expectedRevision: 0, expectedAttempt: sent.attemptId };
+    await expect(s.t.mutation(api.mutations.invoices.revokeGuestAccess, { ...s.viewerAuth, ...revoke })).rejects.toThrow();
+    await s.t.mutation(api.mutations.invoices.revokeGuestAccess, { ...s.ownerAuth, ...revoke });
+    expire.mockRejectedValueOnce(Error("timeout"));
+    await s.t.action(internal.invoiceActions.expireInvoiceCheckoutSessions, { invoiceId: s.invoiceId });
+    expect((await s.t.run(ctx => ctx.db.get(ids[0])))?.status).toBe("open");
+    await s.t.action(internal.invoiceActions.expireInvoiceCheckoutSessions, { invoiceId: s.invoiceId });
+    expect((await s.t.run(ctx => ctx.db.get(ids[0])))?.status).toBe("expired");
+  });
+
+  it.each(["void", "outside", "revoke", "recipient"])("withholds the session URL during %s and preserves late payment evidence", async kind => {
+    const s = await fixture();
+    await s.enable();
+    const sent = await s.send();
+    const { proof } = await (await s.post("open", s.link())).json();
+    checkout.mockImplementationOnce(async () => {
+      const args = { ...s.ownerAuth, invoiceId: s.invoiceId };
+      if (kind === "void") await s.t.mutation(api.mutations.invoices.voidInvoice, args);
+      else if (kind === "outside") await s.t.mutation(api.mutations.invoices.markPaid, args);
+      else if (kind === "recipient") await s.t.mutation(api.mutations.clientRelationships.update, { ...s.ownerAuth,
+        relationshipId: s.relationship, displayName: "Client", email: "change@example.test", clientType: "residential", status: "active" });
+      else await s.t.mutation(api.mutations.invoices.revokeGuestAccess, { ...args, expectedRevision: 0, expectedAttempt: sent.attemptId });
+      return { id: "cs_test", url: "https://checkout.stripe.com/test" };
+    });
+    expect((await s.post("pay", proof)).status).not.toBe(200);
+    expect(checkout).toHaveBeenCalledTimes(1);
+    expect((await s.post("read", proof)).status).toBe(kind === "outside" ? 200 : 403);
+    const facts = { attemptId: checkout.mock.calls[0][0].metadata.invoicePaymentAttemptId, sessionId: "cs_test",
+      paymentIntentId: "pi_test", amountCents: 17500, currency: "usd", destination: "", feeCents: 200,
+      eventAccount: "acct_test", eventSource: "connect", invoiceIdMetadata: s.invoiceId, companyIdMetadata: s.company };
+    expect(await s.t.mutation(internal.invoicePaymentInternal.applySuccess, facts)).toBe(kind === "revoke" || kind === "recipient" ? "paid" : "reconciliation_required");
   });
 });

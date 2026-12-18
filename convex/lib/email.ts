@@ -357,6 +357,20 @@ export type InvoiceEmailArgs = {
 };
 
 export function renderInvoiceEmail(args: InvoiceEmailArgs) {
+  if (args.invoice.invoiceType === "job" && args.viewUrl.includes("/invoice.html#")) {
+    const total = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(args.invoice.totalCents / 100);
+    const subject = `${cleanHeaderValue(args.companyName)} · Invoice / Factura ${cleanHeaderValue(args.invoice.invoiceNumber)}`;
+    const due = `Total: ${total} USD · Due / Vence: ${args.invoice.dueDate}`;
+    const privacy = "This private link opens one invoice without a login. Please do not forward it.";
+    const spanish = "Este enlace privado abre una factura sin iniciar sesión. No lo reenvíes.";
+    return {
+      subject,
+      text: [subject, due, privacy, spanish, args.viewUrl].join("\n"),
+      html: `<div style="font-family:Arial,sans-serif;max-width:540px;margin:auto;color:#162e32"><h2>${escapeHtml(subject)}</h2><p>${escapeHtml(due)}</p>
+        <p style="margin:28px 0"><a href="${escapeHtml(args.viewUrl)}" style="background:#056956;color:white;padding:14px;border-radius:10px;text-decoration:none">View invoice / Ver factura</a></p>
+        <p>${privacy}</p><p lang="es">${spanish}</p><small>Powered by SCRUB</small></div>`,
+    };
+  }
   const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
   const lines = args.invoice.addOnLineItems.map((line) => detailRow(line.name, `${line.quantity ? `${line.quantity} ${line.unitLabel ?? "units"} · ` : ""}${money(line.lineTotalCents)}`)).join("");
   return { subject: `Invoice ${args.invoice.invoiceNumber} from ${args.companyName}`, html: `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;padding:24px"><h1>${escapeHtml(args.invoice.title)}</h1><p>Hello ${escapeHtml(args.clientName)},</p><p>${escapeHtml(args.companyName)} sent invoice ${escapeHtml(args.invoice.invoiceNumber)}, due ${escapeHtml(args.invoice.dueDate)}.</p><table style="width:100%;border-collapse:collapse">${detailRow("Base service", money(args.invoice.baseSubtotalCents))}${lines}${detailRow("Add-on subtotal", money(args.invoice.addOnSubtotalCents))}${detailRow("Total", money(args.invoice.totalCents))}</table><p style="margin:24px 0"><a href="${escapeHtml(args.viewUrl)}" style="background:#111827;color:#fff;padding:12px 20px;border-radius:7px;text-decoration:none">${args.invoice.invoiceType === "job" ? "View invoice" : "View and pay invoice"}</a></p></div>`, text: `Invoice ${args.invoice.invoiceNumber}\nBase service: ${money(args.invoice.baseSubtotalCents)}\nAdd-ons: ${money(args.invoice.addOnSubtotalCents)}\nTotal: ${money(args.invoice.totalCents)}\n${args.viewUrl}` };

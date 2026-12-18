@@ -896,6 +896,7 @@ export default defineSchema({
     .index("by_status", ["status"]),
 
   clientRelationships: defineTable({
+    invoiceRecipientRevision: v.optional(v.number()),
     companyId: v.id("companies"),
     clientUserId: v.optional(v.id("clientUsers")),
     displayName: v.string(),
@@ -1865,7 +1866,17 @@ export default defineSchema({
     .index("by_proposal", ["proposalId", "issueNumber"])
     .index("by_tokenHash", ["tokenHash"]),
 
+  guestInvoiceSessions: defineTable({
+    proofHash: v.string(),
+    deliveryId: v.id("transactionalDocumentDeliveryAttempts"),
+    expiresAt: v.number(),
+  }).index("by_proof", ["proofHash"]),
+
   transactionalDocumentDeliveryAttempts: defineTable({
+    guestHash: v.optional(v.string()),
+    recipientRevision: v.optional(v.number()),
+    accessRevision: v.optional(v.number()),
+    guestExpiresAt: v.optional(v.number()),
     companyId: v.id("companies"),
     documentKind: v.union(v.literal("proposal"), v.literal("service_agreement"), v.literal("invoice")),
     documentId: v.string(),
@@ -1884,6 +1895,7 @@ export default defineSchema({
     errorCategory: v.optional(v.string()),
     providerMessageId: v.optional(v.string()),
   })
+    .index("by_guest_hash", ["guestHash"])
     .index("by_document", ["documentKind", "documentId", "attemptedAt"])
     .index("by_document_request", ["documentKind", "documentId", "requestKey"]),
 
@@ -2303,6 +2315,10 @@ export default defineSchema({
     .index("by_company", ["companyId"]),
 
   invoices: defineTable({
+    guestDeliveryId: v.optional(v.id("transactionalDocumentDeliveryAttempts")),
+    guestRevision: v.optional(v.number()),
+    guestRevokedAt: v.optional(v.number()),
+    guestRevokedBy: v.optional(v.id("users")),
     companyId: v.id("companies"),
     invoiceType: v.optional(v.union(v.literal("commercial"), v.literal("job"))),
     clientRelationshipId: v.optional(v.id("clientRelationships")),
@@ -2386,6 +2402,10 @@ export default defineSchema({
     .index("by_status", ["status"]),
 
   invoicePaymentAttempts: defineTable({
+    guestReturn: v.optional(v.boolean()),
+    guestAccessRevision: v.optional(v.number()),
+    guestRecipientRevision: v.optional(v.number()),
+    expirationRequested: v.optional(v.boolean()),
     companyId: v.id("companies"), invoiceId: v.id("invoices"), invoiceType: v.union(v.literal("commercial"), v.literal("job")),
     clientRelationshipId: v.id("clientRelationships"), amountCents: v.number(), currency: v.literal("usd"),
     chargeModel: v.optional(v.union(v.literal("destination"), v.literal("direct"))),
