@@ -1,3 +1,8 @@
+import type { Id } from "./_generated/dataModel";
+import { deliverMicrositeImage } from "./micrositeMediaHttp";
+import { deliverPublicResource, readInspectionFile } from "./micrositeResourcesHttp";
+import { requireAppUrl } from "./lib/environment";
+import { guestEnabled } from "./lib/guestInvoice";
 import { invitationEvents, invitationUnsubscribe } from "./reviewInvitationHttp";
 import { bestEffortFounder } from "./lib/founderLaunch";
 import { stripeLifecycleSnapshot, stripeCancellationFeedbackChanged } from "./lib/stripeLifecycleSnapshot";
@@ -11,9 +16,6 @@ import { httpRouter } from "convex/server";
 import { httpAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { areExternalSideEffectsDisabled, requireStripeSecretKey } from "./lib/environment";
-import type { Id } from "./_generated/dataModel";
-import { deliverMicrositeImage } from "./micrositeMediaHttp";
-import { deliverPublicResource, readInspectionFile } from "./micrositeResourcesHttp";
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -520,6 +522,53 @@ http.route({
   path: "/stripe/webhook",
   method: "POST",
   handler: stripeWebhook,
+});
+
+
+// Only hashes cross the Convex function boundary. Never put credentials in a path or query.
+const hexBytes = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+async function credentialHash(value: string) {
+  if (!process.env.TOKEN_PEPPER) throw Error("Unavailable");
+  return hexBytes(new Uint8Array(await crypto.subtle.digest("SHA-256",
+    new TextEncoder().encode(value + process.env.TOKEN_PEPPER))));
+}
+
+http.route({
+  path: "/invoice-access", method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const origin = new URL(requireAppUrl()).origin;
+    const headers = { "Access-Control-Allow-Origin": origin, "Cache-Control": "private, no-store",
+      "Content-Type": "application/json", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" };
+    const denied = () => new Response("{}", { status: 403, headers });
+    if (!guestEnabled() || request.headers.get("origin") !== origin ||
+        !request.headers.get("content-type")?.startsWith("text/plain") ||
+        Number(request.headers.get("content-length")) > 256) return denied();
+    try {
+      const source = request.headers.get("x-forwarded-for")?.split(",").pop()?.trim() || "unknown";
+      const enforce = (key: string, limit: number) => ctx.runMutation(internal.rateLimitInternal.enforce,
+        { key: "invoice-access:" + key, limit, windowMs: 60000 });
+      await enforce("global", 2400);
+      await enforce(await credentialHash("source:" + source), 100);
+      const match = /^(open|read|pay):([a-f0-9]{64})$/.exec(await request.text());
+      if (!match) return denied();
+      const [, operation, token] = match;
+      if (operation === "open") {
+        const guestHash = await credentialHash(token);
+        const proof = hexBytes(crypto.getRandomValues(new Uint8Array(32)));
+        const invoice = await ctx.runMutation(internal.invoiceDeliveryInternal.exchangeGuest,
+          { guestHash, proofHash: await credentialHash("tab:" + proof) });
+        return new Response(JSON.stringify({ proof, invoice }), { headers });
+      }
+      const proofHash = await credentialHash("tab:" + token);
+      const invoice = await ctx.runQuery(internal.invoiceDeliveryInternal.readGuest, { proofHash });
+      if (operation === "read") return new Response(JSON.stringify({ invoice }), { headers });
+      if (!invoice.pay) return new Response("{}", { status: 409, headers });
+      try {
+        const checkout = await ctx.runAction(internal.invoiceActions.guestCheckout, { proofHash });
+        return new Response(JSON.stringify(checkout), { headers });
+      } catch { return new Response("{}", { status: 409, headers }); }
+    } catch { return denied(); }
+  }),
 });
 
 export default http;

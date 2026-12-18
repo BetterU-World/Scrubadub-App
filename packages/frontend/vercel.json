@@ -2,6 +2,7 @@
   "trailingSlash": false,
   "git": {
     "deploymentEnabled": {
+      "codex/guest-residential-invoices": false,
       "codex/review-invitation-pilot-boundary": false,
       "codex/testimonials-builder-ux": false,
       "codex/connect-testimonials": false,
@@ -66,7 +67,7 @@
     { "source": "/house-cleaning-business-software", "destination": "/_public-html/house-cleaning-business-software.html" },
     { "source": "/([^/.]+)/cleaner", "destination": "/api/mini-site?slug=$1&subpage=cleaner" },
     { "source": "/([^/.]+)", "destination": "/api/mini-site?slug=$1" },
-    { "source": "/((?!robots\\.txt|sitemap\\.xml|favicon\\.ico|favicon\\.svg|site\\.webmanifest|manifest\\.json|assets/.*|_public-html/.*|index\\.html|app-shell\\.html).+)", "destination": "/app-shell.html" }
+    { "source": "/((?!invoice\\.html$|robots\\.txt|sitemap\\.xml|favicon\\.ico|favicon\\.svg|site\\.webmanifest|manifest\\.json|assets/.*|_public-html/.*|index\\.html|app-shell\\.html).+)", "destination": "/app-shell.html" }
   ],
   "headers": [
     { "source": "/((?!c/testimonials-embed/[a-f0-9]{40}$).*)", "headers": [{ "key": "X-Frame-Options", "value": "DENY" }] },
@@ -97,6 +98,12 @@
 
       ]
     },
+    { "source": "/invoice.html", "headers": [
+      { "key": "Cache-Control", "value": "private, no-store" },
+      { "key": "Referrer-Policy", "value": "no-referrer" },
+      { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" },
+      { "key": "Content-Security-Policy", "value": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://*.convex.site; base-uri 'none'; frame-ancestors 'none'; form-action 'none'" }
+    ] },
     { "source": "/c/testimonials-embed/([a-f0-9]{40})", "headers": [{ "key": "Cache-Control", "value": "no-store" }, { "key": "Referrer-Policy", "value": "no-referrer" }] }
   ]
 }

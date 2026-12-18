@@ -1,3 +1,4 @@
+import { accessExpiry, authorizeDelivery, guestEnabled, guestInvoice, guestProjection, matchesDelivery, normalizeRecipient } from "./lib/guestInvoice";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { v } from "convex/values";
 import { calculateInvoiceTotals } from "./lib/invoiceAddOnLineItems";
@@ -51,7 +52,8 @@ const actorArgs = { userId: v.id("users"), sessionToken: v.string() };
 const attemptId = v.id("transactionalDocumentDeliveryAttempts");
 
 export const prepareEmail = internalMutation({
-  args: { ...actorArgs, invoiceId: v.id("invoices"), requestKey: v.optional(v.string()),
+  args: { ...actorArgs, invoiceId: v.id("invoices"), guestHash: v.optional(v.string()),
+    confirmedRecipient: v.optional(v.string()), confirmedRevision: v.optional(v.number()), requestKey: v.optional(v.string()),
     resend: v.optional(v.boolean()), previousAttemptId: v.optional(attemptId) },
   returns: v.object({ claimed: v.boolean(), response: invoiceEmailResponse }),
   handler: async (ctx, args) => {
@@ -84,10 +86,16 @@ export const prepareEmail = internalMutation({
     if (latest && args.previousAttemptId !== latest._id) throw new Error("Email state changed. Review it before sending another email.");
     if (!latest && args.previousAttemptId) throw new Error("Email state changed. Review it before sending another email.");
     if (!latest && invoice.sentAt && !args.resend) throw new Error("Legacy email history is unverified. Confirm a deliberate resend.");
-    const payload = await invoiceEmailPayload(ctx, actor.companyId, invoice._id);
+    const payload = await invoiceEmailPayload(ctx, actor.companyId, invoice._id, !!args.guestHash);
+    const relationship = await ctx.db.get(payload.relationshipId);
+    if (args.guestHash && (!guestEnabled() || payload.invoice.invoiceType !== "job" ||
+        args.confirmedRecipient !== normalizeRecipient(payload.recipientEmail) ||
+        args.confirmedRevision !== (relationship?.invoiceRecipientRevision ?? 0))) throw Error("Refresh invoice recipient");
     const now = Date.now();
     const id = await ctx.db.insert("transactionalDocumentDeliveryAttempts", { companyId: actor.companyId,
       documentKind: "invoice", documentId: String(invoice._id), issueId: String(invoice._id), channel: "email",
+      ...(args.guestHash ? { guestHash: args.guestHash, recipientEmail: args.confirmedRecipient,
+        recipientRevision: args.confirmedRevision, accessRevision: invoice.guestRevision ?? 0 } : {}),
       requestKey, actorUserId: actor._id, relationshipId: payload.relationshipId, clientUserId: payload.clientUserId,
       attemptedAt: now, result: "pending", claimExpiresAt: now + INVOICE_EMAIL_CLAIM_MS });
     await ctx.db.patch(invoice._id, { latestEmailAttemptId: id });
@@ -110,7 +118,9 @@ export const authorizeDispatch = internalMutation({
       const id = ctx.db.normalizeId("invoices", attempt.documentId);
       const invoice = id ? await ctx.db.get(id) : null;
       if (!invoice || invoice.latestEmailAttemptId !== attempt._id) return null;
-      const payload = await invoiceEmailPayload(ctx, actor.companyId, invoice._id);
+      if (attempt.guestHash && (!guestEnabled() || !attempt.relationshipId ||
+          !matchesDelivery(invoice, await ctx.db.get(attempt.relationshipId), attempt))) return null;
+      const payload = await invoiceEmailPayload(ctx, actor.companyId, invoice._id, !!attempt.guestHash);
       if (payload.relationshipId !== attempt.relationshipId || payload.clientUserId !== attempt.clientUserId) return null;
       await ctx.db.patch(attempt._id, { sendStartedAt: Date.now() });
       return payload;
@@ -143,7 +153,14 @@ export const finishEmail = internalMutation({
     // Preserve financial status, amounts and payment evidence, even if paid/void/deleted after send.
     const id = ctx.db.normalizeId("invoices", attempt.documentId);
     const invoice = id ? await ctx.db.get(id) : null;
-    if (result === "provider_accepted" && invoice?.companyId === attempt.companyId) await ctx.db.patch(invoice._id, { sentAt: now });
+    if (result === "provider_accepted" && invoice?.companyId === attempt.companyId) {
+      await ctx.db.patch(invoice._id, { sentAt: now });
+      if (attempt.guestHash && attempt.relationshipId && invoice.latestEmailAttemptId === attempt._id &&
+          invoice.status === "issued" && matchesDelivery(invoice, await ctx.db.get(attempt.relationshipId), attempt)) {
+        await ctx.db.patch(attempt._id, { guestExpiresAt: accessExpiry(now, invoice.dueDate) });
+        await ctx.db.patch(invoice._id, { guestDeliveryId: attempt._id });
+      }
+    }
     return { attemptId: attempt._id, status: result, sentAt: result === "provider_accepted" ? now : null };
   },
 });
@@ -157,4 +174,35 @@ export const expireEmail = internalMutation({
     }
     return null;
   },
+});
+
+export const exchangeGuest = internalMutation({
+  args: { guestHash: v.string(), proofHash: v.string() },
+  handler: async (ctx, args) => {
+    const delivery = await ctx.db.query("transactionalDocumentDeliveryAttempts")
+      .withIndex("by_guest_hash", q => q.eq("guestHash", args.guestHash)).unique();
+    if (!delivery) throw Error("Unavailable");
+    const invoice = await authorizeDelivery(ctx, delivery._id);
+    const ttl = 2 * 60 * 60_000;
+    const id = await ctx.db.insert("guestInvoiceSessions", {
+      proofHash: args.proofHash, deliveryId: delivery._id, expiresAt: Date.now() + ttl,
+    });
+    await ctx.scheduler.runAfter(ttl, internal.invoiceDeliveryInternal.removeGuestSession, { id });
+    return guestProjection(ctx, invoice);
+  },
+});
+
+export const removeGuestSession = internalMutation({
+  args: { id: v.id("guestInvoiceSessions") },
+  handler: async (ctx, { id }) => { await ctx.db.delete(id); },
+});
+
+export const readGuest = internalQuery({
+  args: { proofHash: v.string() },
+  handler: async (ctx, { proofHash }) => guestProjection(ctx, await guestInvoice(ctx, proofHash)),
+});
+
+export const guestTarget = internalQuery({
+  args: { proofHash: v.string() },
+  handler: async (ctx, { proofHash }) => (await guestInvoice(ctx, proofHash))._id,
 });

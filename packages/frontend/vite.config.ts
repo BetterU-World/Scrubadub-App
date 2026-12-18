@@ -56,6 +56,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         app: path.resolve(__dirname, "index.html"),
+        invoice: path.resolve(__dirname, "invoice.html"),
         discovery: path.resolve(__dirname, "discovery.html"),
         testimonials: path.resolve(__dirname, "testimonials.html"),
       },
