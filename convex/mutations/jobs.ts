@@ -206,6 +206,7 @@ export const createQuick = mutation({
     propertyId: v.optional(v.id("properties")),
     newProperty: v.optional(v.object({ address: v.string(), name: v.optional(v.string()), type: v.union(v.literal("residential"), v.literal("commercial"), v.literal("vacation_rental"), v.literal("office")) })),
     updatePropertyContact: v.optional(v.boolean()),
+    selfAssign: v.optional(v.boolean()),
     contact: v.optional(v.object({ name: v.optional(v.string()), phone: v.optional(v.string()), email: v.optional(v.string()) })),
     customerChargeCents: v.optional(v.number()),
     cleanerIds: v.array(v.id("users")), assignedTeamId: v.optional(v.id("teams")),
@@ -215,6 +216,9 @@ export const createQuick = mutation({
   handler: async (ctx, args) => {
     const actor = await requireOwnerManagerSession(ctx, args.sessionToken, args.userId);
     if (actor.companyId !== args.companyId || !hasOwnerOrManagerPermission(actor, "canCreateJobs")) throw new Error("Job creation permission required");
+    if (args.selfAssign && (actor.role !== "owner" || args.type === "maintenance")) {
+      throw new Error("Only owners can self-assign a cleaning");
+    }
     if (args.customerChargeCents !== undefined && actor.role === "manager" && !actor.canManageSalesAndCommercial) throw new Error("Pricing permission required");
     if (args.customerChargeCents !== undefined && (!Number.isSafeInteger(args.customerChargeCents) || args.customerChargeCents < 0)) throw new Error("Invalid customer charge");
     if (!!args.propertyId === !!args.newProperty) throw new Error("Choose one location");
@@ -249,6 +253,7 @@ export const createQuick = mutation({
     const jobId = await createCanonicalJob(ctx, {
       companyId: args.companyId, userId: args.userId, sessionToken: args.sessionToken, propertyId: propertyId!,
       cleanerIds: args.cleanerIds, assignedTeamId: args.assignedTeamId, type: args.type,
+      assignedManagerId: args.selfAssign ? actor._id : undefined,
       scheduledDate: args.scheduledDate, startTime: args.startTime, durationMinutes: args.durationMinutes,
       notes: args.notes, requireConfirmation: args.requireConfirmation,
       serviceContactSnapshot: Object.values(contact).some(Boolean) ? contact : undefined,

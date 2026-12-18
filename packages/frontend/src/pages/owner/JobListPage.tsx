@@ -129,6 +129,19 @@ export function JobListPage() {
     })
 ;
 
+  const creationActions = user?.role === "owner" ? (
+    <div className="flex flex-wrap gap-2 sm:max-w-xs sm:justify-end">
+      <Link href="/jobs/quick" className="btn-primary flex items-center gap-2">
+        <Plus className="h-4 w-4 shrink-0" /> {t("quick.schedule")}
+      </Link>
+      <Link href="/jobs/new" className="btn-secondary inline-flex items-center">{t("quick.more")}</Link>
+    </div>
+  ) : (
+    <Link href="/jobs/new" className="btn-primary flex items-center gap-2">
+      <Plus className="w-4 h-4" /> {t("jobs.scheduleJob")}
+    </Link>
+  );
+
   const hasFilters = statusFilter || typeFilter || dateRange !== "all" || search || assignmentFilter;
 
   return (
@@ -136,11 +149,7 @@ export function JobListPage() {
       <PageHeader
         title={t("jobs.title")}
         description={t("guidance.owner.jobs")}
-        action={
-          <Link href="/jobs/new" className="btn-primary flex items-center gap-2">
-            <Plus className="w-4 h-4" /> {t("jobs.scheduleJob")}
-          </Link>
-        }
+        action={creationActions}
       />
       {/* Date range + search controls */}
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
@@ -232,12 +241,8 @@ export function JobListPage() {
         <EmptyState
           icon={ClipboardCheck}
           title={t("jobs.noJobsFound")}
-          description={hasFilters ? t("jobs.noJobsFilter") : t("jobs.scheduleFirst")}
-          action={
-            !hasFilters && (
-              <Link href="/jobs/new" className="btn-primary">{t("jobs.scheduleJob")}</Link>
-            )
-          }
+          description={hasFilters ? t("jobs.noJobsFilter") : t(user?.role === "owner" ? "quick.addressHint" : "jobs.scheduleFirst")}
+          action={!hasFilters && creationActions}
         />
       ) : (
         <div className="space-y-3">
@@ -295,7 +300,8 @@ export function JobListPage() {
                   </div>
                   <div className="flex items-start gap-1 text-sm text-gray-500 min-w-0">
                     <Users className="w-3.5 h-3.5" />
-                    <AssignmentSummary job={job} />
+                    {user.role === "owner" && job.assignedManagerId === user._id && job.type !== "maintenance" && !job.assignedTeamId && !job.cleanerIds.length
+                      ? t("quick.assignedSelf") : <AssignmentSummary job={job} />}
                   </div>
                 </div>
             </Link>

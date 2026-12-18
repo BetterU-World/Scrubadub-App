@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { convexTest } from "convex-test";
 import schema from "../../schema";
 import { api } from "../../_generated/api";
@@ -28,11 +28,89 @@ async function setup() {
 }
 
 describe("quick jobs V1", () => {
+  afterEach(() => { vi.useRealTimers(); });
   beforeEach(() => {
     process.env.TOKEN_PEPPER = "quick-jobs-test-pepper";
     process.env.RESEND_API_KEY = "test";
     process.env.RESEND_FROM_EMAIL = "test@example.com";
     process.env.APP_URL = "http://localhost:5173";
+  });
+
+  it("takes an explicit solo cleaning through canonical timing, evidence and approval", async () => {
+    const s = await setup();
+    const auth = { userId: s.ownerId, sessionToken: s.ownerAuth.sessionToken };
+    const jobId = await s.t.mutation(api.mutations.jobs.createQuick, {
+      ...s.base, ...auth, selfAssign: true, newProperty: { address: "1 Birch", type: "residential" },
+    });
+    expect(await s.t.query(api.workerCompensation.submissionCandidates, { ...auth, jobId })).toEqual([{ userId: s.ownerId, displayName: "Owner" }]);
+    const read = () => s.t.run(ctx => ctx.db.get(jobId));
+    const job = await read();
+    expect(job).toMatchObject({ assignedManagerId: s.ownerId, cleanerIds: [], status: "scheduled", acceptanceStatus: "pending" });
+    expect(job?.clientRelationshipId).toBeUndefined();
+    expect(job?.startedAt).toBeUndefined();
+    const work = { ...auth, jobId };
+    await s.t.mutation(api.mutations.jobs.ownerStartJob, work);
+    await s.t.mutation(api.mutations.jobs.ownerPauseJob, { ...work, reason: "break" });
+    const complete = () => s.t.mutation(api.mutations.jobs.ownerCompleteJob, { ...work, performedWorkerIds: [s.ownerId] });
+    await expect(complete()).rejects.toThrow("Resume");
+    await s.t.mutation(api.mutations.jobs.ownerResumeJob, work);
+    await expect(s.t.mutation(api.mutations.jobs.ownerCompleteJob, work)).rejects.toThrow("Confirm the workers");
+    await complete();
+    expect(await read()).toMatchObject({
+      status: "approved", approvedExecutionSequence: 1, approvedAt: expect.any(Number), completedAt: expect.any(Number),
+      pauseHistory: [expect.objectContaining({ reason: "break", resumedAt: expect.any(Number) })],
+      executionHistory: [expect.objectContaining({ confirmedById: s.ownerId, workers: [expect.objectContaining({ userId: s.ownerId })] })],
+    });
+    await expect(s.t.mutation(api.mutations.jobs.ownerStartJob, work)).rejects.toThrow("current status");
+    const audit = await s.t.run(ctx => ctx.db.query("auditLog").withIndex("by_companyId_timestamp", q => q.eq("companyId", s.companyId)).take(30));
+    expect(audit.filter(a => a.entityId === jobId && a.userId === s.ownerId).map(a => a.action))
+      .toEqual(expect.arrayContaining(["create_job", "owner_start_job", "pause_job", "resume_job", "owner_complete_job"]));
+  });
+
+  it("keeps oversight independent of team and direct assignments on saved properties", async () => {
+    const s = await setup();
+    const args = { ...s.base, userId: s.ownerId, sessionToken: s.ownerAuth.sessionToken };
+    const first = await s.t.mutation(api.mutations.jobs.createQuick, { ...args, newProperty: { address: "2 Birch", type: "residential" } });
+    const initial = await s.t.run(ctx => ctx.db.get(first));
+    expect(initial?.assignedManagerId).toBeUndefined();
+    await expect(s.t.mutation(api.mutations.jobs.ownerStartJob, { userId: s.ownerId, sessionToken: args.sessionToken, jobId: first })).rejects.toThrow("self-assigned");
+    const propertyId = initial!.propertyId!;
+    // Keep scheduled dispatch work isolated from subsequent convex-test transactions.
+    vi.useFakeTimers();
+    const team = await s.t.run(ctx => ctx.db.insert("teams", { companyId: s.companyId, name: "Blue", active: true, createdBy: s.ownerId, createdAt: 1, updatedAt: 1 }));
+    for (const selfAssign of [false, true]) {
+      const id = await s.t.mutation(api.mutations.jobs.createQuick, { ...args, propertyId, selfAssign, cleanerIds: [s.cleanerId], assignedTeamId: team });
+      const saved = await s.t.run(ctx => ctx.db.get(id));
+      expect(saved?.assignedManagerId).toBe(selfAssign ? s.ownerId : undefined);
+      expect(saved).toMatchObject({ cleanerIds: [s.cleanerId], assignedTeamId: team, acceptanceStatus: "pending" });
+    }
+    const solo = await s.t.mutation(api.mutations.jobs.createQuick, { ...args, propertyId, selfAssign: true });
+    const work = { userId: s.ownerId, sessionToken: args.sessionToken, jobId: solo };
+    await s.t.mutation(api.mutations.jobs.cancel, { ...work, reason: "client_cancelled" });
+    await expect(s.t.mutation(api.mutations.jobs.ownerStartJob, work)).rejects.toThrow("current status");
+    const full = await s.t.mutation(api.mutations.jobs.create, { ...args, propertyId, assignedManagerId: s.ownerId });
+    expect((await s.t.run(ctx => ctx.db.get(full)))?.assignedManagerId).toBe(s.ownerId);
+  });
+
+  it("rejects unauthorized self assignment before creating a location", async () => {
+    const s = await setup();
+    const args = { ...s.base, selfAssign: true, userId: s.ownerId, sessionToken: s.ownerAuth.sessionToken,
+      newProperty: { address: "3 Birch", type: "residential" as const } };
+    for (const patch of [
+      { sessionToken: "" }, { sessionToken: "invalid" }, { userId: s.managerId },
+      { userId: s.managerId, sessionToken: s.managerAuth.sessionToken },
+      { userId: s.cleanerId, sessionToken: s.cleanerAuth.sessionToken }, { type: "maintenance" as const },
+    ]) await expect(s.t.mutation(api.mutations.jobs.createQuick, { ...args, ...patch })).rejects.toThrow();
+    const foreign = await s.t.run(async ctx => {
+      const companyId = await ctx.db.insert("companies", { name: "Other", timezone: "UTC" });
+      return ctx.db.insert("properties", { companyId, name: "Other", address: "Other", type: "residential", active: true, amenities: [] });
+    });
+    await expect(s.t.mutation(api.mutations.jobs.createQuick, { ...args, newProperty: undefined, propertyId: foreign })).rejects.toThrow("Active property");
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.now() + 365 * 86_400_000);
+    await expect(s.t.mutation(api.mutations.jobs.createQuick, args)).rejects.toThrow();
+    expect(await s.t.run(ctx => ctx.db.query("jobs").first())).toBeNull();
+    expect(await s.t.run(ctx => ctx.db.query("properties").withIndex("by_companyId_active", q => q.eq("companyId", s.companyId)).first())).toBeNull();
   });
 
   it("creates and reuses one unmanaged property, snapshots contact, and preserves history on conversion", async () => {

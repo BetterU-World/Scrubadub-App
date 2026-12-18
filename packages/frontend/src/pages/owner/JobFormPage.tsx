@@ -106,6 +106,7 @@ export function JobFormPage() {
   const managerTouched = useRef(false);
   const [assignMode, setAssignMode] = useState<"my_cleaner" | "partner">("my_cleaner");
   const [partnerCompanyId, setPartnerCompanyId] = useState("");
+  const ownerCleaning = user?.role === "owner" && type !== "maintenance";
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [sourceRequestId, setSourceRequestId] = useState<string | null>(null);
@@ -426,15 +427,15 @@ export function JobFormPage() {
 
         {/* Assign Manager / Owner */}
         {canAssignWorkers && <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">{t("jobForm.managerOversight")}</label>
-          <select className="input-field" value={managerId} onChange={(e) => { managerTouched.current = true; setManagerId(e.target.value); }}>
+          <label htmlFor="job-oversight" className="block text-sm font-medium text-gray-700 mb-1">{t(ownerCleaning ? "quick.oversight" : "jobForm.managerOversight")}</label>
+          <select id="job-oversight" aria-describedby="oversight-help" className="input-field" value={managerId} onChange={(e) => { managerTouched.current = true; setManagerId(e.target.value); }}>
             <option value="">{t("jobForm.noManager")}</option>
-            <option value={user._id}>{user.name} ({t("jobForm.selfAssign")})</option>
+            <option value={user._id}>{user.name} ({t(ownerCleaning ? "quick.self" : "jobForm.selfAssign")})</option>
             {(managers ?? []).map((m) => (
               <option key={m._id} value={m._id}>{m.name}</option>
             ))}
           </select>
-          <p className="text-xs text-gray-400 mt-1">{t("jobForm.managerOversightHelp")}</p>
+          <p id="oversight-help" className="text-sm text-gray-600 mt-1">{ownerCleaning && t("quick.selfHelp") + " "}{t("jobForm.managerOversightHelp")}</p>
         </div>}
 
         <div>

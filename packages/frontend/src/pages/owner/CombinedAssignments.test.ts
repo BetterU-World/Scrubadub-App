@@ -13,6 +13,7 @@ const workers = [{ _id: "a", name: "Alex", email: "alex@test.dev" }, { _id: "b",
 const team = { _id: "team", name: "Team Alpha", active: true };
 const maintenance = [{ _id: "m", name: "Morgan" }];
 let availability: any[];
+let emptyProperties = false;
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: actor, sessionToken: "verified" }), getStaffSessionToken: () => "verified" }));
 vi.mock("@/components/ui/FeedbackProvider", () => ({ useFeedback: () => ({ success: mocks.success }) }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key.split(".").reduce((value: any, part) => value?.[part], language === "es" ? es : en) ?? key }) }));
@@ -29,7 +30,7 @@ vi.mock("convex/react", () => ({
       case "queries/jobs:getCalendarJobs": return [existing];
       case "queries/walkthroughs:listCalendarWalkthroughs": return [];
       case "queries/employees:getCleaners": return workers;
-      case "queries/properties:list": return [{ _id: "property", name: "Location", address: "1 Main", active: true }];
+      case "queries/properties:list": return emptyProperties ? [] : [{ _id: "property", name: "Location", address: "1 Main", active: true }];
       case "queries/employees:getJobAssignees": return workers;
       case "queries/employees:getMaintenanceWorkers": return maintenance;
       case "queries/employees:getManagers": return [];
@@ -68,7 +69,7 @@ const assignmentKeys = (args: any) => Object.keys(args).filter(key => ["cleanerI
 beforeEach(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   mocks.navigate.mockReset(); mocks.success.mockReset(); mocks.mutations.clear(); mocks.queries.mockClear();
-  sessionStorage.clear(); language = "en"; params = { id: "job" }; availability = [];
+  emptyProperties = false; sessionStorage.clear(); language = "en"; params = { id: "job" }; availability = [];
   actor = { _id: "owner", companyId: "company", role: "owner" };
   existing = { _id: "job", companyId: "company", propertyId: "property", cleanerIds: ["a", "b"], cleaners: workers, assignedTeamId: "team", assignedTeam: team, assignedTeamName: team.name, type: "standard", scheduledDate: "2030-01-02", durationMinutes: 60, notes: "Before", acceptanceStatus: "accepted" };
   teamDetails = { ...team, members: [{ userId: "a", active: true, companyId: "company", user: { status: "active", role: "cleaner" } }] };
@@ -102,11 +103,50 @@ describe("combined assignment forms", () => {
     await render(); await toggle("Jordan"); await submit(); expect(updateArgs().cleanerIds).toEqual(["a"]); expect(updateArgs()).not.toHaveProperty("clearAssignedTeam");
     await change(teamSelect(), ""); await toggle("Alex"); await submit(); expect(updateArgs()).toMatchObject({ cleanerIds: [], clearAssignedTeam: true });
   });
+  it.each(["en", "es"] as const)("offers an address immediately and retries an explicit self assignment in %s", async lang => {
+    emptyProperties = true; language = lang; params = {};
+    const labels = lang === "es" ? es : en;
+    await render(QuickJobPage);
+    const address = host.querySelector("input[required]") as HTMLInputElement;
+    expect(address.closest("label")!.textContent).toContain(labels.quick.address);
+    expect(host.querySelector('input[type="search"]')).toBeNull();
+    expect(workerCheckbox(labels.quick.self).checked).toBe(false);
+    expect(host.querySelector('a[href="/jobs/new"]')).not.toBeNull();
+    expect(host.querySelector('a[href="/calendar?recurring=true"]')).not.toBeNull();
+    await change(address, "8 Maple");
+    await change(host.querySelector('input[type="date"]')!, "2030-01-02");
+    await toggle(labels.quick.self);
+    const create = mocks.mutations.get("mutations/jobs:createQuick")!;
+    create.mockRejectedValueOnce(new Error("failed"));
+    await submit();
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(labels.quick.saveFailed);
+    expect(address.value).toBe("8 Maple");
+    expect(workerCheckbox(labels.quick.self).checked).toBe(true);
+    await act(async () => {
+      for (let i = 0; i < 2; i++) host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(create.mock.calls[1][0]).toMatchObject({ selfAssign: true, newProperty: { address: "8 Maple" }, cleanerIds: [], durationMinutes: 120, startTime: "10:00" });
+    expect(mocks.navigate).toHaveBeenCalledWith("/jobs/savedJob", { state: { ownerFirstWin: "schedule", ownerId: "owner" } });
+  });
+  it("clears cleaning intent for maintenance and never offers it to managers", async () => {
+    params = {}; await render(QuickJobPage);
+    await toggle(en.quick.self);
+    const type = [...host.querySelectorAll("select")].find(s => s.querySelector('option[value="maintenance"]'))!;
+    await change(type, "maintenance");
+    expect(host.textContent).not.toContain(en.quick.self);
+    await change(type, "standard");
+    expect(workerCheckbox(en.quick.self).checked).toBe(false);
+    actor = { ...actor, role: "manager", canAssignCleaners: true };
+    await render(QuickJobPage);
+    expect(host.textContent).not.toContain(en.quick.self);
+  });
   it.each(["team", "direct", "combined", "unassigned"])("creates %s through standard creation", async mode => {
     params = {}; existing = undefined; await render();
     if (mode === "team" || mode === "combined") await change(teamSelect(), "team");
     if (mode === "direct" || mode === "combined") await toggle("Alex");
     await submit(); const args = mocks.mutations.get("mutations/jobs:create")!.mock.calls[0][0];
+    expect(args).not.toHaveProperty("selfAssign");
     expect(args.cleanerIds).toEqual(mode === "direct" || mode === "combined" ? ["a"] : []);
     expect(args.assignedTeamId).toBe(mode === "team" || mode === "combined" ? "team" : undefined); expect(args).not.toHaveProperty("clearAssignedTeam");
   });
@@ -193,6 +233,13 @@ describe("assignment route presentation", () => {
     existing = { ...existing, propertyName: "Location", propertyAddress: "1 Main", _creationTime: 1, status: "confirmed", reworkCount: 0 };
     await render(Page);
     expect(host.textContent).toContain("Team Alpha"); expect(host.textContent).toContain("Alex"); expect(host.textContent).toContain("Jordan");
+  });
+  it("links owners to quick and full scheduling and identifies solo work on the list", async () => {
+    existing = { ...existing, propertyName: "Location", status: "scheduled", cleaners: [], cleanerIds: [], assignedManagerId: actor._id, assignedTeamId: undefined, _creationTime: 1 };
+    await render(JobListPage);
+    expect(host.querySelector('a[href="/jobs/quick"]')?.textContent).toContain(en.quick.schedule);
+    expect(host.querySelector('a[href="/jobs/new"]')).not.toBeNull();
+    expect(host.querySelector('a[href="/jobs/job"]')?.textContent).toContain(en.quick.assignedSelf);
   });
   it("does not classify a team-only job as unassigned", async () => {
     existing = { ...existing, propertyName: "Location", status: "confirmed", cleaners: [], cleanerIds: [], _creationTime: 1 };
