@@ -46,13 +46,25 @@ describe("Vercel compiled testimonial framing policy", () => {
   ])("retains anti-framing for %s", (path) =>
     expect(headers(path)["x-frame-options"]).toBe("DENY"),
   );
+  it("restricts the guest override to the exact invoice entry", () => {
+    const guest = headers("/invoice.html");
+    expect(guest["content-security-policy"]).toBe("default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://*.convex.site; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+    expect(guest["x-frame-options"]).toBe("DENY");
+    expect(guest["cache-control"]).toBe("private, no-store");
+    expect(guest["referrer-policy"]).toBe("no-referrer");
+    expect(guest["x-robots-tag"]).toBe("noindex, nofollow, noarchive");
+    const global = headers("/login")["content-security-policy"];
+    for (const path of ["/invoiceXhtml", "/invoice.html/", "/invoice.html/extra", "/client/billing",
+      "/invoices/123", "/documents", "/c/testimonials-embed/" + id]) {
+      expect(headers(path)["content-security-policy"], path).toBe(global);
+    }
+  });
   it("leaves the global CSP byte-for-byte unchanged and disables branch deployment", () => {
     expect(headers('/login')['content-security-policy']).toBe("default-src 'self'; script-src 'self' https://js.stripe.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' blob: data: https:; connect-src 'self' https://*.convex.cloud https://*.convex.site wss://*.convex.cloud https://*.ingest.sentry.io https://api.stripe.com; frame-src https://js.stripe.com; object-src 'none'; base-uri 'self'");
-    expect(
-      config.headers.filter((r: any) =>
-        r.headers.some((h: any) => h.key === "Content-Security-Policy"),
-      ),
-    ).toHaveLength(1);
+    const policies = config.headers.flatMap((rule: { source: string; headers: { key: string }[] }) =>
+      rule.headers.filter(h => h.key.toLowerCase() === "content-security-policy").map(() => rule.source),
+    );
+    expect(policies).toEqual(["/(.*)", "/invoice.html"]);
     expect(config.git.deploymentEnabled["codex/connect-testimonials"]).toBe(
       false,
     );
