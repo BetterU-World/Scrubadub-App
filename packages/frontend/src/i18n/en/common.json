@@ -5518,6 +5518,24 @@
     "invalidAmount": "Enter valid prices in dollars and cents.",
     "failed": "Could not update pricing. Please try again."
   },
+  "guestDelivery": {
+    "optional": "After issuing, you can send a private invoice link. No portal account is required.",
+    "to": "Send a private invoice link to",
+    "different": "This address differs from the original invoice or portal address. Confirm the intended recipient before sending.",
+    "confirm": "I confirm this email is authorized to receive this invoice.",
+    "missing": "An active client with a valid email is required. Ask a client manager to update the record.",
+    "edit": "Review client",
+    "online": "Online payment available, subject to Stripe verification.",
+    "offline": "You can send the invoice without online payment. Arrange payment directly.",
+    "until": "Link expires {{date}}",
+    "expired": "Link expired",
+    "revoked": "Link revoked",
+    "revoke": "Revoke link",
+    "warn": "Disable this invoice link? A payment already in progress may still complete.",
+    "failed": "Access could not be updated. Refresh the invoice and try again.",
+    "active": "Anyone with this link can view this invoice. No portal account is needed.",
+    "stale": "Delivery details changed. Review the recipient again."
+  },
   "quickBilling": {
     "title": "Client and price (optional)",
     "optionalClient": "Client (optional)",

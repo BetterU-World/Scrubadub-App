@@ -5521,6 +5521,24 @@
     "invalidAmount": "Ingrese precios válidos en dólares y centavos.",
     "failed": "No se pudo actualizar el precio. Inténtelo de nuevo."
   },
+  "guestDelivery": {
+    "optional": "Después de emitir la factura, puedes enviar un enlace privado. No hace falta una cuenta del portal.",
+    "to": "Enviar el enlace privado de la factura a",
+    "different": "El correo difiere del original de la factura o del portal. Verifica el destinatario antes de enviar.",
+    "confirm": "Confirmo que este correo está autorizado para recibir la factura.",
+    "missing": "Se necesita un cliente activo con correo válido. Pide al responsable de clientes que actualice los datos.",
+    "edit": "Revisar cliente",
+    "online": "Pago en línea disponible, sujeto a verificación de Stripe.",
+    "offline": "Puedes enviar la factura sin pago en línea. Acuerda el pago directamente.",
+    "until": "El enlace vence el {{date}}",
+    "expired": "Enlace vencido",
+    "revoked": "Enlace revocado",
+    "revoke": "Revocar enlace",
+    "warn": "¿Desactivar este enlace? Un pago en curso aún podría completarse.",
+    "failed": "No se pudo actualizar el acceso. Actualiza la factura e inténtalo de nuevo.",
+    "active": "Quien tenga el enlace podrá ver esta factura sin una cuenta del portal.",
+    "stale": "Cambiaron los datos de envío. Revisa el destinatario otra vez."
+  },
   "quickBilling": {
     "title": "Cliente y precio (opcional)",
     "optionalClient": "Cliente (opcional)",

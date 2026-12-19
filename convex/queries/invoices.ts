@@ -7,6 +7,7 @@ import { getActiveTeamIdsForUser } from "../lib/teams";
 import { assertInvoiceInvariant, invoiceDisplayLines, invoicePlatformFeeCents } from "../lib/invoiceModel";
 import { ownerInvoicePaymentRecord } from "../lib/invoicePaymentExperience";
 import { resolveJobInvoiceablePricing } from "../lib/jobPricing";
+import { guestEnabled, matchesDelivery, normalizeRecipient, onlineAvailable, validRecipient } from "../lib/guestInvoice";
 import { invoiceEmailSummary } from "../lib/invoiceEmailDelivery";
 
 async function decorateInvoice(ctx: any, invoice: any, diagnostics?: boolean) {
@@ -74,7 +75,7 @@ export const getForResidentialJob = query({
     invoices.sort((a, b) => b.createdAt - a.createdAt);
     const active = invoices.find(invoice => invoice.status !== "void");
     const readiness = await resolveJobInvoiceablePricing(ctx, job._id, actor.companyId);
-    return { kind: "job" as const, readiness, activeInvoice: active ? { _id: active._id, invoiceNumber: active.invoiceNumber, status: active.status } : null, voidInvoices: invoices.filter(invoice => invoice.status === "void").map(invoice => ({ _id: invoice._id, invoiceNumber: invoice.invoiceNumber, status: invoice.status })), canManage: actor.role === "owner" || actor.canManageInvoices === true };
+    return { kind: "job" as const, guestEnabled: guestEnabled(), readiness, activeInvoice: active ? { _id: active._id, invoiceNumber: active.invoiceNumber, status: active.status } : null, voidInvoices: invoices.filter(invoice => invoice.status === "void").map(invoice => ({ _id: invoice._id, invoiceNumber: invoice.invoiceNumber, status: invoice.status })), canManage: actor.role === "owner" || actor.canManageInvoices === true };
   },
 });
 
@@ -125,7 +126,22 @@ export const getById = query({
     const invoice = await ctx.db.get(args.invoiceId);
     if (!invoice) return null;
     if (invoice.companyId !== owner.companyId) throw new Error("Access denied");
-    return await decorateInvoice(ctx, invoice, hasOwnerOrManagerPermission(owner, "canViewFinancials"));
+    const detail = await decorateInvoice(ctx, invoice, hasOwnerOrManagerPermission(owner, "canViewFinancials"));
+    if (!guestEnabled() || invoice.invoiceType !== "job" || !hasOwnerOrManagerPermission(owner, "canManageInvoices")) return detail;
+    const rel = invoice.clientRelationshipId ? await ctx.db.get(invoice.clientRelationshipId) : null;
+    const recipient = rel?.companyId === owner.companyId ? normalizeRecipient(rel.email) : "";
+    const portal = rel?.clientUserId ? await ctx.db.get(rel.clientUserId) : null;
+    const delivery = invoice.guestDeliveryId ? await ctx.db.get(invoice.guestDeliveryId) : null;
+    const valid = delivery && matchesDelivery(invoice, rel, delivery) && invoice.status !== "void";
+    return { ...detail, guest: {
+      recipient, revision: rel?.invoiceRecipientRevision ?? 0,
+      ready: rel?.status === "active" && validRecipient(recipient),
+      different: normalizeRecipient(invoice.billToSnapshot?.email) !== recipient ||
+        (!!portal && normalizeRecipient(portal.email) !== recipient),
+      online: onlineAvailable(await ctx.db.get(owner.companyId), invoice) && !detail.paymentReconciliationRequired,
+      expires: valid ? delivery.guestExpiresAt : undefined,
+      revoked: !valid && !!(delivery || invoice.guestRevokedAt),
+    } };
   },
 });
 

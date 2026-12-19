@@ -123,6 +123,34 @@ describe("PR 6C commercial and collaboration session migration", () => {
     await expect(t.query(api.queries.invoices.listByCompany, { userId: s.ownerA, sessionToken: client.sessionToken })).rejects.toThrow(SESSION_ERROR);
   });
 
+  it("checks session, invoice capability and tenant before rejecting commercial guest revocation", async () => {
+    const t = backend();
+    const s = await seed(t);
+    const owner = await login(t, "owner-a@pr6c.test");
+    const manager = await login(t, "manager-a@pr6c.test");
+    const foreign = await login(t, "owner-b@pr6c.test");
+    // Match the delivery and revision so only the job-only restriction blocks the authorized owner.
+    const expectedAttempt = await t.run(async ctx => {
+      const id = await ctx.db.insert("transactionalDocumentDeliveryAttempts", {
+        companyId: s.companyA, documentKind: "invoice", documentId: s.invoiceA, issueId: s.invoiceA,
+        channel: "email", attemptedAt: 1, result: "provider_accepted",
+      });
+      await ctx.db.patch(s.invoiceA, { latestEmailAttemptId: id });
+      return id;
+    });
+    const before = await t.run(ctx => ctx.db.get(s.invoiceA));
+    const revoke = (userId: typeof s.ownerA, sessionToken: string) =>
+      t.mutation(api.mutations.invoices.revokeGuestAccess, {
+        userId, sessionToken, invoiceId: s.invoiceA, expectedAttempt, expectedRevision: 0,
+      });
+    await expect(revoke(s.ownerA, "invalid")).rejects.toThrow(SESSION_ERROR);
+    await expect(revoke(s.ownerB, owner.sessionToken)).rejects.toThrow("does not match");
+    await expect(revoke(s.managerA, manager.sessionToken)).rejects.toThrow("canManageInvoices permission required");
+    await expect(revoke(s.ownerB, foreign.sessionToken)).rejects.toThrow("Access denied");
+    await expect(revoke(s.ownerA, owner.sessionToken)).rejects.toThrow("Refresh invoice");
+    expect(await t.run(ctx => ctx.db.get(s.invoiceA))).toEqual(before);
+  });
+
   it("rejects forged principals and cross-company resources", async () => {
     const t = backend();
     const s = await seed(t);
@@ -202,7 +230,12 @@ describe("PR 6C commercial and collaboration session migration", () => {
       "proposalDeliveryActions.ts", "serviceAgreementDeliveryActions.ts",
     ];
     const backendSource = backendFiles.map((path) => readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), "utf8")).join("\n");
-    expect((backendSource.match(/sessionToken:\s*v\.string\(\)/g) ?? [])).toHaveLength(43); // Includes residential invoice creation and job lookup
+    const token = /sessionToken:\s*v\.string\(\)/g;
+    const revocation = backendSource.match(/export const revokeGuestAccess = mutation\(\{[\s\S]*?\n\}\);/g) ?? [];
+    expect(revocation).toHaveLength(1);
+    expect(revocation[0].match(token)).toHaveLength(1);
+    // Preserve the original inventory independently of the new residential-only mutation.
+    expect(backendSource.replace(revocation[0], "").match(token)).toHaveLength(43);
     expect(backendSource).not.toMatch(/\b(assertOwnerRole|getSessionUser|requireOwner)\s*\(/);
 
     const frontendFiles = [

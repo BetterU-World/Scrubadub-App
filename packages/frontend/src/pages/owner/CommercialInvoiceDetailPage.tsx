@@ -42,6 +42,9 @@ export function CommercialInvoiceDetailPage() {
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [resendOpen, setResendOpen] = useState(false);
   const [resendTarget, setResendTarget] = useState<Id<"transactionalDocumentDeliveryAttempts"> | undefined>();
+  const [confirmed, setConfirmed] = useState("");
+  const [resendRecipient, setResendRecipient] = useState("");
+  const revoke = useMutation(api.mutations.invoices.revokeGuestAccess);
   const [sendUncertain, setSendUncertain] = useState(false);
   const sendingRef = useRef(false);
   const [toast, setToast] = useFeedbackState<{ message: string; type: "success" | "error" }>();
@@ -67,6 +70,10 @@ export function CommercialInvoiceDetailPage() {
     return <div className="py-12 text-center text-gray-500">{t("invoices.notFound")}</div>;
   }
   const canManageInvoices = user.role === "owner" || user.canManageInvoices === true;
+  const guest = invoice.guest;
+  const recipientKey = JSON.stringify([invoice._id, guest?.recipient, guest?.revision, guest?.different, invoice.guestRevision]);
+  const sendReady = guest ? guest.ready && (!guest.different || confirmed === recipientKey)
+    : invoice.clientRelationship?.hasPortalAccess && invoice.clientRelationship?.hasEmail;
   const emailState = sendUncertain ? "unknown" : invoice.emailDelivery?.status ?? (invoice.sentAt ? "unverified" : "not_sent");
   const emailPresentation = invoiceEmailPresentation(emailState);
 
@@ -106,10 +113,15 @@ export function CommercialInvoiceDetailPage() {
 
   const handleSend = async (resend = false, previousAttemptId?: Id<"transactionalDocumentDeliveryAttempts">) => {
     if (sendingRef.current || emailPresentation.blocked || !canManageInvoices) return;
+    if (!sendReady || (resend && resendRecipient !== recipientKey)) {
+      showToast(t("guestDelivery.stale"), "error");
+      return;
+    }
     sendingRef.current = true;
     setActionLoading("send");
     try {
       const result = await sendInvoice({ userId: user._id, sessionToken, invoiceId: invoice._id,
+        ...(guest ? { confirmedRecipient: guest.recipient, confirmedRevision: guest.revision } : {}),
         requestKey: crypto.randomUUID(), resend, previousAttemptId });
       const status = result?.status ?? "unknown";
       if (status === "unknown") setSendUncertain(true);
@@ -286,13 +298,44 @@ export function CommercialInvoiceDetailPage() {
                 {t("invoices.markIssued")}
               </button>
             )}
+            {guest && invoice.status !== "void" && <section className="rounded-xl bg-gray-50 p-4 text-sm space-y-2">
+              {invoice.status === "issued" && (guest.ready ? <>
+                <p>{t("guestDelivery.to")} <strong className="block break-all">{guest.recipient}</strong></p>
+                <p>{t("guestDelivery.active")}</p>
+                <p>{t(guest.online ? "guestDelivery.online" : "guestDelivery.offline")}</p>
+                {guest.different && <>
+                  <p className="text-amber-800">{t("guestDelivery.different")}</p>
+                  <label className="flex items-start gap-2 py-2"><input type="checkbox" className="h-5 w-5 shrink-0"
+                    checked={confirmed === recipientKey} onChange={event => setConfirmed(event.target.checked ? recipientKey : "")} />
+                    {t("guestDelivery.confirm")}</label>
+                </>}
+              </> : <>
+                <p>{t("guestDelivery.missing")}</p>
+                {(user.role === "owner" || user.canManageClients) && invoice.clientRelationship &&
+                  <Link className="underline inline-flex items-center min-h-11" href={`/clients/${invoice.clientRelationship._id}`}>{t("guestDelivery.edit")}</Link>}
+              </>)}
+              {guest.expires && <p>{guest.expires <= Date.now() ? t("guestDelivery.expired") :
+                t("guestDelivery.until", { date: formatTimestamp(guest.expires) })}</p>}
+              {guest.revoked && <p>{t("guestDelivery.revoked")}</p>}
+              {(guest.expires || emailState === "pending" || emailState === "unknown") && invoice.emailDelivery?.attemptId &&
+                <button className="min-h-11 text-red-700 underline" type="button" disabled={!!actionLoading} onClick={async () => {
+                  if (!window.confirm(t("guestDelivery.warn")) || !sessionToken) return;
+                  setActionLoading("revoke");
+                  try {
+                    await revoke({ userId: user._id, sessionToken, invoiceId: invoice._id,
+                      expectedRevision: invoice.guestRevision ?? 0, expectedAttempt: invoice.emailDelivery.attemptId });
+                    showToast(t("guestDelivery.revoked"), "success");
+                  } catch { showToast(t("guestDelivery.failed"), "error"); }
+                  finally { setActionLoading(null); }
+                }}>{t("guestDelivery.revoke")}</button>}
+            </section>}
             {invoice.status === "issued" && (
               <>
-                {(!invoice.clientRelationship || !invoice.clientRelationship.hasPortalAccess || !invoice.clientRelationship.hasEmail) && <p className="text-sm text-amber-700">{!invoice.clientRelationship ? t("invoices.missingRelationship") : !invoice.clientRelationship.hasPortalAccess ? t("invoices.missingPortalAccess") : t("invoices.missingEmail")}</p>}
+                {!guest && (!invoice.clientRelationship || !invoice.clientRelationship.hasPortalAccess || !invoice.clientRelationship.hasEmail) && <p className="text-sm text-amber-700">{!invoice.clientRelationship ? t("invoices.missingRelationship") : !invoice.clientRelationship.hasPortalAccess ? t("invoices.missingPortalAccess") : t("invoices.missingEmail")}</p>}
                 <button type="button" onClick={() => {
-                  if (emailPresentation.resend) { setResendTarget(invoice.emailDelivery?.attemptId ?? undefined); setResendOpen(true); }
+                  if (emailPresentation.resend) { setResendRecipient(recipientKey); setResendTarget(invoice.emailDelivery?.attemptId ?? undefined); setResendOpen(true); }
                   else void handleSend();
-                }} disabled={actionLoading === "send" || emailPresentation.blocked || !invoice.clientRelationship?.hasPortalAccess || !invoice.clientRelationship?.hasEmail} className="btn-secondary flex w-full items-center justify-center gap-2 text-sm"><Send className="h-4 w-4" />{t(emailPresentation.actionKey)}</button>
+                }} disabled={actionLoading === "send" || emailPresentation.blocked || !sendReady} className="btn-secondary flex w-full items-center justify-center gap-2 text-sm"><Send className="h-4 w-4" />{t(emailPresentation.actionKey)}</button>
               </>
             )}
             {invoice.status === "issued" && (

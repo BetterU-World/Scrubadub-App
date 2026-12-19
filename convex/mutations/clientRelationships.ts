@@ -1,3 +1,5 @@
+import { internal } from "../_generated/api";
+import { normalizeRecipient } from "../lib/guestInvoice";
 import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
@@ -38,6 +40,7 @@ export const create = mutation({
   },
 });
 
+
 export const update = mutation({
   args: {
     userId: v.id("users"),
@@ -48,8 +51,16 @@ export const update = mutation({
   handler: async (ctx, args) => {
     const { owner } = await requireOwnedRelationship(ctx, args.sessionToken, args.userId, args.relationshipId);
     await requireSubscriptionOperation(ctx, owner.companyId!, "operational_configuration");
+    const prior = await ctx.db.get(args.relationshipId);
+    if (!prior) throw Error("Access denied");
+    const patch = patchFromArgs(args);
+    const changed = normalizeRecipient(prior.email) !== normalizeRecipient(patch.email) || prior.status !== patch.status;
+    const revision = (prior.invoiceRecipientRevision ?? 0) + 1;
+    if (changed) await ctx.scheduler.runAfter(0, internal.invoicePaymentInternal.invalidateRecipient, {
+      companyId: prior.companyId, relationshipId: prior._id, revision, cursor: null,
+    });
     await ctx.db.patch(args.relationshipId, {
-      ...patchFromArgs(args),
+      ...patch, ...(changed ? { invoiceRecipientRevision: revision } : {}),
       updatedAt: Date.now(),
     });
 
