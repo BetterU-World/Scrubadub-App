@@ -1,5 +1,5 @@
 import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
-import { v, type Infer } from "convex/values";
+import { ConvexError, v, type Infer } from "convex/values";
 import { internalMutation, mutation, type MutationCtx, type QueryCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -7,6 +7,7 @@ import { requireOwnerOrManagerCapability } from "../lib/sessionAuth";
 import { propertyTypeFromRequestLeadType } from "../lib/commercialEligibility";
 import { calculateEstimate, estimateBaseValidator, estimateOverrideValidator, estimateProposalBase, validateEstimateDraft, validateEstimateHandoff } from "../lib/smartEstimatePricing";
 import { requireSmartEstimatePreview } from "../lib/smartEstimateAccess";
+import { hasOwnerOrManagerPermission } from "../lib/auth";
 import { getOwnedProposal, requireDraft } from "./proposals";
 
 const authArgs = { userId: v.id("users"), sessionToken: v.string() };
@@ -28,6 +29,91 @@ async function requireSales(ctx: MutationCtx, args: Infer<typeof authValidator>)
 }
 
 const authValidator = v.object(authArgs);
+
+// A transient calculation becomes request-bound only after explicit customer intake.
+// The existing request index supplies a durable OCC-protected receipt without a new schema.
+export const saveQuick = mutation({
+  args: {
+    ...authArgs, ...draftInputs, idempotencyKey: v.string(),
+    customer: v.union(
+      v.object({ kind: v.literal("prospect"), name: v.string(), email: v.string() }),
+      v.object({ kind: v.literal("existing"), relationshipId: v.id("clientRelationships"),
+        propertyId: v.optional(v.id("properties")) }),
+    ),
+    leadType: v.union(v.literal("residential"), v.literal("str_airbnb"), v.literal("commercial")),
+    address: v.optional(v.string()),
+  },
+  returns: v.object({ requestId: v.id("clientRequests"), estimateId: v.id("smartEstimates") }),
+  handler: async (ctx, args): Promise<{ requestId: Id<"clientRequests">; estimateId: Id<"smartEstimates"> }> => {
+    const actor = await requireSmartEstimatePreview(ctx, args, "sales");
+    await requireSubscriptionOperation(ctx, actor.companyId, "new_operational_work");
+    await requireSubscriptionOperation(ctx, actor.companyId, "operational_configuration");
+    if (!/^[a-zA-Z0-9_-]{16,100}$/.test(args.idempotencyKey)) throw new ConvexError("quickEstimate.invalidSaveKey");
+    const receipt = `quick-estimate:${actor.companyId}:${actor._id}:${args.idempotencyKey}`;
+    const previous = await ctx.db.query("clientRequests")
+      .withIndex("by_originClientUserId_idempotencyKey", q => q.eq("originClientUserId", undefined).eq("idempotencyKey", receipt))
+      .unique();
+    if (previous) {
+      if (previous.companyId !== actor.companyId || previous.createdByUserId !== actor._id) throw new Error("Access denied");
+      const estimate = await ctx.db.query("smartEstimates")
+        .withIndex("by_companyId_clientRequestId", q => q.eq("companyId", actor.companyId).eq("clientRequestId", previous._id)).unique();
+      if (!estimate) throw new ConvexError("quickEstimate.resumeRequired");
+      // A retry returns the committed result; it never overwrites later edits.
+      return { requestId: previous._id, estimateId: estimate._id };
+    }
+    validateEstimateDraft(args.input, args.override);
+    calculateEstimate(args.input, [], args.override);
+    let requesterName: string;
+    let requesterEmail: string;
+    let relationshipId: Id<"clientRelationships"> | undefined;
+    let property: Doc<"properties"> | null = null;
+    if (args.customer.kind === "existing") {
+      // Reusing a customer for a sales request is already allowed to sales staff.
+      // Selecting a canonical location retains the separate client-management boundary.
+      const relationship = await ctx.db.get(args.customer.relationshipId);
+      if (!relationship || relationship.companyId !== actor.companyId || relationship.status !== "active") {
+        throw new ConvexError("quickEstimate.customerUnavailable");
+      }
+      relationshipId = relationship._id;
+      requesterName = relationship.primaryContactName?.trim() || relationship.displayName.trim();
+      requesterEmail = relationship.email?.trim().toLowerCase() || "";
+      if (args.customer.propertyId) {
+        if (!hasOwnerOrManagerPermission(actor, "canManageClients")) throw new ConvexError("quickEstimate.locationPermission");
+        property = await ctx.db.get(args.customer.propertyId);
+        if (!property || property.companyId !== actor.companyId || !property.active || property.clientRelationshipId !== relationshipId) {
+          throw new ConvexError("quickEstimate.locationUnavailable");
+        }
+        if (property.type !== propertyTypeFromRequestLeadType(args.leadType)) throw new ConvexError("quickEstimate.locationTypeMismatch");
+      }
+    } else {
+      requesterName = args.customer.name.trim();
+      requesterEmail = args.customer.email.trim().toLowerCase();
+    }
+    if (!requesterName || requesterName.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(requesterEmail) || requesterEmail.length > 200) {
+      throw new ConvexError("quickEstimate.contactRequired");
+    }
+    const address = property?.address || args.address?.trim();
+    if (address && address.length > 500) throw new ConvexError("quickEstimate.addressTooLong");
+    const now = Date.now();
+    const requestId = await ctx.db.insert("clientRequests", {
+      companyId: actor.companyId, createdByUserId: actor._id, idempotencyKey: receipt,
+      createdAt: now, status: "new", source: "manual", leadStage: "new", lastStageChangedAt: now,
+      requesterName, requesterEmail, clientRelationshipId: relationshipId, propertyId: property?._id,
+      propertySnapshot: { address: address || undefined, name: property?.name }, leadType: args.leadType,
+    });
+    // Nested mutations share this transaction: any profile/context/persistence failure
+    // rolls back both the request and its idempotency receipt.
+    const estimateId = await ctx.runMutation(internal.mutations.smartEstimates.openDraft, {
+      ...authArgsFrom(args), clientRequestId: requestId, input: args.input,
+      override: args.override, profileRevisionId: args.profileRevisionId,
+    });
+    return { requestId, estimateId };
+  },
+});
+
+function authArgsFrom(args: Infer<typeof authValidator>) {
+  return { userId: args.userId, sessionToken: args.sessionToken };
+}
 
 export async function estimateContext(ctx: MutationCtx | QueryCtx, companyId: Id<"companies">, requestId: Id<"clientRequests">, walkthroughId?: Id<"walkthroughs">) {
   const request = await ctx.db.get(requestId);

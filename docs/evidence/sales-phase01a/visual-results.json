@@ -1,0 +1,43 @@
+{
+  "kind": "isolated component fixture; mocked session and persistence, no backend",
+  "viewports": [
+    {
+      "width": 375,
+      "height": 812,
+      "language": "en"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "language": "es"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "language": "en"
+    },
+    {
+      "width": 390,
+      "height": 500,
+      "language": "en"
+    }
+  ],
+  "observed": [
+    "Flat 200 → $200.00",
+    "1000.25 square feet × USD 0.10 → Spanish 100,03 US$",
+    "intake deferred until Save; cancellation retained price",
+    "simulated Save reopened existing builder with 200 base",
+    "dashboard primary cleaning action retained; Sales menu opens estimate",
+    "Requests links rendered in English/Spanish",
+    "visible introduced controls measured at 44 CSS px height",
+    "no document horizontal overflow at checked 375, 390 and 1440 widths",
+    "no console errors/warnings during checked fixture interactions"
+  ],
+  "unverified": [
+    "authenticated deployed client/server flow",
+    "actual persistence in browser (covered separately by convex-test)",
+    "physical mobile keyboard",
+    "200% browser zoom",
+    "full production app shell and bottom navigation"
+  ]
+}

@@ -15,6 +15,7 @@ import {
 import { Link } from "wouter";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/ui/PageHeader";
+import { QuickEstimateEntry } from "../../components/owner/QuickEstimateEntry";
 import type {
   OwnerDashboardInteractionMode,
   OwnerDashboardMetric,
@@ -52,7 +53,10 @@ export function OwnerDashboardPresentation({
       <PageHeader
         title={t("dashboard.welcomeBack", { name: model.viewer.firstName })}
         description={model.viewer.companyName}
-        action={production && canSchedule ? <Link href="/jobs/quick" className="btn-primary inline-flex items-center justify-center min-h-11">{t("quick.schedule")}</Link> : undefined}
+        action={production ? <div className="flex flex-col gap-2 sm:flex-row">
+          {canSchedule && <Link href="/jobs/quick" className="btn-primary inline-flex items-center justify-center min-h-11">{t("quick.schedule")}</Link>}
+          <QuickEstimateEntry menu />
+        </div> : undefined}
       />
 
       {gettingStarted}

@@ -4,10 +4,11 @@ import type { FunctionReturnType } from "convex/server";
 import { useTranslation } from "react-i18next";
 import { api } from "../../../../../convex/_generated/api";
 import type { Id } from "../../../../../convex/_generated/dataModel";
-import { calculateEstimate, MissingEstimateInput, validateEstimateHandoff, type EstimateInput } from "../../../../../convex/lib/smartEstimatePricing";
+import { validateEstimateHandoff, type EstimateInput } from "../../../../../convex/lib/smartEstimatePricing";
 import { calculateProposalTotals, proposalAddOnLineAmount } from "../../../../../convex/lib/proposalAddOnLineItems";
 import { DialogShell } from "@/components/ui/DialogShell";
-import { EstimateNumber, SmartEstimateFields } from "./SmartEstimateFields";
+import { SmartEstimateFields } from "./SmartEstimateFields";
+import { EstimateProfileSelect, EstimatePriceAdjustment, applyEstimateProfile, estimateFeedbackKey as feedbackKey, estimatePreview } from "./EstimateControls";
 import { estimateFactScales } from "../../../../../convex/lib/estimatePropertyFacts";
 
 export type EstimateAuth = { userId: Id<"users">; sessionToken: string };
@@ -22,21 +23,6 @@ type BuilderProps = {
   onReviewAddOns: () => void;
   onApplied: (updatedAt: number) => void;
 };
-
-function feedbackKey(error: unknown) {
-  if (error instanceof MissingEstimateInput) return "inputsMissing";
-  const message = error instanceof Error ? error.message : "";
-  if (message.includes("below-minimum")) return "overrideReasonRequired";
-  if (message.includes("monthly base")) return "commercialCadence";
-  if (message.includes("one-time pricing only")) return "jobCadence";
-  if (message.includes("billing destination")) return "billingDestinationMissing";
-  if (message.includes("archived estimate walkthrough") || message.includes("eligible replacement")) return "archivedWalkthrough";
-  if (message.includes("Too many priced add-ons")) return "jobLineLimit";
-  if (message.includes("job billing constraints")) return "jobAmountLimit";
-  if (message.includes("starting-at")) return "unfinishedAddOns";
-  if (message.includes("draft changed") || message.includes("approval is stale") || message.includes("add-ons changed")) return "stale";
-  return "operationFailed";
-}
 
 export function SmartEstimateBuilder(props: BuilderProps) {
   const { t } = useTranslation();
@@ -75,17 +61,13 @@ function BuilderForm({ workspace, profiles, auth, clientRequestId, proposalDirty
 
   const override = overrideCents === undefined ? undefined : { baseCents: overrideCents, reason: reason || undefined };
   const lines = proposal?.lines ?? [];
-  let calculation: ReturnType<typeof calculateEstimate> | undefined;
-  let recommendation: ReturnType<typeof calculateEstimate> | undefined;
-  let pricingError: string | undefined;
+  const preview = estimatePreview(input, lines, override);
+  const { calculation, recommendation } = preview;
+  const pricingError = preview.error;
   let handoffError: string | undefined;
-  try {
-    recommendation = calculateEstimate(input, lines);
-    calculation = override ? calculateEstimate(input, lines, override) : recommendation;
-    validateEstimateHandoff(propertyType, calculation, lines);
-  } catch (error) {
-    if (calculation) handoffError = feedbackKey(error);
-    else pricingError = feedbackKey(error);
+  if (calculation) {
+    try { validateEstimateHandoff(propertyType, calculation, lines); }
+    catch (error) { handoffError = feedbackKey(error); }
   }
   const money = (value: number) => new Intl.NumberFormat(i18n.language, { style: "currency", currency: "USD" }).format(value / 100);
   const currentDraft = draft?.draftRevision === draftRevision ? draft : null;
@@ -150,13 +132,7 @@ function BuilderForm({ workspace, profiles, auth, clientRequestId, proposalDirty
     const profile = profiles.find(item => item.revisionId === id);
     setProfileRevisionId(profile?.revisionId);
     setProfileName(profile?.name);
-    if (profile) setInput(previous => ({
-      ...profile.defaults,
-      areaHundredths: previous.areaHundredths ?? profile.defaults.areaHundredths,
-      bedrooms: previous.bedrooms ?? profile.defaults.bedrooms,
-      bathHalves: previous.bathHalves ?? profile.defaults.bathHalves,
-      laborMinutes: profile.defaults.laborMinutes ?? previous.laborMinutes,
-    }));
+    if (profile) setInput(previous => applyEstimateProfile(previous, profile.defaults));
     markEdited();
   }
 
@@ -188,14 +164,7 @@ function BuilderForm({ workspace, profiles, auth, clientRequestId, proposalDirty
           {t("smartEstimates.replaceWalkthrough")}
         </button>
       </section>}
-      <label className="block text-sm font-medium">{t("smartEstimates.profile")}
-        <select className="input-field mt-1" value={profileRevisionId ?? ""} onChange={e => selectProfile(e.target.value)}>
-          <option value="">{t("smartEstimates.manual")}</option>
-          {profileRevisionId && !profiles.some(item => item.revisionId === profileRevisionId) &&
-            <option value={profileRevisionId}>{t("smartEstimates.savedProfile", { name: profileName ?? "" })}</option>}
-          {profiles.map(profile => <option key={profile.revisionId} value={profile.revisionId}>{profile.name}</option>)}
-        </select>
-      </label>
+      <EstimateProfileSelect profiles={profiles} value={profileRevisionId} savedName={profileName} onChange={selectProfile} />
       <SmartEstimateFields input={input} facts={facts} onChange={value => { setInput(value); markEdited(); }} />
       <p className="text-xs text-gray-600">{t("smartEstimates.quoteFactsHelp")}</p>
       {input.strategy === "hourly" && workspace.walkthroughLabor && <div className="space-y-1 text-sm">
@@ -211,13 +180,9 @@ function BuilderForm({ workspace, profiles, auth, clientRequestId, proposalDirty
           bedrooms: facts.bedrooms?.value ?? previous.bedrooms, bathHalves: facts.bathHalves?.value ?? previous.bathHalves }));
         markEdited();
       }}>{t("smartEstimates.useFacts")}</button>}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <EstimateNumber label="smartEstimates.fields.override" scale={100} value={overrideCents}
-          onChange={value => { setOverrideCents(value); markEdited(); }} />
-        {override && <label className="block text-sm font-medium">{t("smartEstimates.overrideReason")}
-          <input className="input-field mt-1" value={reason} maxLength={1000} onChange={e => { setReason(e.target.value); markEdited(); }} />
-        </label>}
-      </div>
+      <EstimatePriceAdjustment value={overrideCents} reason={reason} onChange={(value, nextReason) => {
+        setOverrideCents(value); setReason(nextReason); markEdited();
+      }} />
       <section className="space-y-2 rounded-lg bg-gray-50 p-3 text-sm">
         <h3 className="font-semibold">{t("smartEstimates.breakdown")}</h3>
         {recommendation && <dl className="grid grid-cols-[1fr_auto] gap-x-2 gap-y-1">

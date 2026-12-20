@@ -6,9 +6,23 @@ import { estimateBaseValidator, estimateOverrideValidator } from "../lib/smartEs
 import { proposalAddOnLineValidator } from "../lib/proposalAddOnLineItems";
 import { eligibleEstimateReplacement, estimateContext, fingerprintAddOns } from "../mutations/smartEstimates";
 import { resolveEstimatePropertyFacts } from "../lib/estimatePropertyFacts";
+import { restrictedOperations } from "../lib/subscriptionOperations";
 
 const auth = { userId: v.id("users"), sessionToken: v.string() };
 const noAccess = { sales: false, configuration: false };
+
+export const quickAccess = query({
+  args: auth, returns: v.boolean(),
+  handler: async (ctx, args) => {
+    try {
+      const actor = await requireSmartEstimatePreview(ctx, args, "sales");
+      return !await restrictedOperations(ctx, actor.companyId);
+    } catch (error) {
+      if (error instanceof StaffAuthorizationDenied) return false;
+      throw error;
+    }
+  },
+});
 
 export const access = query({
   args: auth, returns: v.object({ sales: v.boolean(), configuration: v.boolean() }),
