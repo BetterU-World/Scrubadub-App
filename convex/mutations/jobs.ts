@@ -1,6 +1,7 @@
 import { canLinkQuickLocation, clientTypeValidator, createRelationshipForActor } from "../lib/clientRelationships";
 import { createCanonicalJobForActor, type CanonicalJobCreation } from "../lib/canonicalJobCreation";
 import { scheduleApprovedReviewRequest } from "../lib/reviewRequestEligibility";
+import { requireSafePropertyChange } from "../lib/historicalClientAssociation";
 import { admitJobExecution, requireExistingWork, requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { recordClientSchedulingEvent } from "../lib/clientSchedulingEvents";
 import { operationalWorkerAvailable } from "../lib/operationalWorkerEligibility";
@@ -361,6 +362,7 @@ export const update = mutation({
       throw new Error("Use the pricing workflow to change the customer charge");
     }
 
+    if (args.propertyId && args.propertyId !== job.propertyId) await requireSafePropertyChange(ctx, job);
     const nextSchedule = { scheduledDate: args.scheduledDate ?? job.scheduledDate, startTime: args.startTime ?? job.startTime, durationMinutes: args.durationMinutes ?? job.durationMinutes };
     const scheduleSupplied = args.scheduledDate !== undefined || args.startTime !== undefined || args.durationMinutes !== undefined;
     if (scheduleSupplied) {

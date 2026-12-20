@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { PageLoader } from "@/components/ui/LoadingSpinner";
 import { ServicePricingPanel } from "@/components/owner/ServicePricingPanel";
 import { ResidentialInvoicePanel } from "@/components/owner/ResidentialInvoicePanel";
+import { HistoricalClientAssociation } from "@/components/owner/HistoricalClientAssociation";
 import { CommercialInvoiceCard } from "@/components/owner/CommercialInvoiceCard";
 
 function CommercialBilling() {
@@ -40,6 +41,7 @@ export function CreateInvoicePage() {
   const params = new URLSearchParams(useSearch());
   const jobId = params.get("job");
   const commercial = params.get("billing") === "commercial";
+  const [associatedJob, setAssociatedJob] = useState("");
   const [mode, setMode] = useState<"ready" | "attention">("ready");
   const [search, setSearch] = useState("");
   const [submittedSearch, setSubmittedSearch] = useState("");
@@ -78,6 +80,7 @@ export function CreateInvoicePage() {
           <Link href="/invoices/new" className="underline min-h-11">{t("invoiceCreation.change")}</Link></div>
         {selected === undefined ? <p role="status">{t("common.loading")}</p> : selected === null ? <p role="alert">{t("invoiceCreation.unavailable")}</p> : <>
           {summary(selected)}
+          {associatedJob === selected.jobId && !["ready", "existing"].includes(selected.reason) && <p role="status">{t("historicalClient.success")}</p>}
           {selected.reason === "commercial_job" ? <Link href={"/invoices/new?billing=commercial" + (selected.commercialAccountId ? "&account=" + selected.commercialAccountId : "")} className="btn-secondary inline-flex">{t("invoiceCreation.commercial")}</Link>
             : selected.reason === "shared_review" ? <Link href={workLink} className="underline inline-flex min-h-11">{t("invoiceCreation.openCleaning")}</Link> : <>
               {selected.reason === "not_approved" || selected.reason === "settlement_review" ?
@@ -87,9 +90,9 @@ export function CreateInvoicePage() {
               {["price_pending", "consent_pending", "add_ons_unconfirmed", "legacy_unverified", "invalid_snapshot"].includes(selected.reason) &&
                 !canManagePricing && <p>{t("invoiceCreation.askPricing")}</p>}
               {canManagePricing && !selected.existing && ["price_pending", "consent_pending", "legacy_unverified", "add_ons_unconfirmed", "invalid_snapshot"].includes(selected.reason) &&
-                <ServicePricingPanel key={selected.jobId} jobId={selected.jobId} />}
-              {selected.reason === "missing_relationship" && <p className="text-sm">{t("invoiceCreation.missingClientHelp")}</p>}
-              <ResidentialInvoicePanel key={selected.jobId} jobId={selected.jobId} noClient={selected.reason === "missing_relationship"} />
+                <ServicePricingPanel key={"pricing-" + selected.jobId} jobId={selected.jobId} />}
+              {selected.reason === "missing_relationship" && <HistoricalClientAssociation jobId={selected.jobId} onAssociated={() => setAssociatedJob(selected.jobId)} />}
+              <ResidentialInvoicePanel key={"invoice-" + selected.jobId} jobId={selected.jobId} noClient={selected.reason === "missing_relationship"} />
             </>}
         </>}
       </section>}

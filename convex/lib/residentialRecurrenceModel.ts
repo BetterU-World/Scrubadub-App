@@ -69,5 +69,5 @@ export const residentialTables = {
     status: v.union(v.literal("generated"), v.literal("cancelled")),
     generatedAt: v.number(),
     cancelledAt: v.optional(v.number()),
-  }).index("by_scheduleId_originalDate", ["scheduleId", "originalDate"]),
+  }).index("by_scheduleId_originalDate", ["scheduleId", "originalDate"]).index("by_jobId", ["jobId"]),
 };

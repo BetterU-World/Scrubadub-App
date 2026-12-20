@@ -1446,7 +1446,8 @@ export default defineSchema({
     entityId: v.string(),
     details: v.optional(v.string()),
     timestamp: v.number(),
-  }).index("by_companyId_timestamp", ["companyId", "timestamp"]),
+  }).index("by_companyId_timestamp", ["companyId", "timestamp"])
+    .index("by_companyId_entityType_entityId", ["companyId", "entityType", "entityId"]),
 
   companyAddOns: defineTable({
     checklistDefinitionId: v.optional(v.id("checklistDefinitions")),
@@ -2931,6 +2932,7 @@ export default defineSchema({
     .index("by_connectionId", ["connectionId"])
     .index("by_connectionId_externalUid", ["connectionId", "externalUid"])
     .index("by_propertyId", ["propertyId"])
+    .index("by_linkedJobId", ["linkedJobId"])
     .index("by_externalUid", ["externalUid"])
     .index("by_companyId_status", ["companyId", "status"]),
 
