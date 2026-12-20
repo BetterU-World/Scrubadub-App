@@ -2,6 +2,8 @@
 
 Implemented from remote main `b230dcecf8e53233ba4b9b6e408e7bd907465053`, independently verified unchanged on December 20, 2026. Work is isolated on `codex/sales-experience-v2-phase01a`; the founder's original checkout, generated-file modification, and unrelated artifacts were preserved.
 
+**Final hardening readiness: hold pending authenticated QA validation after a separately approved QA-only deployment.** The local implementation/tests are green. The verified safe QA deployment does not yet publish this branch's Quick Save or availability functions; no deployment or configuration change was performed.
+
 ## Result and user workflow
 
 An owner or delegated sales manager can price a cleaning before creating any business record.
@@ -11,7 +13,8 @@ An owner or delegated sales manager can price a cleaning before creating any bus
 3. See the live base price. Optional minimum and final-price adjustment retain the existing validation. The page clearly states that proposal add-ons are not included.
 4. **Save estimate** reveals inline customer intake. Select an active existing customer with email, or enter a real prospect name/email. Choose the service location classification; address is optional. No canonical property is required.
 5. **Cancel** returns to the same unsaved calculation, preserving intake and pricing values. Save failures retain the values and show localized feedback.
-6. **Save privately** creates one real manual request and one unapproved Smart Estimate, then opens `/requests/:id?estimate=1` with the existing estimate builder. The request header now has **Open estimate**, which reopens the current request's worksheet without requiring users to find the Walkthrough section. Saved work remains accessible through Requests.
+6. On an ordinary first success, **Save privately** creates one real manual request and one unapproved Smart Estimate, then opens `/requests/:id?estimate=1` with the existing estimate builder. The request header now has **Open estimate**, which reopens the current request's worksheet without requiring users to find the Walkthrough section. Saved work remains accessible through Requests.
+7. If the save recovers an already committed attempt, the page instead announces **Previously saved estimate recovered**. It states that this attempt saved no new changes, preserves current pricing/contact inputs as an unsaved reference, and offers **Review saved estimate (new tab)**. The current page remains open; the link opens the canonical request worksheet. Save/Cancel are removed and further form submits cannot issue another save. No revised values are automatically applied.
 
 The header action is not offered for archived requests. Existing walkthrough-source selection, approved revisions, proposal add-ons, stale checks, and application remain in the existing builder. The header does not arbitrarily select or reparent an assessment.
 
@@ -38,7 +41,7 @@ The frontend holds one random operation key for the transient estimate and reuse
 
 The server derives a receipt key from **company + authenticated staff actor + client operation key**. It uses the existing optional `clientRequests.idempotencyKey` and existing `by_originClientUserId_idempotencyKey` index, with undefined origin client user for staff-created requests. Authenticated-client request receipts occupy a different indexed origin-user range. No table, field, index or migration was added.
 
-The request insert, receipt and nested canonical estimate mutation participate in one transaction. A downstream validation failure rolls everything back. Concurrent inserts for the same receipt conflict through the indexed read and OCC retry; the retry returns the committed request/estimate IDs. The first committed operation wins. Retrying with changed inputs does not silently overwrite that committed estimate or later edits; the saved context is returned for review.
+The request insert, receipt and nested canonical estimate mutation participate in one transaction. A downstream validation failure rolls everything back. Concurrent inserts for the same receipt conflict through the indexed read and OCC retry; the retry returns the committed request/estimate IDs. The response now also returns `recovered: false` for creation and `recovered: true` for any receipt replay. The first committed operation wins. Retrying with changed inputs does not silently overwrite that committed estimate or later edits. Every replay conservatively requires explicit review, even when the inputs might be identical; no payload comparison or new receipt infrastructure is needed.
 
 The operation creates only a manual request and draft estimate. It does not call relationship ensure, property creation, walkthrough/proposal creation, notifications, invitations, email, jobs, invoices, or pricing profile creation. Tests verify unchanged related-record counts and no external fetches.
 
@@ -65,7 +68,7 @@ Quick Estimate does not bypass these gates. Preview fallback still respects the 
 
 ## Validation
 
-- Final combined run: **19 suites, 158 tests passed**. New backend tests cover all three tiers, no writes from availability/profile reads, atomic save/rollback, repeated and concurrent Save, first-result retry behavior, resume/edit without overwrite, active customer reuse, sales-only managers, location permissions, foreign/incompatible records, invalid identity/session/calculation, zero pricing, release off and restricted workspaces.
+- Final hardening combined run: **19 suites, 167 tests passed**. New backend tests cover all three tiers, no writes from availability/profile reads, atomic save/rollback, repeated and concurrent Save, first-result retry behavior, resume/edit without overwrite, active customer reuse, sales-only managers, location permissions, foreign/incompatible records, invalid identity/session/calculation, zero pricing, release off and restricted workspaces. Hardening adds committed-save/lost-response simulations for identical, changed-price and changed-customer retries, explicit replay indicators, corrected retries after definite failure, and missing-email record preservation.
 - New rendered jsdom interaction tests cover all four live methods, canonical parity, Flat without profiles, zero versus blank, scaled area/half-baths, labor guidance, minimum/override reason handling, deferred/canceled intake, retained data/key after failure, successful handoff callback, localized copy/focus and route denial. Entry tests cover localized bounded menu and unavailable states.
 - Existing regressions include Smart Estimates, walkthrough reliability/continuity, issued proposal snapshots, accepted add-on propagation, proposal editor/delivery, request scheduling, dashboard scheduling visibility, Quick Jobs, subscription operations and navigation.
 - Frontend and Convex TypeScript checks: passed. Local production frontend build: passed, including public prerender. The build reports a large application-chunk warning; no build failure was found.
@@ -129,7 +132,7 @@ Use a verified safe development/QA environment containing this branch when norma
 4. Try a below-minimum adjustment with and without a reason. Select a saved profile if one already exists; confirm quote facts remain and no company configuration is silently created.
 5. Click Save estimate, fill real fixture contact, then Cancel. Confirm calculation and intake values remain. Reopen Save; choose an existing active fixture customer or enter a prospect. Address is optional.
 6. Save privately. Confirm one request/estimate and no relationship, property, walkthrough, proposal, approval, job, invoice, invitation or email was created. Confirm the existing builder opens with the same inputs/override. Close it; use request-header Open estimate to resume. Revisit from Requests.
-7. Simulate a recoverable connection failure; retry/double-submit and confirm one committed request/estimate. Server regression tests exercise true concurrent requests and downstream rollback.
+7. Simulate a response discarded after a $200 save commits; change the visible amount to $250 and contact fields, then retry with the same operation key. Confirm the recovery notice, retained revised values and new-tab review link. The saved worksheet must retain $200 and the original contact; changes occur only through explicit canonical editing. Repeat with identical retry input, and after a definite validation failure followed by correction. Confirm exactly one request/estimate. Server regression tests exercise committed-result loss, true concurrent requests and downstream rollback deterministically.
 8. Repeat as sales-only manager: calculate and save prospect/reuse customer, with no new general client/location privileges. Confirm no-sales manager and unavailable/restricted authoring cannot enter/save.
 9. Use an existing request with a walkthrough/proposal: header entry must reopen the current worksheet, keep source/revision/add-ons, and preserve stale approval/application checks. Verify normal Quick Job scheduling still works.
 10. Repeat English/Spanish, keyboard focus, physical mobile keyboard, reduced height and 200% zoom in the full application shell. This last production-like check remains a release-review responsibility, not a passing claim from the isolated fixture.
@@ -143,3 +146,55 @@ Material limits: transient calculations are lost when leaving the page; saved co
 The shared controlled input/profile/adjustment/preview components and separated persistence callback support Phase 01B's unbound draft API without rebuilding the calculator. No unbound state, customer-free durable draft, sales drafts workspace, estimate-owned add-on storage or standalone walkthrough promotion has been implemented. Durable add-ons remain approved for Phase 03, not removed from the sprint.
 
 **No production data/configuration changes, merge or deployment were performed.**
+
+## Final hardening pass — December 20, 2026
+
+### Confirmed issue and smallest resolution
+
+The original server's first-commit-wins behavior was correct, but its response did not distinguish receipt recovery. After a lost response and revised inputs, automatic navigation could imply that the revised submission had been saved. The new `recovered` response flag and explicit review notice resolve that communication problem without changing persistence authority, operation keys, schema or financial semantics.
+
+Ordinary first success continues directly to the saved worksheet. A recovered operation stays on the calculator, focuses the localized recovery notice, and preserves revised price, override, profile selection, location classification, address and customer fields in component state. **Your current entries (not saved)** identifies the intake reference. The canonical review link opens a separate tab with `noopener noreferrer`; no pricing/contact values or session token are placed in the URL. No value transfer or overwrite occurs automatically. Further submissions are blocked after recovery and no new key is generated.
+
+The preserved reference remains transient: closing/reloading that calculator loses those local revisions. This is intentional Phase 01A scope, not durable offline storage. The recovered request/estimate itself remains durably available through the established workflow.
+
+### Missing-email review
+
+The original selector already displayed customers without email as disabled options. Hardening also treats whitespace-only email as missing and adds visible EN/ES guidance: the customer cannot be selected for saving yet, calculation may continue, and creating a duplicate prospect or invented email is not a workaround. The contact-validation error no longer suggests choosing another customer. No customer edit, invitation, duplicate relationship or new client-management capability was introduced. Backend tests verify rejection leaves the customer and all record counts unchanged, including for a sales-only manager.
+
+### Authenticated validation preflight and exact blocker
+
+Read-only checks against the configured development target established:
+
+| Check | Observation |
+|---|---|
+| Exact target | `https://majestic-turtle-198.convex.cloud`, the named QA fixture deployment |
+| `SCRUB_QA_ENABLED` | `true` |
+| `SCRUB_DISABLE_EXTERNAL_SIDE_EFFECTS` | `true` |
+| `APP_URL` | `http://localhost:5173` |
+| Read-only `qaFixtures:status` | Fixture exists with owner, manager, worker and client personas; no seeding/reset needed |
+| Published function spec: `mutations/smartEstimates.js:saveQuick` | **Absent** |
+| Published function spec: `queries/smartEstimatePreview.js:quickAccess` | **Absent** |
+| Existing `queries/smartEstimatePreview.js:workspace` | Present |
+
+The fixture manager is sales-authorized in the repository fixture definition (and also has broader existing permissions); this pass did not alter that actor. Sales-only permission boundaries remain covered by backend regression tests, not a claim of live persona validation.
+
+The exact blocker is missing deployed PR code, not missing fixtures or unknown safety flags. An authenticated run of this branch would require a QA deployment, which is not authorized by this hardening request. No attempt was made to run the new UI against absent functions, push code, change flags, seed/reset, or sign in to create sessions unnecessarily. No production customer data was used.
+
+**Smallest founder-assisted completion procedure:**
+
+1. Separately authorize a QA-only deployment of the reviewed PR #387 head to `majestic-turtle-198`, with existing data/configuration preserved and no reset/seed. Coordinate with any other user of this shared development deployment before changing its code. Confirm the fixture safety flags and authoring eligibility again immediately before testing; request separate approval for any required configuration change.
+2. After that authorized deployment, serve the same frontend commit at `http://localhost:5173` pointed to that QA target. Use the existing fixture owner and delegated manager. Verify the two new functions are published before beginning; no new discovery or fixture reset is necessary.
+3. Execute the ten smoke checks above in the full application shell, including new-tab canonical recovery. For deterministic browser lost-response validation, use a test transport that discards the successful first mutation result **after** awaiting server completion, then retry the same operation key. Do not infer a commit merely from toggling offline at an arbitrary time. Compare fixture request/estimate counts and original stored values before/after.
+4. Check 375×812, 390×844, English/Spanish, physical keyboard behavior and 200% zoom where available. Record authenticated results before changing this readiness recommendation.
+
+### Updated evidence and results
+
+- **167 tests / 19 suites passed**, including the original Phase 01A regression selection. The focused recovery/missing-email run passed **29 tests in 2 suites**. No new regression or pre-existing failure was encountered in these selected runs; no full-suite pass is claimed.
+- Frontend typecheck, Convex typecheck, production frontend build/public prerender and `git diff --check` passed. The build's application chunk-size warning remains non-fatal and was also present before hardening.
+- Actual isolated-browser checks exercised the simulated $200 commit/lost response → revised $250/contact → recovered notice in English at 375×812 and Spanish at 390×844. Revised inputs remained visible, Save buttons disappeared, focus moved to the notice, and no document horizontal overflow was observed. Missing-email guidance/disabled option were also verified. The simulated commit is in the fixture adapter; it is **not authenticated persistence**.
+- New captures: [English recovery](evidence/sales-phase01a/hardening/recovered-375-en.jpg), [Spanish recovery](evidence/sales-phase01a/hardening/recovered-390-es.jpg), [Spanish missing-email guidance](evidence/sales-phase01a/hardening/missing-email-390-es.jpg). Reproduce with the local fixture at `/estimates/quick?scenario=lost-response&lang=es`.
+- Authenticated end-to-end, full app-shell mobile integration, physical mobile keyboard and 200% zoom remain unverified. Prior mocked screenshots and current isolated screenshots are not represented as authenticated evidence.
+
+Hardening files: `convex/mutations/smartEstimates.ts`; `convex/lib/__tests__/quickEstimates.test.ts`; `packages/frontend/src/pages/owner/QuickEstimatePage.tsx` and `.test.ts`; EN/ES `common.json`; `scripts/fixtures/quick-estimate-visual/convex.ts`; this report; three new hardening screenshots. No schema/generated/release-gate/pricing-engine changes.
+
+**Recommendation: hold pending the specific separately approved QA deployment and authenticated owner/manager smoke run.** PR #387 stays a draft. No merge, deployment, environment mutation or Phase 01B implementation was performed during hardening.

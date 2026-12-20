@@ -11,7 +11,7 @@ import { QuickEstimateForm, QuickEstimatePage } from "./QuickEstimatePage";
 import { estimatePreview } from "../../components/owner/EstimateControls";
 
 const mocks = vi.hoisted(() => ({ language: "en", allowed: true, restricted: false,
-  save: vi.fn(), navigate: vi.fn(), query: vi.fn() }));
+  save: vi.fn(), navigate: vi.fn(), query: vi.fn(), customers: [] as Array<{ _id: string; displayName: string; email?: string }> }));
 vi.mock("wouter", () => ({ Link: ({ href, children, ...props }: any) => createElement("a", { href, ...props }, children), useLocation: () => ["/estimates/quick", mocks.navigate] }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { _id: "owner", companyId: "company", role: "owner" }, sessionToken: "synthetic" }) }));
 vi.mock("@/components/shared/RestrictedWorkspace", () => ({ useWorkspaceRestriction: () => ({ restricted: mocks.restricted }) }));
@@ -19,6 +19,7 @@ vi.mock("convex/react", () => ({ useMutation: () => mocks.save, useQuery: (refer
   const name = getFunctionName(reference); mocks.query(name, args);
   if (args === "skip") return undefined;
   if (name.endsWith(":quickAccess")) return mocks.allowed;
+  if (name.endsWith(":listForSelect")) return mocks.customers;
   return [];
 } }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: mocks.language }, t: (key: string) =>
@@ -27,7 +28,8 @@ let root: Root;
 let container: HTMLDivElement;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  mocks.language = "en"; mocks.allowed = true; mocks.restricted = false; vi.clearAllMocks();
+  mocks.language = "en"; mocks.allowed = true; mocks.restricted = false; mocks.customers = []; vi.clearAllMocks();
+  mocks.save.mockReset();
   container = document.createElement("div"); document.body.append(container); root = createRoot(container);
 });
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.unstubAllGlobals(); });
@@ -66,8 +68,8 @@ describe("Quick Estimate transient UI", () => {
     expect(container.textContent).not.toContain("quickEstimate.");
   });
 
-  it("preserves calculation, contact and operation key on failed save and resumes the committed estimate on retry", async () => {
-    mocks.save.mockRejectedValueOnce(new Error("network failure")).mockResolvedValueOnce({ requestId: "request", estimateId: "estimate" });
+  it("preserves calculation, contact and operation key on failure and completes a retry that had not committed", async () => {
+    mocks.save.mockRejectedValueOnce(new Error("network failure")).mockResolvedValueOnce({ requestId: "request", estimateId: "estimate", recovered: false });
     await render(); await change(en.smartEstimates.fields.flatBase, "200");
     await act(async () => button(en.quickEstimate.save).click());
     await change(en.quickEstimate.name, "Real"); await change(en.quickEstimate.email, "real@test.dev");
@@ -80,7 +82,63 @@ describe("Quick Estimate transient UI", () => {
     expect(mocks.save).toHaveBeenCalledTimes(2);
     expect(mocks.save.mock.calls[0][0].idempotencyKey).toBe(mocks.save.mock.calls[1][0].idempotencyKey);
     expect(mocks.save.mock.calls[0][0]).toMatchObject({ input: { baseCents: 20000 }, customer: { kind: "prospect", name: "Real", email: "real@test.dev" } });
-    expect(mocks.navigate).toHaveBeenCalledWith({ requestId: "request", estimateId: "estimate" });
+    expect(mocks.navigate).toHaveBeenCalledWith({ requestId: "request", estimateId: "estimate", recovered: false });
+  });
+
+  it("continues directly after an ordinary first save", async () => {
+    mocks.save.mockResolvedValueOnce({ requestId: "request", estimateId: "estimate", recovered: false });
+    await render(); await change(en.smartEstimates.fields.flatBase, "200");
+    await act(async () => button(en.quickEstimate.save).click());
+    await change(en.quickEstimate.name, "Real"); await change(en.quickEstimate.email, "real@test.dev");
+    await act(async () => Simulate.submit(container.querySelector("form")!));
+    expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({ requestId: "request", estimateId: "estimate", recovered: false });
+    expect(container.textContent).not.toContain(en.quickEstimate.recoveredTitle);
+  });
+
+  it.each(["en", "es"])("keeps revised pricing/contact visible and announces recovered work instead of silently navigating (%s)", async locale => {
+    mocks.language = locale; const copy = locale === "es" ? es : en;
+    mocks.save.mockRejectedValueOnce(new Error("Response lost after commit"))
+      .mockResolvedValueOnce({ requestId: "original-request", estimateId: "original-estimate", recovered: true });
+    await render(); await change(copy.smartEstimates.fields.flatBase, "200");
+    await act(async () => button(copy.quickEstimate.save).click());
+    await change(copy.quickEstimate.name, "Original"); await change(copy.quickEstimate.email, "original@test.dev");
+    await act(async () => Simulate.submit(container.querySelector("form")!));
+    await change(copy.smartEstimates.fields.flatBase, "250");
+    await change(copy.quickEstimate.name, "Revised"); await change(copy.quickEstimate.email, "revised@test.dev");
+    await act(async () => Simulate.submit(container.querySelector("form")!));
+    expect(mocks.save).toHaveBeenCalledTimes(2);
+    expect(mocks.save.mock.calls[0][0].idempotencyKey).toBe(mocks.save.mock.calls[1][0].idempotencyKey);
+    expect(mocks.save.mock.calls[1][0]).toMatchObject({ input: { baseCents: 25000 }, customer: { name: "Revised", email: "revised@test.dev" } });
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(container.textContent).toContain(copy.quickEstimate.recoveredTitle);
+    expect(container.textContent).toContain(copy.quickEstimate.recoveredHelp);
+    const recovery = container.querySelector('section[aria-labelledby="quick-estimate-recovery"]')!;
+    expect(document.activeElement).toBe(recovery);
+    const review = recovery.querySelector("a")!;
+    expect(review.href).toContain("/requests/original-request?estimate=1");
+    expect(review.target).toBe("_blank");
+    expect(review.rel).toContain("noopener");
+    expect((container.querySelector('input[type="email"]') as HTMLInputElement).value).toBe("revised@test.dev");
+    expect(container.querySelector("output")?.textContent).toContain(locale === "es" ? "250,00" : "250.00");
+    expect(button(copy.quickEstimate.confirmSave)).toBeUndefined();
+    await act(async () => Simulate.submit(container.querySelector("form")!));
+    expect(mocks.save).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["en", "es"])("shows customers without email as unavailable and explains the limitation without duplicate/fake-contact workarounds (%s)", async locale => {
+    mocks.language = locale; const copy = locale === "es" ? es : en;
+    mocks.customers = [{ _id: "missing", displayName: "Customer without email" }, { _id: "spaces", displayName: "Whitespace email", email: " " },
+      { _id: "available", displayName: "Existing", email: "real@test.dev" }];
+    await render(); await change(copy.smartEstimates.fields.flatBase, "200");
+    await act(async () => button(copy.quickEstimate.save).click());
+    for (const id of ["missing", "spaces"]) {
+      const option = container.querySelector(`option[value="${id}"]`) as HTMLOptionElement;
+      expect(option).not.toBeNull(); expect(option.disabled).toBe(true);
+      expect(option.textContent).toContain(copy.quickEstimate.emailMissing);
+    }
+    expect((container.querySelector('option[value="available"]') as HTMLOptionElement).disabled).toBe(false);
+    expect(container.textContent).toContain(copy.quickEstimate.emailMissingHelp);
+    expect(mocks.save).not.toHaveBeenCalled();
   });
 
   it("renders all four methods with canonical live results, half baths and appropriate numeric scales", async () => {

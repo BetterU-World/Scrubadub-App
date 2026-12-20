@@ -55,17 +55,20 @@ export function QuickEstimateForm({ auth, profiles, profilesLoading = false, sav
   const [leadType, setLeadType] = useState<SaveArgs["leadType"]>("residential");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [recovery, setRecovery] = useState<Saved>();
   const saving = useRef(false);
   const saveKey = useRef<string>();
   const intakeHeading = useRef<HTMLHeadingElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
   const errorRegion = useRef<HTMLParagraphElement>(null);
+  const recoveryRegion = useRef<HTMLElement>(null);
   const customers = useQuery(api.queries.clientRelationships.listForSelect, intake ? auth : "skip");
   const override = overrideCents === undefined ? undefined : { baseCents: overrideCents, reason: reason || undefined };
   const preview = estimatePreview(input, [], override);
   const money = (value: number) => new Intl.NumberFormat(i18n.language, { style: "currency", currency: "USD" }).format(value / 100);
   useEffect(() => { if (intake) intakeHeading.current?.focus(); }, [intake]);
   useEffect(() => { if (error) errorRegion.current?.focus(); }, [error]);
+  useEffect(() => { if (recovery) recoveryRegion.current?.focus(); }, [recovery]);
 
   function cancelIntake() {
     setIntake(false); setError(undefined);
@@ -73,7 +76,7 @@ export function QuickEstimateForm({ auth, profiles, profilesLoading = false, sav
   }
   async function persist(event: FormEvent) {
     event.preventDefault();
-    if (saving.current || !preview.calculation) return;
+    if (saving.current || recovery || !preview.calculation) return;
     saving.current = true; setBusy(true); setError(undefined);
     try {
       saveKey.current ??= crypto.randomUUID();
@@ -82,7 +85,8 @@ export function QuickEstimateForm({ auth, profiles, profilesLoading = false, sav
         customer: customer === "prospect" ? { kind: "prospect", name, email }
           : { kind: "existing", relationshipId: customer as Id<"clientRelationships"> },
       });
-      onSaved(result);
+      if (result.recovered) setRecovery(result);
+      else onSaved(result);
     } catch (cause) {
       const code = cause instanceof ConvexError && typeof cause.data === "string" ? cause.data : "";
       const supported = ["contactRequired", "customerUnavailable", "locationPermission", "locationUnavailable", "locationTypeMismatch", "addressTooLong", "resumeRequired", "invalidSaveKey"];
@@ -92,6 +96,15 @@ export function QuickEstimateForm({ auth, profiles, profilesLoading = false, sav
   return <div className="mx-auto min-w-0 max-w-3xl">
     <PageHeader title={t("quickEstimate.title")} description={t("quickEstimate.intro")}
       back={{ href: "/requests", label: t("navigation.backToRequests") }} />
+    {recovery && <section ref={recoveryRegion} tabIndex={-1} role="status" aria-labelledby="quick-estimate-recovery"
+      className="mb-5 space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
+      <h2 id="quick-estimate-recovery" className="font-semibold">{t("quickEstimate.recoveredTitle")}</h2>
+      <p className="text-sm">{t("quickEstimate.recoveredHelp")}</p>
+      <Link href={`/requests/${recovery.requestId}?estimate=1`} target="_blank" rel="noopener noreferrer"
+        className="btn-primary inline-flex min-h-11 items-center justify-center whitespace-normal text-center">
+        {t("quickEstimate.reviewRecovered")}
+      </Link>
+    </section>}
     <div className="card min-w-0 space-y-5">
       <fieldset disabled={busy} className="min-w-0 space-y-5">
         <SmartEstimateFields input={input} onChange={setInput} />
@@ -120,16 +133,17 @@ export function QuickEstimateForm({ auth, profiles, profilesLoading = false, sav
         <button ref={saveButton} type="button" disabled={!preview.calculation} className="btn-primary min-h-11 w-full sm:w-auto" onClick={() => setIntake(true)}>{t("quickEstimate.save")}</button>
         <p className="text-xs text-gray-600">{t("quickEstimate.unsaved")}</p>
       </div> : <form onSubmit={persist} className="space-y-4 border-t pt-5" aria-labelledby="quick-estimate-customer">
-        <h2 ref={intakeHeading} id="quick-estimate-customer" tabIndex={-1} className="text-lg font-semibold">{t("quickEstimate.saveHeading")}</h2>
-        <p className="text-sm text-gray-600">{t("quickEstimate.saveHelp")}</p>
+        <h2 ref={intakeHeading} id="quick-estimate-customer" tabIndex={-1} className="text-lg font-semibold">{t(recovery ? "quickEstimate.unsavedReference" : "quickEstimate.saveHeading")}</h2>
+        {!recovery && <p className="text-sm text-gray-600">{t("quickEstimate.saveHelp")}</p>}
         <fieldset disabled={busy} className="min-w-0 space-y-4">
           <label className="block text-sm font-medium">{t("quickEstimate.customer")}
             <select className="input-field mt-1" value={customer} onChange={e => setCustomer(e.target.value)}>
               <option value="prospect">{t("quickEstimate.prospect")}</option>
-              {customers?.map(item => <option key={item._id} value={item._id} disabled={!item.email}>{item.displayName}{item.email ? ` · ${item.email}` : ` · ${t("quickEstimate.emailMissing")}`}</option>)}
+              {customers?.map(item => <option key={item._id} value={item._id} disabled={!item.email?.trim()}>{item.displayName}{item.email?.trim() ? ` · ${item.email}` : ` · ${t("quickEstimate.emailMissing")}`}</option>)}
             </select>
           </label>
           {customers === undefined && <p role="status" className="text-sm">{t("smartEstimates.loading")}</p>}
+          {customers?.some(item => !item.email?.trim()) && <p className="text-sm text-gray-600">{t("quickEstimate.emailMissingHelp")}</p>}
           {customer === "prospect" && <div className="grid min-w-0 gap-3 sm:grid-cols-2">
             <label className="block text-sm font-medium">{t("quickEstimate.name")}
               <input className="input-field mt-1" autoComplete="name" value={name} onChange={e => setName(e.target.value)} required maxLength={200} pattern=".*\S.*" />
@@ -148,10 +162,10 @@ export function QuickEstimateForm({ auth, profiles, profilesLoading = false, sav
           </label>
         </fieldset>
         {error && <p ref={errorRegion} tabIndex={-1} role="alert" className="text-sm text-red-800">{t(error)}</p>}
-        <div className="flex flex-col gap-3 sm:flex-row">
+        {!recovery && <div className="flex flex-col gap-3 sm:flex-row">
           <button type="submit" className="btn-primary min-h-11" disabled={busy || !preview.calculation}>{t(busy ? "common.saving" : "quickEstimate.confirmSave")}</button>
           <button type="button" className="btn-secondary min-h-11" disabled={busy} onClick={cancelIntake}>{t("common.cancel")}</button>
-        </div>
+        </div>}
       </form>}
     </div>
   </div>;

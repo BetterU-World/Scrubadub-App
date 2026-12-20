@@ -43,8 +43,8 @@ export const saveQuick = mutation({
     leadType: v.union(v.literal("residential"), v.literal("str_airbnb"), v.literal("commercial")),
     address: v.optional(v.string()),
   },
-  returns: v.object({ requestId: v.id("clientRequests"), estimateId: v.id("smartEstimates") }),
-  handler: async (ctx, args): Promise<{ requestId: Id<"clientRequests">; estimateId: Id<"smartEstimates"> }> => {
+  returns: v.object({ requestId: v.id("clientRequests"), estimateId: v.id("smartEstimates"), recovered: v.boolean() }),
+  handler: async (ctx, args): Promise<{ requestId: Id<"clientRequests">; estimateId: Id<"smartEstimates">; recovered: boolean }> => {
     const actor = await requireSmartEstimatePreview(ctx, args, "sales");
     await requireSubscriptionOperation(ctx, actor.companyId, "new_operational_work");
     await requireSubscriptionOperation(ctx, actor.companyId, "operational_configuration");
@@ -59,7 +59,7 @@ export const saveQuick = mutation({
         .withIndex("by_companyId_clientRequestId", q => q.eq("companyId", actor.companyId).eq("clientRequestId", previous._id)).unique();
       if (!estimate) throw new ConvexError("quickEstimate.resumeRequired");
       // A retry returns the committed result; it never overwrites later edits.
-      return { requestId: previous._id, estimateId: estimate._id };
+      return { requestId: previous._id, estimateId: estimate._id, recovered: true };
     }
     validateEstimateDraft(args.input, args.override);
     calculateEstimate(args.input, [], args.override);
@@ -107,7 +107,7 @@ export const saveQuick = mutation({
       ...authArgsFrom(args), clientRequestId: requestId, input: args.input,
       override: args.override, profileRevisionId: args.profileRevisionId,
     });
-    return { requestId, estimateId };
+    return { requestId, estimateId, recovered: false };
   },
 });
 

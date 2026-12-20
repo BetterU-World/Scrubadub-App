@@ -68,6 +68,7 @@ describe("Phase 01A request-bound Quick Estimates", () => {
     expect(await s.t.query(api.queries.smartEstimatePreview.profiles, s.owner)).toEqual([]);
     expect(await counts(s)).toEqual(before);
     const result = await s.t.mutation(save, s.args);
+    expect(result.recovered).toBe(false);
     expect(await s.t.run(ctx => ctx.db.get(result.requestId))).toMatchObject({ requesterName: "Real Prospect", requesterEmail: "prospect@test.dev", propertySnapshot: { address: "2 Main" } });
     expect(await counts(s)).toEqual({ ...before, clientRequests: 1, smartEstimates: 1 });
     expect(fetch).not.toHaveBeenCalled();
@@ -76,8 +77,10 @@ describe("Phase 01A request-bound Quick Estimates", () => {
   it("returns one committed result for repeated, concurrent and changed-payload retries", async () => {
     const s = await setup();
     const results = await Promise.all([s.t.mutation(save, s.args), s.t.mutation(save, s.args)]);
-    expect(results[0]).toEqual(results[1]);
-    expect(await s.t.mutation(save, { ...s.args, input: { ...s.args.input, baseCents: 99999 } })).toEqual(results[0]);
+    expect(results[0].requestId).toBe(results[1].requestId);
+    expect(results[0].estimateId).toBe(results[1].estimateId);
+    expect(results.map(result => result.recovered).sort()).toEqual([false, true]);
+    expect(await s.t.mutation(save, { ...s.args, input: { ...s.args.input, baseCents: 99999 } })).toEqual({ ...results[0], recovered: true });
     expect(await counts(s)).toMatchObject({ clientRequests: 1, smartEstimates: 1 });
     expect(await s.t.run(ctx => ctx.db.get(results[0].estimateId))).toMatchObject({ draftRevision: 1, input: { baseCents: 20000 } });
     const workspace = await s.t.query(api.queries.smartEstimatePreview.workspace, { ...s.owner, clientRequestId: results[0].requestId });
@@ -88,13 +91,42 @@ describe("Phase 01A request-bound Quick Estimates", () => {
     expect(await s.t.run(ctx => ctx.db.get(results[0].estimateId))).toMatchObject({ draftRevision: 2, input: { baseCents: 21000 } });
   });
 
+  it.each(["identical", "pricing", "customer"] as const)("recovers a committed save after a lost response with %s retry input", async change => {
+    const s = await setup(); const before = await counts(s);
+    // The transaction commits, then transport loses its response. No database rollback is simulated.
+    await expect((async () => {
+      await s.t.mutation(save, s.args);
+      throw new Error("Response lost after commit");
+    })()).rejects.toThrow("Response lost after commit");
+    const current: Save = { ...s.args,
+      ...(change === "pricing" ? { input: { ...s.args.input, baseCents: 25000 } } : {}),
+      ...(change === "customer" ? { customer: { kind: "prospect", name: "Revised Customer", email: "revised@test.dev" } } : {}),
+    };
+    const result = await s.t.mutation(save, current);
+    expect(result.recovered).toBe(true);
+    expect(await s.t.run(ctx => ctx.db.get(result.requestId))).toMatchObject({ requesterName: "Real Prospect", requesterEmail: "prospect@test.dev" });
+    expect(await s.t.run(ctx => ctx.db.get(result.estimateId))).toMatchObject({ draftRevision: 1, input: { baseCents: 20000 } });
+    expect(await counts(s)).toEqual({ ...before, clientRequests: 1, smartEstimates: 1 });
+  });
+
   it("rolls back the inserted request when canonical estimate profile validation fails", async () => {
     const s = await setup(); const before = await counts(s);
     await expect(s.t.mutation(save, { ...s.args, profileRevisionId: s.foreignProfile })).rejects.toThrow("Pricing profile is unavailable");
     expect(await counts(s)).toEqual(before);
     const result = await s.t.mutation(save, s.args);
     expect(result.requestId).toBeTruthy();
+    expect(result.recovered).toBe(false);
     expect(await counts(s)).toMatchObject({ clientRequests: 1, smartEstimates: 1 });
+  });
+
+  it("rejects an existing customer without email without modifying the customer or creating a duplicate", async () => {
+    const s = await setup();
+    await s.t.run(ctx => ctx.db.patch(s.relationshipId, { email: undefined }));
+    const before = await counts(s);
+    const customerBefore = await s.t.run(ctx => ctx.db.get(s.relationshipId));
+    await expect(s.t.mutation(save, { ...s.args, ...s.sales, customer: { kind: "existing", relationshipId: s.relationshipId } })).rejects.toThrow("contactRequired");
+    expect(await s.t.run(ctx => ctx.db.get(s.relationshipId))).toEqual(customerBefore);
+    expect(await counts(s)).toEqual(before);
   });
 
   it("lets sales-only managers reuse real customers without changing them or creating related records", async () => {
@@ -129,6 +161,7 @@ describe("Phase 01A request-bound Quick Estimates", () => {
     await expect(s.t.mutation(save, { ...s.args, input: { ...s.args.input, baseCents: -1 } })).rejects.toThrow();
     expect(await counts(s)).toMatchObject({ clientRequests: 0 });
     const result = await s.t.mutation(save, { ...s.args, input: { ...s.args.input, baseCents: 0 } });
+    expect(result.recovered).toBe(false);
     expect(await s.t.run(ctx => ctx.db.get(result.estimateId))).toMatchObject({ input: { baseCents: 0 } });
   });
 
