@@ -6,7 +6,7 @@ import { SharedWorkNotice } from "@/components/SharedWorkNotice";
 const state = vi.hoisted(() => ({ status: "pending", allowed: false, role: "owner" }));
 beforeEach(() => { state.status = "pending"; state.allowed = false; state.role = "owner"; });
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }) }));
-vi.mock("wouter", () => ({ useLocation: () => ["/jobs/copy/edit", vi.fn()], useParams: () => ({ id: "copy" }), Link: ({ href, children }: any) => createElement("a", { href }, children) }));
+vi.mock("wouter", () => ({ useSearch: () => "", useLocation: () => ["/jobs/copy/edit", vi.fn()], useParams: () => ({ id: "copy" }), Link: ({ href, children }: any) => createElement("a", { href }, children) }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { _id: "owner", companyId: "recipient", role: state.role, canCreateJobs: true, canApproveForms: true, canRequestRework: true }, sessionToken: "test" }), getStaffSessionToken: () => "test" }));
 vi.mock("@/components/ui/FeedbackProvider", () => ({ useFeedback: () => ({ error: vi.fn(), success: vi.fn() }), useFeedbackState: () => [null, vi.fn()] }));
 vi.mock("@/components/payments/PerformedWorkerPicker", () => ({ usePerformedWorkers: () => ({ selected: [], candidates: [], setSelected: vi.fn() }), PerformedWorkerPicker: () => null }));

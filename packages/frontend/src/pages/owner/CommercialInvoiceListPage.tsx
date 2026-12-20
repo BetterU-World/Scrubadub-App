@@ -11,9 +11,9 @@ import { FileText } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { clsx } from "clsx";
 
-type InvoiceStatus = "draft" | "issued" | "paid" | "void";
+type InvoiceStatus = "all" | "draft" | "issued" | "paid" | "void";
 
-const STATUSES: InvoiceStatus[] = ["draft", "issued", "paid", "void"];
+const STATUSES: InvoiceStatus[] = ["all", "draft", "issued", "paid", "void"];
 
 function formatCents(cents: number | undefined) {
   if (cents == null) return "$0.00";
@@ -31,20 +31,23 @@ function formatDate(date: string | undefined) {
 export function CommercialInvoiceListPage() {
   const { user, sessionToken } = useAuth();
   const { t } = useTranslation();
-  const [status, setStatus] = useState<InvoiceStatus>("draft");
+  const [status, setStatus] = useState<InvoiceStatus>("all");
 
   const invoices = useQuery(
     (api as any).queries.invoices.listByCompany,
-    user && sessionToken ? { userId: user._id, sessionToken, status } : "skip"
+    user && sessionToken ? { userId: user._id, sessionToken, status: status === "all" ? undefined : status } : "skip"
   );
 
   if (!user || invoices === undefined) return <PageLoader />;
 
+  const canCreate = user.role === "owner" || user.canManageInvoices === true;
+  const createAction = canCreate ? <Link href="/invoices/new" className="btn-primary inline-flex items-center justify-center">{t("invoiceCreation.title")}</Link> : undefined;
   return (
     <div>
       <PageHeader
         title={t("invoices.allInvoices")}
-        description={t("invoices.companyDescription")}
+        description={t("invoiceCreation.workspaceDescription")}
+        action={createAction}
       />
 
       <div className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
@@ -60,7 +63,7 @@ export function CommercialInvoiceListPage() {
                 : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
             )}
           >
-            {t(`invoices.statuses.${value}`)}
+            {t(value === "all" ? "invoiceCreation.all" : `invoices.statuses.${value}`)}
           </button>
         ))}
       </div>
@@ -69,7 +72,8 @@ export function CommercialInvoiceListPage() {
         <EmptyState
           icon={FileText}
           title={t("invoices.none")}
-          description={t("invoices.emptyForStatus")}
+          description={t(canCreate ? "invoiceCreation.emptyWorkspace" : "invoices.emptyForStatus")}
+          action={createAction}
         />
       ) : (
         <div className="card overflow-hidden">
