@@ -78,7 +78,7 @@ export function ClientRelationshipListPage() {
   const handleCreate = async (event: FormEvent) => {
     event.preventDefault();
     if (originatingPropertyId && (!property || property.clientRelationshipId)) {
-      showToast("This property is unavailable or already has a client", "error");
+      showToast(t("clientRelationships.propertyUnavailable"), "error");
       return;
     }
     setSaving(true);
@@ -97,11 +97,11 @@ export function ClientRelationshipListPage() {
       });
       setForm(EMPTY_FORM);
       setShowCreate(false);
-      showToast("Client relationship created", "success");
+      showToast(t("clientRelationships.created"), "success");
       if (invoiceJob) navigate("/invoices/new?job=" + invoiceJob);
       else if (property && !property.clientRelationshipId) navigate(`/properties/${property._id}`);
     } catch (err: any) {
-      showToast(err.message || "Failed to create client relationship", "error");
+      showToast(err.message || t("clientRelationships.createFailed"), "error");
     } finally {
       setSaving(false);
     }
@@ -120,7 +120,7 @@ export function ClientRelationshipListPage() {
             className="btn-primary flex items-center gap-2"
           >
             <Plus className="h-4 w-4" />
-            New Client
+            {t("clientRelationships.newClient")}
           </button>
         }
       />
@@ -130,7 +130,7 @@ export function ClientRelationshipListPage() {
           {property && !property.clientRelationshipId && <p className="text-sm text-gray-600">{property.address}</p>}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block">
-              <span className="text-xs font-medium text-gray-600">Display name</span>
+              <span className="text-xs font-medium text-gray-600">{t("clientRelationships.fields.displayName")}</span>
               <input
                 className="input-field mt-1"
                 value={form.displayName}
@@ -139,7 +139,7 @@ export function ClientRelationshipListPage() {
               />
             </label>
             <label className="block">
-              <span className="text-xs font-medium text-gray-600">Client type</span>
+              <span className="text-xs font-medium text-gray-600">{t("clientRelationships.fields.clientType")}</span>
               <select
                 className="input-field mt-1 capitalize"
                 value={form.clientType}
@@ -147,13 +147,13 @@ export function ClientRelationshipListPage() {
               >
                 {CLIENT_TYPES.map((type) => (
                   <option key={type} value={type}>
-                    {label(type)}
+                    {t(`clientRelationships.clientTypes.${type}`)}
                   </option>
                 ))}
               </select>
             </label>
             <label className="block">
-              <span className="text-xs font-medium text-gray-600">Business name</span>
+              <span className="text-xs font-medium text-gray-600">{t("clientRelationships.fields.businessName")}</span>
               <input
                 className="input-field mt-1"
                 value={form.businessName}
@@ -161,7 +161,7 @@ export function ClientRelationshipListPage() {
               />
             </label>
             <label className="block">
-              <span className="text-xs font-medium text-gray-600">Primary contact</span>
+              <span className="text-xs font-medium text-gray-600">{t("clientRelationships.fields.primaryContactName")}</span>
               <input
                 className="input-field mt-1"
                 value={form.primaryContactName}
@@ -169,7 +169,7 @@ export function ClientRelationshipListPage() {
               />
             </label>
             <label className="block">
-              <span className="text-xs font-medium text-gray-600">Email</span>
+              <span className="text-xs font-medium text-gray-600">{t("clientRelationships.fields.email")}</span>
               <input
                 type="email"
                 className="input-field mt-1"
@@ -178,7 +178,7 @@ export function ClientRelationshipListPage() {
               />
             </label>
             <label className="block">
-              <span className="text-xs font-medium text-gray-600">Phone</span>
+              <span className="text-xs font-medium text-gray-600">{t("clientRelationships.fields.phone")}</span>
               <input
                 className="input-field mt-1"
                 value={form.phone}
@@ -186,7 +186,7 @@ export function ClientRelationshipListPage() {
               />
             </label>
             <label className="block">
-              <span className="text-xs font-medium text-gray-600">Status</span>
+              <span className="text-xs font-medium text-gray-600">{t("clientRelationships.fields.status")}</span>
               <select
                 className="input-field mt-1 capitalize"
                 value={form.status}
@@ -194,7 +194,7 @@ export function ClientRelationshipListPage() {
               >
                 {STATUSES.map((status) => (
                   <option key={status} value={status}>
-                    {status}
+                    {t(`clientRelationships.statuses.${status}`)}
                   </option>
                 ))}
               </select>
@@ -202,11 +202,11 @@ export function ClientRelationshipListPage() {
           </div>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setShowCreate(false)} className="btn-secondary">
-              Cancel
+              {t("common.cancel")}
             </button>
             <button type="submit" disabled={saving} className="btn-primary flex items-center gap-2">
               <Save className="h-4 w-4" />
-              {saving ? "Saving..." : "Save Client"}
+              {t(saving ? "common.saving" : "common.save")}
             </button>
           </div>
         </form>

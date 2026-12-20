@@ -3398,7 +3398,11 @@
       "serviceAgreements": "No service agreements yet.",
       "invoices": "No invoices yet.",
       "jobs": "No jobs yet."
-    }
+    },
+    "newClient": "New client",
+    "created": "Client record created",
+    "createFailed": "Failed to create client record",
+    "propertyUnavailable": "This property is unavailable or already has a client"
   },
   "invite": {
     "signIn": "Sign In",
@@ -5634,7 +5638,8 @@
     "warn": "Disable this invoice link? A payment already in progress may still complete.",
     "failed": "Access could not be updated. Refresh the invoice and try again.",
     "active": "Anyone with this link can view this invoice. No portal account is needed.",
-    "stale": "Delivery details changed. Review the recipient again."
+    "stale": "Delivery details changed. Review the recipient again.",
+    "issueHelper": "Issuing finalizes this invoice. Then review the recipient and choose Send invoice to email a private link. No customer portal account is required, and issuing does not send an email."
   },
   "quickBilling": {
     "title": "Client and price (optional)",

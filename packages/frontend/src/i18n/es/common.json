@@ -3399,7 +3399,11 @@
       "serviceAgreements": "Aun no hay acuerdos de servicio.",
       "invoices": "Aun no hay facturas.",
       "jobs": "Aun no hay trabajos."
-    }
+    },
+    "newClient": "Nuevo cliente",
+    "created": "Registro del cliente creado",
+    "createFailed": "No se pudo crear el registro del cliente",
+    "propertyUnavailable": "Esta propiedad no está disponible o ya tiene un cliente"
   },
   "invite": {
     "signIn": "Iniciar sesión",
@@ -5637,7 +5641,8 @@
     "warn": "¿Desactivar este enlace? Un pago en curso aún podría completarse.",
     "failed": "No se pudo actualizar el acceso. Actualiza la factura e inténtalo de nuevo.",
     "active": "Quien tenga el enlace podrá ver esta factura sin una cuenta del portal.",
-    "stale": "Cambiaron los datos de envío. Revisa el destinatario otra vez."
+    "stale": "Cambiaron los datos de envío. Revisa el destinatario otra vez.",
+    "issueHelper": "Emitir finaliza esta factura. Después, revisa el destinatario y selecciona Enviar factura para enviar un enlace privado por correo. No se requiere una cuenta del portal y emitir no envía ningún correo."
   },
   "quickBilling": {
     "title": "Cliente y precio (opcional)",

@@ -4,15 +4,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../../i18n/en/common.json";
 import es from "../../i18n/es/common.json";
 import { invoiceEmailPresentation } from "../../lib/invoiceWorkflowPresentation";
-const state = vi.hoisted(() => ({ invoice: {} as any, user: { _id: "owner", role: "owner", canManageInvoices: false } }));
+const state = vi.hoisted(() => ({ language: "en", invoice: {} as any, user: { _id: "owner", role: "owner", canManageInvoices: false } }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: state.user, sessionToken: "session" }) }));
 vi.mock("convex/react", () => ({ useQuery: () => state.invoice, useAction: () => vi.fn(), useMutation: () => vi.fn() }));
 vi.mock("wouter", () => ({ useParams: () => ({ id: "invoice" }), Link: ({ children }: any) => createElement("a", {}, children) }));
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key.split(".").reduce((value: any, part) => value?.[part], en) ?? key }) }));
+vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string, args: any = {}) => { const value = key.split(".").reduce((value: any, part) => value?.[part], state.language === "en" ? en : es) ?? key; return typeof value === "string" ? value.replace(/{{(\w+)}}/g, (_, k) => args[k] ?? "") : value; } }) }));
 vi.mock("@/components/ui/FeedbackProvider", () => ({ useFeedbackState: () => [null, vi.fn()] }));
 import { CommercialInvoiceDetailPage } from "./CommercialInvoiceDetailPage";
 const render = () => renderToStaticMarkup(createElement(CommercialInvoiceDetailPage));
 beforeEach(() => {
+  state.language = "en";
   state.user = { _id: "owner", role: "owner", canManageInvoices: false };
   state.invoice = { _id: "invoice", title: "Existing invoice", invoiceNumber: "INV-1", invoiceType: "commercial", status: "issued",
     subtotalCents: 10000, taxCents: 0, totalCents: 10000, jobIds: [], jobs: [], displayLines: [],
@@ -57,4 +58,19 @@ describe("invoice financial status and email evidence", () => {
       expect(es.invoiceDelivery[key]).toBeTruthy(); expect(es.invoiceDelivery[key]).not.toBe(en.invoiceDelivery[key]);
     }
   });
+});
+
+
+it.each(["en", "es"])("keeps guest issuance independent of enrollment and translates accepted pricing (%s)", language => {
+  state.language = language;
+  const copy = language === "en" ? en : es;
+  Object.assign(state.invoice, { status: "draft", invoiceType: "job", guest: { ready: true, recipient: "alex@example.test", revision: 1 },
+    jobPricingSnapshot: { pricingSource: "post_service_quote", pricingRevision: 1 } });
+  const html = render();
+  expect(html).toContain(copy.guestDelivery.issueHelper);
+  expect(html).not.toContain(copy.invoices.issueHelper);
+  expect(html).toContain(copy.jobPricing.sources.post_service_quote);
+  expect(html).not.toContain("post_service_quote");
+  state.invoice.invoiceType = "commercial"; delete state.invoice.guest;
+  expect(render().replace(/&#x27;/g, "\u0027")).toContain(copy.invoices.issueHelper);
 });
