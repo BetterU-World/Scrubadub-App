@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { usePaginatedQuery, useQuery } from "convex/react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useTranslation } from "react-i18next";
@@ -43,6 +43,7 @@ export function CreateInvoicePage() {
   const jobId = params.get("job");
   const commercial = params.get("billing") === "commercial";
   const [associatedJob, setAssociatedJob] = useState("");
+  const selectedPanel = useRef<HTMLElement>(null);
   const [mode, setMode] = useState<"ready" | "attention">("ready");
   const [search, setSearch] = useState("");
   const [submittedSearch, setSubmittedSearch] = useState("");
@@ -76,7 +77,7 @@ export function CreateInvoicePage() {
       <Link href="/invoices/new?billing=commercial" className={commercial ? "btn-primary" : "btn-secondary"} aria-current={commercial ? "page" : undefined}>{t("invoiceCreation.commercial")}</Link>
     </nav>
     {commercial ? <CommercialBilling /> : <>
-      {jobId && <section className="card space-y-4" aria-label={t("invoiceCreation.selected")}>
+      {jobId && <section ref={selectedPanel} tabIndex={-1} className="card space-y-4" aria-label={t("invoiceCreation.selected")}>
         <div className="flex justify-between gap-3"><h2 className="font-semibold">{t("invoiceCreation.selected")}</h2>
           <Link href="/invoices/new" className="underline min-h-11">{t("invoiceCreation.change")}</Link></div>
         {selected === undefined ? <p role="status">{t("common.loading")}</p> : selected === null ? <p role="alert">{t("invoiceCreation.unavailable")}</p> : <>
@@ -116,7 +117,13 @@ export function CreateInvoicePage() {
           {status === "LoadingFirstPage" ? <p role="status">{t("common.loading")}</p> : !rows.length && <p role="status">{t("invoiceCreation.empty")}</p>}
           <div className="space-y-3">{rows.map(row => <button key={row.jobId} type="button" aria-pressed={jobId === row.jobId}
             className="text-left w-full rounded-xl border p-4 hover:border-primary-500 focus-visible:outline-primary-600"
-            onClick={() => { navigate("/invoices/new?job=" + row.jobId); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{summary(row)}</button>)}</div>
+            onClick={() => {
+              navigate("/invoices/new?job=" + row.jobId);
+              requestAnimationFrame(() => {
+                selectedPanel.current?.scrollIntoView({ block: "start" });
+                selectedPanel.current?.focus({ preventScroll: true });
+              });
+            }}>{summary(row)}</button>)}</div>
           {status === "CanLoadMore" || status === "LoadingMore" ? <>
             <p className="text-sm text-gray-600">{t("invoiceCreation.scanHelp")}</p>
             <button type="button" className="btn-secondary" disabled={status === "LoadingMore"} onClick={() => loadMore(20)}>{t("invoiceCreation.more")}</button>

@@ -4,12 +4,12 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getFunctionName } from "convex/server";
 import en from "../../i18n/en/common.json";
-const state = vi.hoisted(() => ({ role: "owner", calls: [] as any[] }));
+const state = vi.hoisted(() => ({ role: "owner", rows: [] as any[], calls: [] as any[] }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { _id: "owner", role: state.role, canManageInvoices: true }, sessionToken: "synthetic" }) }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "en" }, t: (key: string) => key.split(".").reduce((o: any, k) => o?.[k], en) ?? key }) }));
 vi.mock("convex/react", () => ({
   usePaginatedQuery: (ref: any, args: any) => { state.calls.push([getFunctionName(ref), args]); return { results: args === "skip" ? [] :
-    getFunctionName(ref).endsWith(":accounts") ? [{ id: "alpha", name: "Alpha" }, { id: "beta", name: "Beta" }] : [],
+    getFunctionName(ref).endsWith(":accounts") ? [{ id: "alpha", name: "Alpha" }, { id: "beta", name: "Beta" }] : state.rows,
     status: "Exhausted", loadMore: vi.fn() }; },
   useQuery: (ref: any, args: any) => { state.calls.push([getFunctionName(ref), args]); return args !== "skip" && getFunctionName(ref).endsWith(":get") ?
     { jobId: args.jobId, date: "2026-01-15", location: "Selected home", client: "Alex", reason: "ready", amountCents: 15000 } : undefined; },
@@ -29,7 +29,7 @@ const historyGo = (n: number) => act(async () => {
   await new Promise<void>(resolve => { window.addEventListener("popstate", () => resolve(), { once: true }); window.history.go(n); });
 });
 beforeEach(() => {
-  (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; state.role = "owner"; state.calls = [];
+  (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; state.role = "owner"; state.rows = []; state.calls = [];
   window.history.replaceState(null, "", "/invoices/new");
   host = document.createElement("div"); document.body.append(host); root = createRoot(host);
 });
@@ -68,4 +68,26 @@ it.each(["/invoices/new", "/invoices/new?billing=individual&account=alpha", "/in
   await go(url); await render();
   expect(host.querySelector("select") !== null).toBe(url.includes("billing=commercial"));
   if (url.includes("billing=commercial")) expect(host.querySelector("[data-residential]")).toBeNull();
+});
+
+
+it("brings the selected review panel into its scroll container and focuses it after an explicit selection", async () => {
+  const frames: FrameRequestCallback[] = [], scrolled = vi.fn();
+  const original = HTMLElement.prototype.scrollIntoView;
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { frames.push(callback); return frames.length; });
+  HTMLElement.prototype.scrollIntoView = function () { scrolled(this); };
+  try {
+    state.rows = [{ jobId: "later-cleaning", date: "2026-01-15", location: "Later home", client: "Alex", reason: "ready", amountCents: 15000 }];
+    await render();
+    const row = [...host.querySelectorAll("button")].find(button => button.textContent?.includes("Later home"))!;
+    await act(async () => row.click());
+    await act(async () => frames.forEach(frame => frame(0)));
+    const panel = host.querySelector('section[aria-label="' + en.invoiceCreation.selected + '"]');
+    expect(window.location.search).toBe("?job=later-cleaning");
+    expect(scrolled).toHaveBeenCalledWith(panel);
+    expect(document.activeElement).toBe(panel);
+    expect(panel?.querySelector("[data-residential]")).not.toBeNull();
+  } finally {
+    HTMLElement.prototype.scrollIntoView = original; vi.unstubAllGlobals();
+  }
 });
