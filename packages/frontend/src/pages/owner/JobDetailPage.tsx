@@ -26,7 +26,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { PageLoader, LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { CancelJobDialog } from "@/components/CancelJobDialog";
-import { useParams, Link } from "wouter";
+import { useParams, Link, useSearch } from "wouter";
 import { JobTimeline } from "@/components/JobTimeline";
 import { JobInvoiceBillingPanel } from "@/components/owner/JobInvoiceBillingPanel";
 import { ResidentialInvoicePanel } from "@/components/owner/ResidentialInvoicePanel";
@@ -62,6 +62,7 @@ import {
 } from "../../../../../convex/lib/constants";
 
 export function JobDetailPage() {
+  const invoiceReturn = new URLSearchParams(useSearch()).get("invoiceReturn") === "1";
   const { refreshKey } = useWorkspaceRestriction();
   const params = useParams<{ id: string }>();
   const roster = usePerformedWorkers(params.id as Id<"jobs">);
@@ -181,6 +182,7 @@ export function JobDetailPage() {
 
   return (
     <div ref={detail} tabIndex={-1} className="max-w-3xl mx-auto scroll-mt-20 focus:outline-none">
+      {invoiceReturn && <Link className="inline-flex min-h-11 items-center underline mb-3" href={`/invoices/new?job=${job._id}`}>{t("invoiceCreation.return")}</Link>}
       <SharedWorkNotice access={job.sharedWorkAccess} />
       <ExistingWorkReview jobId={job._id} required={job.subscriptionReviewRequired === true} />
       <PageHeader

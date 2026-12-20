@@ -1,7 +1,7 @@
 import { useFeedbackState } from "@/components/ui/FeedbackProvider";
 import { FormEvent, useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { Link, useLocation, useParams } from "wouter";
+import { Link, useLocation, useParams, useSearch } from "wouter";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { api } from "../../../../../convex/_generated/api";
 import type { Id } from "../../../../../convex/_generated/dataModel";
@@ -167,6 +167,7 @@ function buildTimeline(detail: any, t: any) {
 }
 
 export function ClientRelationshipDetailPage() {
+  const invoiceJob = new URLSearchParams(useSearch()).get("invoiceJob");
   const { user, sessionToken } = useAuth();
   const { t, i18n } = useTranslation();
   const params = useParams<{ id: string }>();
@@ -331,6 +332,7 @@ export function ClientRelationshipDetailPage() {
 
   return (
     <div className="space-y-6">
+      {invoiceJob && <Link className="inline-flex min-h-11 items-center underline mb-3" href={`/invoices/new?job=${invoiceJob}`}>{t("invoiceCreation.return")}</Link>}
       <PageHeader
         title={relationship.displayName}
         description={t("guidance.owner.clientDetail")}

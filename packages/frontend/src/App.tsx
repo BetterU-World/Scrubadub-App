@@ -53,6 +53,7 @@ import { ClientRelationshipListPage } from "@/pages/owner/ClientRelationshipList
 import { ClientRelationshipDetailPage } from "@/pages/owner/ClientRelationshipDetailPage";
 import { CommercialAccountListPage } from "@/pages/owner/CommercialAccountListPage";
 import { CommercialAccountDetailPage } from "@/pages/owner/CommercialAccountDetailPage";
+import { CreateInvoicePage } from "@/pages/owner/CreateInvoicePage";
 import { CommercialInvoiceListPage } from "@/pages/owner/CommercialInvoiceListPage";
 import { CommercialInvoiceDetailPage } from "@/pages/owner/CommercialInvoiceDetailPage";
 import { SiteSetupPage } from "@/pages/owner/SiteSetupPage";
@@ -448,6 +449,7 @@ function StaffAuthApp() {
                 <Route path="/clients/:id" component={ClientRelationshipDetailPage} />
                 <Route path="/clients" component={ClientRelationshipListPage} />
                 <Route path="/commercial-invoices/:id" component={CommercialInvoiceDetailPage} />
+                <Route path="/invoices/new" component={CreateInvoicePage} />
                 <Route path="/invoices/:id" component={CommercialInvoiceDetailPage} />
                 <Route path="/commercial-invoices" component={CommercialInvoiceListPage} />
                 <Route path="/invoices" component={CommercialInvoiceListPage} />
@@ -503,6 +505,7 @@ function StaffAuthApp() {
                 {user?.canViewFinancials && <Route path="/owner/cleaner-payments"><Redirect to="/owner/payments" /></Route>}
                 {user?.canViewFinancials && <Route path="/financials" component={FinancialOverviewPage} />}
                 {(user?.canManageInvoices || user?.canViewFinancials) && <Route path="/commercial-invoices/:id" component={CommercialInvoiceDetailPage} />}
+                <Route path="/invoices/new" component={CreateInvoicePage} />
                 {(user?.canManageInvoices || user?.canViewFinancials) && <Route path="/invoices/:id" component={CommercialInvoiceDetailPage} />}
                 {(user?.canManageInvoices || user?.canViewFinancials) && <Route path="/commercial-invoices" component={CommercialInvoiceListPage} />}
                 {(user?.canManageInvoices || user?.canViewFinancials) && <Route path="/invoices" component={CommercialInvoiceListPage} />}
