@@ -2,7 +2,7 @@
 
 Implemented from remote main `b230dcecf8e53233ba4b9b6e408e7bd907465053`, independently verified unchanged on December 20, 2026. Work is isolated on `codex/sales-experience-v2-phase01a`; the founder's original checkout, generated-file modification, and unrelated artifacts were preserved.
 
-**Final hardening readiness: hold pending authenticated QA validation after a separately approved QA-only deployment.** The local implementation/tests are green. The verified safe QA deployment does not yet publish this branch's Quick Save or availability functions; no deployment or configuration change was performed.
+**Latest QA readiness: hold before deployment pending approval of three unexpected QA index additions.** The founder authorized a QA-only deployment of reviewed commit `d45cf99`, but also required stopping on unexpected schema changes. Preflight found three indexes in the reviewed source that QA lacks, so code was not pushed and authenticated validation did not begin. Details and exact approval scope appear in the QA predeployment section below. Local implementation/tests remain green.
 
 ## Result and user workflow
 
@@ -198,3 +198,42 @@ The exact blocker is missing deployed PR code, not missing fixtures or unknown s
 Hardening files: `convex/mutations/smartEstimates.ts`; `convex/lib/__tests__/quickEstimates.test.ts`; `packages/frontend/src/pages/owner/QuickEstimatePage.tsx` and `.test.ts`; EN/ES `common.json`; `scripts/fixtures/quick-estimate-visual/convex.ts`; this report; three new hardening screenshots. No schema/generated/release-gate/pricing-engine changes.
 
 **Recommendation: hold pending the specific separately approved QA deployment and authenticated owner/manager smoke run.** PR #387 stays a draft. No merge, deployment, environment mutation or Phase 01B implementation was performed during hardening.
+
+## Authorized QA deployment — predeployment stop
+
+The founder subsequently authorized deploying the exact reviewed PR #387 head **`d45cf99b7b3875d27cd7646b15b7c634fa16e5e5`** to development/QA **`majestic-turtle-198`**, with an explicit stop if deployment requires unexpected schema changes. This is a new preflight outcome, not an authenticated test pass.
+
+### Reconfirmed safety
+
+- PR #387 remains an unmerged draft on `codex/sales-experience-v2-phase01a`; the clean implementation worktree matched the exact reviewed head before preflight.
+- Read-only deployment/fixture tooling resolved `https://majestic-turtle-198.convex.cloud`. The production deployment `canny-spider-91` was excluded. Production access was disabled in the CLI MCP metadata helper.
+- QA configuration still reports `SCRUB_QA_ENABLED=true`, `SCRUB_DISABLE_EXTERNAL_SIDE_EFFECTS=true`, and `APP_URL=http://localhost:5173`. No variables were changed.
+- Read-only `qaFixtures:status` confirms the same existing fixture company and owner/manager/worker/client persona IDs as the prior pass. No fixtures were seeded, reset or modified.
+- Recent Codex activity showed this as the only active Codex workflow for the repository. Elevated process/port inspection found no other Convex watcher or Vite/frontend server. No existing process was stopped or replaced.
+- The founder's original checkout and its generated-file modification remain untouched. Temporary preflight scripts and schema metadata were kept locally outside the committed implementation files.
+
+### Unexpected schema difference
+
+Using the installed Convex CLI's read-only MCP `tables` operation, the active declared QA schema was compared with the schema exported from the exact reviewed source. Both declare **141 tables**, and **all document validators match**. After normalizing Convex's implicit `_creationTime` index suffix, omitted empty staged-index arrays and search-filter-field ordering, the only differences are these additions required by the reviewed source:
+
+| Table | Index absent in QA | Fields |
+|---|---|---|
+| `residentialOccurrences` | `by_jobId` | `jobId` |
+| `auditLog` | `by_companyId_entityType_entityId` | `companyId`, `entityType`, `entityId` |
+| `calendarReservations` | `by_linkedJobId` | `linkedJobId` |
+
+There are **no removed indexes or differing document validators** in this comparison. The checklist search index initially appeared different because its filter-field set was returned in another order; normalization confirms it is equivalent and it is not a blocker. The three actual additions are unrelated to the Phase 01A schema-neutral changes and would be introduced by deploying the complete reviewed backend snapshot.
+
+The ordinary CLI `run` command does not expose system schema queries, and directly importing its unbundled internals lacked a packaged optional dependency. Neither attempt changed the environment. The successful comparison used the CLI's bundled, read-only MCP operations with its existing authenticated own-development selection, asserting the exact QA URL before reading metadata. No credential was logged or stored in the report.
+
+### Stop decision and required next approval
+
+Per the founder's explicit instruction, **deployment was stopped before any push**. It would be incorrect to claim a QA-deployed revision, new-function publication, authenticated browser workflow, record-count/idempotency run or full-shell mobile test from this pass. The previous 167-test/typecheck/build results remain local evidence from `d45cf99`; no implementation code changed and those checks were not rerun merely for documentation.
+
+**Smallest next step:** separately approve adding the three listed indexes to `majestic-turtle-198` as part of deploying the unchanged reviewed `d45cf99` backend, then run the already-defined authenticated QA smoke/recovery checks. They are additive indexes, but this pass does not assume approval under the stop-on-unexpected-schema condition. No data reset, fixture reseed, validator change, production change or new estimating schema is requested. Alternatively, a schema-aligned QA target would avoid this catch-up, but substituting a different target would need explicit approval.
+
+Do not remove the reviewed indexes or deploy a modified partial backend merely to bypass this stop: that would cease to be the exact reviewed implementation. The record counts, original $200 versus revised $250 recovery case, real owner/manager access, full-shell localization, zoom and physical-keyboard checks remain pending until the approved QA push can occur.
+
+[Machine-readable preflight comparison](evidence/sales-phase01a/qa-preflight.json) records the target, reviewed revision, normalized comparison and no-deployment outcome. No production code/configuration or QA data/configuration was changed. PR #387 remains a draft; no merge or Phase 01B work was performed.
+
+**Recommendation: hold pending explicit approval of the three QA index additions, followed by successful QA deployment and authenticated validation.**
