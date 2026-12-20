@@ -108,6 +108,7 @@ export function JobFormPage() {
   const [partnerCompanyId, setPartnerCompanyId] = useState("");
   const ownerCleaning = user?.role === "owner" && type !== "maintenance";
   const [error, setError] = useState("");
+  const [historicalLocationBlocked, setHistoricalLocationBlocked] = useState(false);
   const [loading, setLoading] = useState(false);
   const [sourceRequestId, setSourceRequestId] = useState<string | null>(null);
   const [sourceProposalId, setSourceProposalId] = useState<string | null>(null);
@@ -190,6 +191,7 @@ export function JobFormPage() {
       return;
     }
     setError("");
+    setHistoricalLocationBlocked(false);
     setLoading(true);
     try {
       const data = {
@@ -254,7 +256,12 @@ export function JobFormPage() {
         });
       }
     } catch (err: any) {
-      setError(err.message || t("jobs.failedToSave"));
+      const raw = typeof err?.message === "string" ? err.message : "";
+      const historical = raw.includes("Historical location changes require review.");
+      const financial = raw.includes("Job financial history prevents changing its location.");
+      setHistoricalLocationBlocked(historical || financial);
+      setError(historical ? t("historicalClient.propertyLocked") : financial ?
+        t("historicalClient.financialLocationLocked") : raw || t("jobs.failedToSave"));
     } finally {
       setLoading(false);
     }
@@ -289,7 +296,11 @@ export function JobFormPage() {
       )}
 
       {error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{error}</div>
+        <div role="alert" className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+          <p>{error}</p>
+          {historicalLocationBlocked && (user.role === "owner" || user.canManageInvoices) &&
+            <Link className="inline-flex items-center min-h-11 underline" href={`/invoices/new?job=${params.id}`}>{t("historicalClient.reviewInvoice")}</Link>}
+        </div>
       )}
 
       <form onSubmit={handleSubmit} className={`card space-y-4${!isEditing && activeProperties.length === 0 ? " opacity-50 pointer-events-none" : ""}`}>

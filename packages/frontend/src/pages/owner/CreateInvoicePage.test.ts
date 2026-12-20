@@ -9,7 +9,7 @@ import es from "../../i18n/es/common.json";
 const state = vi.hoisted(() => ({
   user: { _id: "owner", role: "owner", canManageInvoices: true } as any,
   search: "", rows: [] as any[], selected: null as any, status: "Exhausted",
-  navigate: vi.fn(), more: vi.fn(), create: vi.fn(), calls: [] as any[],
+  navigate: vi.fn(), more: vi.fn(), create: vi.fn(), calls: [] as any[], associated: null as null | (() => void),
 }));
 vi.mock("wouter", () => ({
   useSearch: () => state.search, useLocation: () => ["/invoices/new", state.navigate],
@@ -41,6 +41,7 @@ vi.mock("convex/react", () => ({
 }));
 vi.mock("@/components/owner/ServicePricingPanel", () => ({ ServicePricingPanel: () => createElement("p", {}, "Existing pricing controls") }));
 vi.mock("@/components/owner/CommercialInvoiceCard", () => ({ CommercialInvoiceCard: ({ commercialAccountId }: any) => createElement("p", {}, "Commercial " + commercialAccountId) }));
+vi.mock("@/components/owner/HistoricalClientAssociation", () => ({ HistoricalClientAssociation: ({ onAssociated }: any) => { state.associated = onAssociated; return createElement("p", {}, "Historical owner association"); } }));
 import { CreateInvoicePage } from "./CreateInvoicePage";
 import { CommercialInvoiceListPage } from "./CommercialInvoiceListPage";
 
@@ -83,12 +84,12 @@ it.each(["draft", "issued", "paid"])("opens an existing %s invoice without creat
   expect(state.create).not.toHaveBeenCalled();
 });
 
-it("retains the selected job in prerequisite return navigation and offers no historical repair", async () => {
+it("retains the selected job in prerequisite return navigation and includes the historical association entry", async () => {
   state.search = "?job=job"; state.selected = { ...ready, reason: "not_approved" };
   await render();
   expect(host.querySelector('a[href="/jobs/job?invoiceReturn=1"]')).not.toBeNull();
   state.selected = { ...ready, reason: "missing_relationship" }; await render();
-  expect(host.textContent).toContain(en.invoiceCreation.missingClientHelp);
+  expect(host.textContent).toContain("Historical owner association");
   expect(host.textContent).not.toContain(en.invoices.createJobDraft);
 });
 
@@ -151,4 +152,16 @@ it("shows pricing controls for a manager with the existing pricing capability", 
   await render();
   expect(host.textContent).toContain("Existing pricing controls");
   expect(host.textContent).not.toContain(en.invoiceCreation.askPricing);
+});
+
+it("refreshes the selected cleaning into pricing without duplicating controls", async () => {
+  state.search = "?job=job"; state.selected = { ...ready, client: null, reason: "missing_relationship" };
+  await render();
+  const done = state.associated!;
+  state.selected = { ...ready, client: "Alex Customer", reason: "price_pending", amountCents: null };
+  await render();
+  await act(async () => done());
+  expect(host.textContent).toContain(en.historicalClient.success);
+  expect([...host.querySelectorAll("p")].filter(p => p.textContent === "Existing pricing controls")).toHaveLength(1);
+  expect(host.textContent).not.toContain(en.invoices.createJobDraft);
 });

@@ -44,6 +44,8 @@ export function ClientRelationshipListPage() {
   const { t } = useTranslation();
   const { user, sessionToken } = useAuth();
   const [, navigate] = useLocation();
+  const invoiceParams = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
+  const invoiceJob = invoiceParams.get("invoiceJob");
   const originatingPropertyId = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("fromProperty");
   const property = useQuery(api.queries.properties.get,
     user && originatingPropertyId ? { propertyId: originatingPropertyId as Id<"properties">, userId: user._id, sessionToken } : "skip"
@@ -54,7 +56,7 @@ export function ClientRelationshipListPage() {
   );
   const createRelationship = useMutation((api as any).mutations.clientRelationships.create);
 
-  const [showCreate, setShowCreate] = useState(false);
+  const [showCreate, setShowCreate] = useState(invoiceParams.get("new") === "1");
   const [form, setForm] = useState(EMPTY_FORM);
   const prefilledPropertyId = useRef<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -96,7 +98,8 @@ export function ClientRelationshipListPage() {
       setForm(EMPTY_FORM);
       setShowCreate(false);
       showToast("Client relationship created", "success");
-      if (property && !property.clientRelationshipId) navigate(`/properties/${property._id}`);
+      if (invoiceJob) navigate("/invoices/new?job=" + invoiceJob);
+      else if (property && !property.clientRelationshipId) navigate(`/properties/${property._id}`);
     } catch (err: any) {
       showToast(err.message || "Failed to create client relationship", "error");
     } finally {
@@ -106,6 +109,7 @@ export function ClientRelationshipListPage() {
 
   return (
     <div>
+      {invoiceJob && <Link className="inline-flex min-h-11 items-center underline mb-3" href={"/invoices/new?job=" + invoiceJob}>{t("invoiceCreation.return")}</Link>}
       <PageHeader
         title={t("clientRelationships.title")}
         description={t("guidance.owner.clients")}
