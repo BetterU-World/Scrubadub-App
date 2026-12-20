@@ -50,6 +50,7 @@ export function OwnerDashboardPresentation({
       <PageHeader
         title={t("dashboard.welcomeBack", { name: model.viewer.firstName })}
         description={model.viewer.companyName}
+        action={production ? <Link href="/jobs/quick" className="btn-primary inline-flex items-center justify-center min-h-11">{t("quick.schedule")}</Link> : undefined}
       />
 
       {gettingStarted}

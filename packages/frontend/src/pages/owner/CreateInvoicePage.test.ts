@@ -112,6 +112,8 @@ it("hands commercial accounts to the existing billing component", async () => {
   state.search = "?billing=commercial"; await render();
   const select = host.querySelector("select")!;
   await act(async () => { select.value = "account"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(state.navigate).toHaveBeenCalledWith("/invoices/new?billing=commercial&account=account");
+  state.search = "?billing=commercial&account=account"; await render();
   expect(host.textContent).toContain("Commercial account");
   expect(state.calls.find(([name]) => name.endsWith(":list"))[1]).toBe("skip");
 });

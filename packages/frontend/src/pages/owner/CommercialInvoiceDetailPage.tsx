@@ -250,7 +250,7 @@ export function CommercialInvoiceDetailPage() {
             )}
           </section>
           <AddOnSnapshotList items={invoice.displayLines} audience="owner" showPricing />
-          {invoice.invoiceType === "job" && <p className="text-sm text-gray-600">{t("invoices.priceProvenance", { source: invoice.jobPricingSnapshot?.pricingSource, revision: invoice.jobPricingSnapshot?.pricingRevision })}</p>}
+          {invoice.invoiceType === "job" && invoice.jobPricingSnapshot && <p className="text-sm text-gray-600">{t("invoices.priceProvenance", { source: t(`jobPricing.sources.${invoice.jobPricingSnapshot.pricingSource}`), revision: invoice.jobPricingSnapshot.pricingRevision })}</p>}
         </div>
 
         <aside className="space-y-6">
@@ -285,7 +285,7 @@ export function CommercialInvoiceDetailPage() {
           {canManageInvoices && <section className="card space-y-2">
             <h2 className="text-lg font-semibold text-gray-900">{t("invoices.actions")}</h2>
             {invoice.status === "draft" && (
-              <p className="text-sm text-gray-600">{t("invoices.issueHelper")}</p>
+              <p className="text-sm text-gray-600">{t(invoice.invoiceType === "job" && guest ? "guestDelivery.issueHelper" : "invoices.issueHelper")}</p>
             )}
             {invoice.status === "draft" && (
               <button

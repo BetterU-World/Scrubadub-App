@@ -15,13 +15,14 @@ import { CommercialInvoiceCard } from "@/components/owner/CommercialInvoiceCard"
 function CommercialBilling() {
   const { user, sessionToken } = useAuth();
   const { t } = useTranslation();
-  const [account, setAccount] = useState(new URLSearchParams(useSearch()).get("account") || "");
+  const account = new URLSearchParams(useSearch()).get("account") || "";
+  const [, navigate] = useLocation();
   const [message, setMessage] = useState("");
   const { results, status, loadMore } = usePaginatedQuery((api as any).queries.invoiceCandidates.accounts,
     user && sessionToken ? { userId: user._id, sessionToken } : "skip", { initialNumItems: 20 });
   return <section className="space-y-4">
     <label className="block font-medium">{t("invoiceCreation.chooseAccount")}
-      <select className="input-field mt-2" value={account} onChange={e => { setAccount(e.target.value); setMessage(""); }}>
+      <select className="input-field mt-2" value={account} onChange={e => { navigate("/invoices/new?billing=commercial" + (e.target.value ? "&account=" + encodeURIComponent(e.target.value) : "")); setMessage(""); }}>
         <option value="">{t("invoiceCreation.selectAccount")}</option>
         {results.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
       </select>
@@ -71,7 +72,7 @@ export function CreateInvoicePage() {
     <PageHeader title={t("invoiceCreation.title")} description={t("invoiceCreation.description")}
       back={{ href: "/invoices", label: t("invoiceCreation.back") }} />
     <nav className="flex flex-wrap gap-2" aria-label={t("invoiceCreation.kind")}>
-      <Link href="/invoices/new" className={commercial ? "btn-secondary" : "btn-primary"} aria-current={!commercial ? "page" : undefined}>{t("invoiceCreation.residential")}</Link>
+      <Link href="/invoices/new?billing=individual" className={commercial ? "btn-secondary" : "btn-primary"} aria-current={!commercial ? "page" : undefined}>{t("invoiceCreation.residential")}</Link>
       <Link href="/invoices/new?billing=commercial" className={commercial ? "btn-primary" : "btn-secondary"} aria-current={commercial ? "page" : undefined}>{t("invoiceCreation.commercial")}</Link>
     </nav>
     {commercial ? <CommercialBilling /> : <>
