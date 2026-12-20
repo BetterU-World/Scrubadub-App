@@ -1,0 +1,32 @@
+{
+  "reviewedImplementationCommit": "d45cf99b7b3875d27cd7646b15b7c634fa16e5e5",
+  "branch": "codex/sales-experience-v2-phase01a",
+  "preflightHead": "44864d8bf0ecbce4dcffcaf8af14da6cb08d4dfc",
+  "implementationDiffFromReviewedCommit": false,
+  "target": "majestic-turtle-198",
+  "productionTargetExcluded": "canny-spider-91",
+  "qaFlags": {
+    "SCRUB_QA_ENABLED": true,
+    "SCRUB_DISABLE_EXTERNAL_SIDE_EFFECTS": true,
+    "APP_URL": "http://localhost:5173"
+  },
+  "existingFixturePresent": true,
+  "otherActiveDevelopmentWorkflowObserved": false,
+  "approvedIndexAdditions": [
+    "residentialOccurrences.by_jobId",
+    "auditLog.by_companyId_entityType_entityId",
+    "calendarReservations.by_linkedJobId"
+  ],
+  "unexpectedSchemaDifferences": [],
+  "declaredTablesCompared": 141,
+  "command": "node ../../node_modules/convex/bin/main.js dev --once --typecheck enable --codegen disable --tail-logs disable --env-file ../../.env.local",
+  "exitCode": 1,
+  "error": "Cannot prompt for input in non-interactive terminals. (Device name:)",
+  "observedStage": "Convex CLI login flow before code upload",
+  "deploymentSucceeded": false,
+  "codeOrIndexesPushed": false,
+  "environmentConfigurationChanged": false,
+  "fixturesSeededOrReset": false,
+  "authenticatedApplicationTestsRun": false,
+  "nextStep": "Complete Convex CLI login interactively for the implementation worktree; then resume the authorized QA-only deployment and validation."
+}

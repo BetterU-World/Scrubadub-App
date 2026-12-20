@@ -2,7 +2,7 @@
 
 Implemented from remote main `b230dcecf8e53233ba4b9b6e408e7bd907465053`, independently verified unchanged on December 20, 2026. Work is isolated on `codex/sales-experience-v2-phase01a`; the founder's original checkout, generated-file modification, and unrelated artifacts were preserved.
 
-**Latest QA readiness: hold before deployment pending approval of three unexpected QA index additions.** The founder authorized a QA-only deployment of reviewed commit `d45cf99`, but also required stopping on unexpected schema changes. Preflight found three indexes in the reviewed source that QA lacks, so code was not pushed and authenticated validation did not begin. Details and exact approval scope appear in the QA predeployment section below. Local implementation/tests remain green.
+**Latest QA readiness: hold because the authorized one-shot deployment entered CLI login and could not prompt in a non-interactive terminal.** The founder approved the three QA index additions, and repeat safety/schema preflight passed with no additional differences. The deployment command exited before code upload; no backend revision or index was pushed and authenticated validation did not begin. The latest deployment-attempt section below records the error and resumption prerequisite. Local implementation/tests remain green.
 
 ## Result and user workflow
 
@@ -237,3 +237,46 @@ Do not remove the reviewed indexes or deploy a modified partial backend merely t
 [Machine-readable preflight comparison](evidence/sales-phase01a/qa-preflight.json) records the target, reviewed revision, normalized comparison and no-deployment outcome. No production code/configuration or QA data/configuration was changed. PR #387 remains a draft; no merge or Phase 01B work was performed.
 
 **Recommendation: hold pending explicit approval of the three QA index additions, followed by successful QA deployment and authenticated validation.**
+
+## Approved indexes — QA deployment blocked by CLI login
+
+The founder approved exactly the three additive QA indexes identified above and authorized completing deployment/validation against `majestic-turtle-198`. That schema approval is now satisfied; it is no longer the blocker.
+
+### Repeat safety and source preflight
+
+- Active branch: `codex/sales-experience-v2-phase01a`, clean tracked worktree at documentation-only head `44864d8bf0ecbce4dcffcaf8af14da6cb08d4dfc`.
+- Backend, frontend and scripts still have **no implementation differences** from reviewed `d45cf99b7b3875d27cd7646b15b7c634fa16e5e5`.
+- Exact configured target remains `dev:majestic-turtle-198` / `https://majestic-turtle-198.convex.cloud`, not production `canny-spider-91`.
+- Read-only flags again returned QA enabled, external side effects disabled and `http://localhost:5173` APP_URL.
+- Read-only fixture status again returned the same existing fixture company/persona IDs. No reset/reseed or data alteration was performed.
+- Process/port checks showed no other Convex watcher or Vite/frontend process. No existing development process was replaced.
+- Repeated normalized active-schema comparison covered all 141 tables. The only additions remain the **three approved indexes**; there are **no additional schema differences**.
+
+### Authorized command and observed failure
+
+From the isolated implementation worktree, the established development procedure was invoked explicitly with the original workspace's existing QA environment file:
+
+```text
+node ../../node_modules/convex/bin/main.js dev --once --typecheck enable --codegen disable --tail-logs disable --env-file ../../.env.local
+```
+
+It exited with code **1**, before any code upload, while entering Convex CLI login:
+
+```text
+Welcome to developing with Convex, let's get you logged in.
+Cannot prompt for input in non-interactive terminals. (Device name:)
+```
+
+Read-only deployment commands succeeded, but this development deployment command requested interactive login. This report does not infer why those command paths differ or claim that an alternative invocation would work. The founder explicitly required stopping on deployment errors, so no retry, credential extraction, configuration adjustment, alternate target or production command was attempted.
+
+### Result, remaining checks and smallest resumption procedure
+
+**No backend code or indexes were pushed.** Therefore no deployed `d45cf99` revision, active/usable state for the three new indexes, newly published functions, authenticated browser workflow, real idempotency result or full-shell/mobile test is claimed from this attempt. No business test records were created. Existing fixtures, deployment code, environment configuration, production and the original checkout remain unchanged.
+
+The immediate prerequisite is to complete **Convex CLI login interactively for this implementation worktree**, using the existing authorized Convex account. This is a founder-assisted authentication step; no environment-variable or fixture change is requested. Then resume the already authorized QA-only one-shot deployment, verify the target and approved index set again, and complete function/index verification and the previously specified authenticated owner/manager/recovery/mobile tests.
+
+The application code did not change. Earlier **167 passing tests, frontend/Convex typechecks and frontend build** remain the latest local code-validation results; they were not rerun solely for this documentation update. `git diff --check` passes for this report/evidence change. Authenticated tests, record-count/idempotency evidence, 200% zoom and device checks remain pending rather than passed.
+
+[Deployment-attempt evidence](evidence/sales-phase01a/qa-deployment-attempt.json) records the exact source, target, safety checks, approved index set, command and error.
+
+**Recommendation: hold pending interactive CLI authentication, successful QA deployment and the authenticated validation run.** PR #387 remains draft and unmerged. No production deployment, environment-variable change, fixture reset/reseed, record deletion/rewrite or Phase 01B work was performed.
