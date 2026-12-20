@@ -83,3 +83,11 @@ it("has an explicit loading state and matching English/Spanish messages", async 
   expect(Object.keys(en.historicalClient).sort()).toEqual(Object.keys(es.historicalClient).sort());
   expect(Object.keys(en.historicalClient.reasons).sort()).toEqual(Object.keys(es.historicalClient.reasons).sort());
 });
+
+it("explains missing immutable evidence without offering contact backfill or association controls", async () => {
+  state.eligible = false; state.reason = "insufficient"; await render();
+  expect(host.textContent).toContain(en.historicalClient.reasons.insufficient);
+  expect(host.querySelector("form")).toBeNull();
+  expect(host.querySelector("a")).toBeNull();
+  expect(state.associate).not.toHaveBeenCalled();
+});

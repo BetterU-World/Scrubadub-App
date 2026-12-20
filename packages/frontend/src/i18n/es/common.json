@@ -5553,10 +5553,13 @@
       "location": "No se pudo verificar la ubicación residencial original.",
       "provenance": "El historial no permite verificar una limpieza independiente sin cambios. El propietario debe revisar los registros originales.",
       "settlement": "El propietario debe revisar la liquidación antes de continuar.",
-      "insufficient": "Se necesita un correo válido o teléfono completo guardado. El nombre y el cliente actual de la ubicación no bastan.",
+      "insufficient": "El contacto guardado con esta limpieza falta o está incompleto. Esta herramienta no puede asociar al cliente. Revisa los registros originales de la reserva por separado. Para futuras limpiezas, guarda el contacto del servicio al crear el trabajo.",
       "client": "Elige un cliente residencial activo de tu empresa.",
       "conflict": "El contacto guardado o la relación actual de la ubicación contradice a este cliente. Elige al cliente correcto o revisa los registros originales."
-    }
+    },
+    "propertyLocked": "No se puede cambiar la ubicación guardada porque esta limpieza tiene historial de ejecución o del cliente. Conserva la ubicación original para guardar otros cambios permitidos. Si solo falta el cliente, revisa la elegibilidad en Facturas > Crear factura > Requieren atención. Aquí no se pueden reemplazar clientes ya asociados.",
+    "financialLocationLocked": "El historial de precios o facturas impide cambiar la ubicación de esta limpieza. Conserva la ubicación original y revisa los registros financieros. Esta herramienta no puede reemplazar al cliente.",
+    "reviewInvoice": "Revisar elegibilidad de facturación"
   },
   "invoiceCreation": {
     "title": "Crear factura",

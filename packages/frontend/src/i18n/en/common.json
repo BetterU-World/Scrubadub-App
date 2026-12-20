@@ -5550,10 +5550,13 @@
       "location": "The original residential location could not be verified.",
       "provenance": "The saved history cannot safely establish an unchanged standalone cleaning. An owner must review the original records.",
       "settlement": "This cleaning requires an owner settlement review before proceeding.",
-      "insufficient": "The cleaning needs a valid saved email or full phone number. Names and current location links alone are insufficient.",
+      "insufficient": "The contact saved with this cleaning is missing or incomplete. This tool cannot associate its customer. Review the original booking records separately. For future cleanings, save the service contact when creating the job.",
       "client": "Choose an active residential client belonging to your company.",
       "conflict": "The saved contact or current location relationship conflicts with this client. Choose the actual matching customer or review the original records."
-    }
+    },
+    "propertyLocked": "The saved location cannot be changed because this cleaning has execution or customer history. Keep the original location to save other supported edits. If only the customer is missing, check eligibility in Invoices > Create invoice > Needs attention. Existing customer associations cannot be replaced here.",
+    "financialLocationLocked": "Pricing or invoice history prevents changing this cleaning's location. Keep the original location and review the financial records. This tool cannot replace its customer.",
+    "reviewInvoice": "Check invoice eligibility"
   },
   "invoiceCreation": {
     "title": "Create invoice",

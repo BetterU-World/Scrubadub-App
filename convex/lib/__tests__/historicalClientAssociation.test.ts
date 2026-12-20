@@ -8,7 +8,7 @@ const modules = import.meta.glob("../../**/*.ts");
 const functions = (api as any).historicalClientAssociation;
 beforeEach(() => { process.env.TOKEN_PEPPER = "test-token-pepper"; process.env.APP_URL = "http://localhost:5173"; });
 
-async function setup() {
+async function setup(withContact = true) {
   const t = convexTest(schema, modules);
   const seed = await t.run(async ctx => {
     const company = await ctx.db.insert("companies", { name: "Historical Homes", timezone: "UTC", subscriptionStatus: "active" });
@@ -33,7 +33,7 @@ async function setup() {
   const jobId = await t.mutation(api.mutations.jobs.createQuick, { ...seed.owner, companyId: seed.company,
     newProperty: { address: "Historical home", type: "residential" }, selfAssign: true, cleanerIds: [],
     scheduledDate: "2026-01-15", durationMinutes: 60, type: "standard",
-    contact: { name: "Alex Customer", email: "alex@history.test" } });
+    contact: withContact ? { name: "Alex Customer", email: "alex@history.test" } : {} });
   await t.mutation(api.mutations.jobs.ownerStartJob, { ...seed.owner, jobId });
   await t.mutation(api.mutations.jobs.ownerCompleteJob, { ...seed.owner, jobId, performedWorkerIds: [seed.owner.userId] });
   const job = (await t.run(ctx => ctx.db.get(jobId)))!;
@@ -168,7 +168,7 @@ describe("historical client association", () => {
 });
 
 describe("historical association privacy and race boundaries", () => {
-  it("uses existing portal visibility without revealing internal fields or other property history", async () => {
+  it.each([true, false])("uses existing portal visibility without revealing internal fields or other property history (location authorized: %s)", async linked => {
     const s = await setup();
     const seed = await s.t.run(async ctx => {
       const clientUserId = await ctx.db.insert("clientUsers", { displayName: "Alex Customer", email: "alex@history.test",
@@ -176,7 +176,7 @@ describe("historical association privacy and race boundaries", () => {
       await ctx.db.insert("authSessions", { principalType: "client", clientUserId, tokenHash: hashToken("portal"), version: 1,
         createdAt: Date.now(), lastUsedAt: Date.now(), expiresAt: Date.now() + 7200000, idleExpiresAt: Date.now() + 7200000 });
       await ctx.db.patch(s.client, { clientUserId });
-      await ctx.db.patch(s.propertyId, { clientRelationshipId: s.client, accessInstructions: "PRIVATE ACCESS", ownerNotes: "PRIVATE OWNER" });
+      await ctx.db.patch(s.propertyId, { ...(linked ? { clientRelationshipId: s.client } : {}), accessInstructions: "PRIVATE ACCESS", ownerNotes: "PRIVATE OWNER" });
       await ctx.db.patch(s.jobId, { notes: "PRIVATE OPERATIONS" });
       const { _id, _creationTime, ...job } = s.job;
       const unrelated = await ctx.db.insert("jobs", { ...job, notes: "OTHER CUSTOMER" });
@@ -184,7 +184,8 @@ describe("historical association privacy and race boundaries", () => {
     });
     await s.t.mutation(functions.associate, s.args);
     const services = await s.t.query(api.queries.clientPortal.getClientServices, { clientUserId: seed.clientUserId, sessionToken: "portal" });
-    expect(services.recent.map((job: any) => job._id)).toContain(s.jobId);
+    expect(services.recent.map((job: any) => job._id).includes(s.jobId)).toBe(linked);
+    expect((await s.t.run(ctx => ctx.db.get(s.propertyId)))?.clientRelationshipId).toBe(linked ? s.client : undefined);
     expect(services.recent.map((job: any) => job._id)).not.toContain(seed.unrelated);
     expect(JSON.stringify(services)).not.toMatch(/PRIVATE|OTHER CUSTOMER|cleanerIds|ownerId|accessInstructions|photoStorageIds/);
     await s.t.run(ctx => ctx.db.patch(s.propertyId, { clientRelationshipId: s.otherClient }));
@@ -237,5 +238,52 @@ describe("historical association reverse provenance", () => {
         rawHash: "test", status: "active", firstSeenAt: 1, lastSeenAt: 1 });
     });
     await expect(s.t.mutation(functions.associate, s.args)).rejects.toThrow("calendar");
+  });
+});
+
+
+describe("Quick Job product fit with authentic creation paths", () => {
+  it.each([true, false])("qualifies only when creation saved contact evidence: %s", async withContact => {
+    const s = await setup(withContact);
+    expect(s.job.status).toBe("approved");
+    expect(s.job.clientRelationshipId).toBeUndefined();
+    expect(s.job.serviceContactSnapshot).toEqual(withContact ? { name: "Alex Customer", email: "alex@history.test" } : undefined);
+    expect(await s.t.query(functions.inspect, { ...s.owner, jobId: s.jobId, clientId: s.client }))
+      .toMatchObject(withContact ? { eligible: true, reason: "ready", matched: ["email"] } :
+        { eligible: false, reason: "insufficient", contact: null });
+    if (withContact) await s.t.mutation(functions.associate, s.args);
+    else {
+      await expect(s.t.mutation(functions.associate, s.args)).rejects.toThrow("insufficient");
+      expect(await s.t.run(ctx => ctx.db.get(s.jobId))).toEqual(s.job);
+    }
+  });
+
+  it("cannot manufacture missing evidence by updating the current property's contact", async () => {
+    const s = await setup(false);
+    await s.t.run(ctx => ctx.db.patch(s.propertyId, { contactName: "Alex Customer", contactEmail: "alex@history.test" }));
+    expect(await s.t.query(functions.inspect, { ...s.owner, jobId: s.jobId, clientId: s.client }))
+      .toMatchObject({ eligible: false, reason: "insufficient", contact: null });
+    await expect(s.t.mutation(functions.associate, s.args)).rejects.toThrow("insufficient");
+    expect((await s.t.run(ctx => ctx.db.get(s.jobId)))?.serviceContactSnapshot).toBeUndefined();
+  });
+
+  it("preserves the creation snapshot when current contact details change", async () => {
+    const s = await setup();
+    await s.t.run(ctx => ctx.db.patch(s.propertyId, { contactName: "New occupant", contactEmail: "new@history.test" }));
+    expect(await s.t.query(functions.inspect, { ...s.owner, jobId: s.jobId, clientId: s.client }))
+      .toMatchObject({ eligible: true, matched: ["email"], contact: s.job.serviceContactSnapshot });
+    await s.t.mutation(functions.associate, s.args);
+    expect((await s.t.run(ctx => ctx.db.get(s.jobId)))?.serviceContactSnapshot).toEqual(s.job.serviceContactSnapshot);
+  });
+
+  it("allows same-location historical notes without copying a property's new customer", async () => {
+    const s = await setup(false);
+    await s.t.run(ctx => ctx.db.patch(s.propertyId, { clientRelationshipId: s.client }));
+    await s.t.mutation(api.mutations.jobs.update, { ...s.owner, jobId: s.jobId, propertyId: s.propertyId, notes: "Reviewed internally" });
+    const job = (await s.t.run(ctx => ctx.db.get(s.jobId)))!;
+    expect(job.clientRelationshipId).toBeUndefined();
+    expect(job.propertyId).toBe(s.propertyId);
+    expect(job.notes).toBe("Reviewed internally");
+    expect(job.completedAt).toBe(s.job.completedAt);
   });
 });

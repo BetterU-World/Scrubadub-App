@@ -41,3 +41,16 @@ Rollback by removing the frontend entry and disabling/removing the new associati
 ## Phase 4 usability checks
 
 Observe an owner starting in Needs attention, deciding whether saved evidence is sufficient, creating a missing client through the normal flow and returning, recording an actual agreement and reviewing the invoice. Verify that ineligible jobs and manager guidance are understandable. Do not offer a fake-job or property-relink workaround. Standalone invoices and broader historical repair remain separate decisions.
+
+
+## Final product-fit verification
+
+Quick Job contact fields are optional. A new clientless location with empty contact fields creates an approved job with neither clientRelationshipId nor serviceContactSnapshot. Completing it does not add evidence. A clientless Quick Job with a populated matching service-contact email or phone can qualify. Existing-location contacts are prefilled in the UI and submitted explicitly; the backend does not infer historical contact from the property's current values.
+
+The snapshot is written at canonical job creation. No ordinary public edit operation backfills it. Updating a property's contact later does not repair missing evidence or change a saved snapshot. The synthetic regression tests now create both cases through real createQuick, ownerStartJob and ownerCompleteJob mutations rather than deleting a snapshot from an otherwise eligible fixture.
+
+An owner with insufficient evidence receives an explicit unavailable explanation and no association form or contact-backfill controls. Future-job advice is to save service contact at creation. The general job editor localizes historical and financial location-lock denials in English and Spanish, explains retaining the original location for supported edits, and links authorized invoice users to the selected job's canonical eligibility check.
+
+Portal regression cases cover both an authorized currently linked location and an unlinked location. Association does not link a property or enroll a client. Only the former can appear in existing service history, using the established minimal projection. Unrelated jobs remain hidden. Same-property historical notes and untouched future property changes remain supported.
+
+Product decision: this release safely serves the subset with corroborating saved evidence. It does not recover a genuinely evidence-free cleaning. Broader manual historical review requires a separately approved evidence model; changing the current property or recreating a completed job is not a supported workaround.
