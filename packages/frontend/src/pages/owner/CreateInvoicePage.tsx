@@ -46,6 +46,7 @@ export function CreateInvoicePage() {
   const [from, setFrom] = useState("");
   const [through, setThrough] = useState("");
   const allowed = user?.role === "owner" || user?.canManageInvoices === true;
+  const canManagePricing = user?.role === "owner" || (user?.role === "manager" && user.canManageSalesAndCommercial === true);
   const auth = allowed && user && sessionToken ? { userId: user._id, sessionToken } : null;
   const invalidRange = !!from && !!through && from > through;
   const { results, status, loadMore } = usePaginatedQuery((api as any).queries.invoiceCandidates.list,
@@ -84,8 +85,8 @@ export function CreateInvoicePage() {
               {selected.reason === "inactive_client" && selected.clientId && (user.role === "owner" || user.canManageClients) &&
                 <Link href={`/clients/${selected.clientId}?invoiceJob=${selected.jobId}`} className="underline inline-flex min-h-11">{t("invoiceCreation.reviewClient")}</Link>}
               {["price_pending", "consent_pending", "add_ons_unconfirmed", "legacy_unverified", "invalid_snapshot"].includes(selected.reason) &&
-                user.role !== "owner" && !user.canManageSalesAndCommercial && <p>{t("invoiceCreation.askPricing")}</p>}
-              {!selected.existing && ["price_pending", "consent_pending", "legacy_unverified", "add_ons_unconfirmed", "invalid_snapshot"].includes(selected.reason) &&
+                !canManagePricing && <p>{t("invoiceCreation.askPricing")}</p>}
+              {canManagePricing && !selected.existing && ["price_pending", "consent_pending", "legacy_unverified", "add_ons_unconfirmed", "invalid_snapshot"].includes(selected.reason) &&
                 <ServicePricingPanel key={selected.jobId} jobId={selected.jobId} />}
               {selected.reason === "missing_relationship" && <p className="text-sm">{t("invoiceCreation.missingClientHelp")}</p>}
               <ResidentialInvoicePanel key={selected.jobId} jobId={selected.jobId} noClient={selected.reason === "missing_relationship"} />

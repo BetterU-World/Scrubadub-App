@@ -128,3 +128,27 @@ it("makes the empty invoice workspace actionable and starts with all statuses", 
   await render(CommercialInvoiceListPage);
   expect(host.querySelector('a[href="/invoices/new"]')).toBeNull();
 });
+
+it.each([false, true])("keeps invoice-only managers out of pricing controls with financial viewing %s", async canViewFinancials => {
+  state.user = { _id: "manager", role: "manager", canManageInvoices: true, canViewFinancials };
+  state.search = "?job=job";
+  for (const reason of ["price_pending", "consent_pending", "add_ons_unconfirmed", "legacy_unverified", "invalid_snapshot"]) {
+    state.selected = { ...ready, reason };
+    await render();
+    expect(host.textContent).toContain(en.invoiceCreation.askPricing);
+    expect(host.textContent).not.toContain("Existing pricing controls");
+  }
+  expect(state.calls.some(([name, args]) => name.endsWith(":list") && args !== "skip")).toBe(true);
+  state.selected = ready; await render();
+  await clickText(en.invoices.createJobDraft);
+  expect(state.create).toHaveBeenCalledWith(expect.objectContaining({ jobId: "job" }));
+  expect(state.navigate).toHaveBeenCalledWith("/invoices/draft");
+});
+
+it("shows pricing controls for a manager with the existing pricing capability", async () => {
+  state.user = { _id: "manager", role: "manager", canManageInvoices: true, canManageSalesAndCommercial: true };
+  state.search = "?job=job"; state.selected = { ...ready, reason: "price_pending" };
+  await render();
+  expect(host.textContent).toContain("Existing pricing controls");
+  expect(host.textContent).not.toContain(en.invoiceCreation.askPricing);
+});
