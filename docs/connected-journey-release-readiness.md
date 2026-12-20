@@ -14,7 +14,7 @@ Native-router regression tests cover owner/invoice-manager access, repeated mode
 
 ## Observed clarity corrections
 
-- The production owner dashboard had no direct scheduling action in the tested settled state. Add one existing Schedule a cleaning link to Quick Job in its header. Static/demo dashboard behavior is unchanged.
+- The production owner dashboard had no direct scheduling action in the tested settled state. Add one existing Schedule a cleaning link to Quick Job in its header. The shortcut is hidden under the existing workspace restriction context. Static/demo dashboard behavior is unchanged.
 - A guest-eligible residential draft described issuing as publishing to a SCRUB portal. Its helper now explains finalization, separate recipient review/send, and no required customer account. Commercial/portal-only wording remains unchanged.
 - The invoice pricing summary exposed raw values such as post_service_quote. Reuse existing localized pricing-source names. Missing historical pricing snapshots do not receive a manufactured accepted-price label.
 - The existing client-creation return flow displayed hardcoded English form labels and actions in Spanish. Reuse its existing field/type/status translations and localize the small creation-message set. Client creation, authorization, property semantics and explicit historical confirmation remain unchanged.
@@ -67,7 +67,7 @@ Founder verification still required:
 
 ## Automated validation
 
-Focused regression suite: 35 passed. Complete unfiltered local suite (limited to three workers for local resources): 3,822 passed, 1 skipped, zero failed. Frontend and Convex typechecks, frontend-only production build and git diff checks pass. Exact-head GitHub Actions run and job conclusions are recorded in the draft PR description after completion.
+Focused regression suite: 37 passed, including the subscription-restricted dashboard cases. The initial complete unfiltered local suite passed 3,822 tests with one skipped. Frontend and Convex typechecks, frontend-only production build and git diff checks pass. Final expanded full-suite totals and exact-head GitHub Actions run/job conclusions are recorded in the draft PR description after completion. Local repeated runs use reduced worker counts for host resources.
 
 Synthetic browser evidence comprises connected-owner, invoice-management, customer-state and baseline-comparison runs. Screenshot/gallery artifacts are retained outside the tracked source tree. No real secrets or invoice bearer links appear in those captures.
 

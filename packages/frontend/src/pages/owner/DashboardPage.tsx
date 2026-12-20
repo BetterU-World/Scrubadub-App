@@ -1,4 +1,5 @@
 import {Link} from "wouter";
+import { useWorkspaceRestriction } from "@/components/shared/RestrictedWorkspace";
 import {useTranslation} from "react-i18next";
 import { useQuery } from "convex/react";
 import { api } from "../../../../../convex/_generated/api";
@@ -10,6 +11,7 @@ import { adaptProductionOwnerDashboard } from "@/features/owner-dashboard/ownerD
 
 export function DashboardPage() {
   const { user } = useAuth();
+  const { restricted } = useWorkspaceRestriction();
   const {t}=useTranslation();
   const stats = useQuery(
     api.queries.dashboard.getStats,
@@ -30,6 +32,7 @@ export function DashboardPage() {
     <OwnerDashboardPresentation
       model={model}
       interactionMode="production"
+      canSchedule={!restricted}
       gettingStarted={<OwnerGettingStarted surface="dashboard" />}
     /></>
   );

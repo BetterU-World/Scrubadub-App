@@ -26,6 +26,7 @@ interface OwnerDashboardPresentationProps {
   model: OwnerDashboardViewModel;
   interactionMode: OwnerDashboardInteractionMode;
   gettingStarted?: ReactNode;
+  canSchedule?: boolean;
 }
 
 const metricPresentation: Record<OwnerDashboardMetricKey, { icon: LucideIcon; labelKey: string }> = {
@@ -41,6 +42,7 @@ export function OwnerDashboardPresentation({
   model,
   interactionMode,
   gettingStarted,
+  canSchedule = true,
 }: OwnerDashboardPresentationProps) {
   const { t } = useTranslation();
   const production = interactionMode === "production";
@@ -50,7 +52,7 @@ export function OwnerDashboardPresentation({
       <PageHeader
         title={t("dashboard.welcomeBack", { name: model.viewer.firstName })}
         description={model.viewer.companyName}
-        action={production ? <Link href="/jobs/quick" className="btn-primary inline-flex items-center justify-center min-h-11">{t("quick.schedule")}</Link> : undefined}
+        action={production && canSchedule ? <Link href="/jobs/quick" className="btn-primary inline-flex items-center justify-center min-h-11">{t("quick.schedule")}</Link> : undefined}
       />
 
       {gettingStarted}
