@@ -2,7 +2,7 @@
 
 Implemented from remote main `b230dcecf8e53233ba4b9b6e408e7bd907465053`, independently verified unchanged on December 20, 2026. Work is isolated on `codex/sales-experience-v2-phase01a`; the founder's original checkout, generated-file modification, and unrelated artifacts were preserved.
 
-**Latest QA readiness: hold because the authorized one-shot deployment entered CLI login and could not prompt in a non-interactive terminal.** The founder approved the three QA index additions, and repeat safety/schema preflight passed with no additional differences. The deployment command exited before code upload; no backend revision or index was pushed and authenticated validation did not begin. The latest deployment-attempt section below records the error and resumption prerequisite. Local implementation/tests remain green.
+**Latest QA readiness: ready for founder merge approval.** Reviewed backend d45cf99 is deployed to QA majestic-turtle-198; the three approved indexes and new functions are verified. Real owner/manager smoke, deterministic lost-response recovery, record integrity and full-shell EN/ES browser checks passed. A desktop request-header layout issue was fixed and rechecked. Physical keyboard, 200% zoom and native popup behavior remain explicitly unverified. See the completed authenticated-validation section below. PR remains draft and unmerged.
 
 ## Result and user workflow
 
@@ -199,84 +199,127 @@ Hardening files: `convex/mutations/smartEstimates.ts`; `convex/lib/__tests__/qui
 
 **Recommendation: hold pending the specific separately approved QA deployment and authenticated owner/manager smoke run.** PR #387 stays a draft. No merge, deployment, environment mutation or Phase 01B implementation was performed during hardening.
 
-## Authorized QA deployment — predeployment stop
+## Authorized QA deployment and authenticated validation — completed
 
-The founder subsequently authorized deploying the exact reviewed PR #387 head **`d45cf99b7b3875d27cd7646b15b7c634fa16e5e5`** to development/QA **`majestic-turtle-198`**, with an explicit stop if deployment requires unexpected schema changes. This is a new preflight outcome, not an authenticated test pass.
+**Recommendation: PR #387 is ready for founder merge approval. Keep it draft and unmerged until the founder authorizes merge.** The earlier index/login/QA-release-gate blockers are resolved. No production deployment or Phase 01B work occurred.
 
-### Reconfirmed safety
+### Exact source, target and safety
 
-- PR #387 remains an unmerged draft on `codex/sales-experience-v2-phase01a`; the clean implementation worktree matched the exact reviewed head before preflight.
-- Read-only deployment/fixture tooling resolved `https://majestic-turtle-198.convex.cloud`. The production deployment `canny-spider-91` was excluded. Production access was disabled in the CLI MCP metadata helper.
-- QA configuration still reports `SCRUB_QA_ENABLED=true`, `SCRUB_DISABLE_EXTERNAL_SIDE_EFFECTS=true`, and `APP_URL=http://localhost:5173`. No variables were changed.
-- Read-only `qaFixtures:status` confirms the same existing fixture company and owner/manager/worker/client persona IDs as the prior pass. No fixtures were seeded, reset or modified.
-- Recent Codex activity showed this as the only active Codex workflow for the repository. Elevated process/port inspection found no other Convex watcher or Vite/frontend server. No existing process was stopped or replaced.
-- The founder's original checkout and its generated-file modification remain untouched. Temporary preflight scripts and schema metadata were kept locally outside the committed implementation files.
+- Deployed backend: reviewed implementation **`d45cf99b7b3875d27cd7646b15b7c634fa16e5e5`**, with no backend source differences. Before deployment, the active implementation branch was `codex/sales-experience-v2-phase01a` at documentation-only head `a5e0810ebc83dc378e2e468dac3031b7e95bfad8`; backend/frontend/scripts matched the reviewed implementation.
+- Exact target: **`dev:majestic-turtle-198` / `https://majestic-turtle-198.convex.cloud`**. Production `canny-spider-91` was excluded. The metadata helper has production access disabled.
+- Noninteractive CLI login status succeeded. The approved development deployment completed with exit **0**, successful Convex typechecking, and **“Convex functions ready!”** using the command below. The deployed revision is established by the source comparison and completed push; no unsupported cloud Git-SHA metadata claim is made.
+- Before deployment, no other active repository workflow, Convex watcher or frontend server was found. The original checkout's branch/generated-file modification was preserved; work used the existing isolated implementation worktree.
+- Read back before and after validation: **`SCRUB_QA_ENABLED=true`**, **`SCRUB_DISABLE_EXTERNAL_SIDE_EFFECTS=true`**, **`APP_URL=http://localhost:5173`**.
+- The founder separately approved setting only **`SCRUB_SMART_ESTIMATES_PREVIEW_COMPANY_ID=j97370vk315ap7h3j1ma81ngj18fcztx`** on this QA deployment. Its exact value was read back. Before this exception, real owner/manager saves were denied by the release gate and produced no business records. No other remote environment variable, production flag, role, subscription or fixture permission was changed.
+- Existing fixture company/personas were reused. No reset, seed, destructive migration, deletion, validator change or baseline-record rewrite was performed. Four intentional QA Save operations were preserved for review.
 
-### Unexpected schema difference
+```text
+CONVEX_DEPLOYMENT=dev:majestic-turtle-198
+node node_modules/convex/bin/main.js dev --once --typecheck enable --codegen disable --tail-logs disable
+```
 
-Using the installed Convex CLI's read-only MCP `tables` operation, the active declared QA schema was compared with the schema exported from the exact reviewed source. Both declare **141 tables**, and **all document validators match**. After normalizing Convex's implicit `_creationTime` index suffix, omitted empty staged-index arrays and search-filter-field ordering, the only differences are these additions required by the reviewed source:
+The earlier CLI setup issue was resolved using the existing authenticated account without the CLI's problematic explicit env-file path. Locked dependencies were installed in the isolated worktree so the Convex node external-package metadata was packaged correctly. No application/package-lock change or remote configuration workaround was needed. These resolved setup issues produced no additional documentation-only commits.
 
-| Table | Index absent in QA | Fields |
+### Published functions and approved indexes
+
+Postdeployment function metadata contains **`mutations/smartEstimates:saveQuick`** (including the replay indicator) and **`queries/smartEstimatePreview:quickAccess`**. Actual authenticated calls exercised both successfully.
+
+| Approved index | Fields | Verified state |
 |---|---|---|
-| `residentialOccurrences` | `by_jobId` | `jobId` |
-| `auditLog` | `by_companyId_entityType_entityId` | `companyId`, `entityType`, `entityId` |
-| `calendarReservations` | `by_linkedJobId` | `linkedJobId` |
+| `residentialOccurrences.by_jobId` | `jobId` | Active schema; indexed query succeeded |
+| `auditLog.by_companyId_entityType_entityId` | `companyId`, `entityType`, `entityId` | Active schema; indexed query succeeded |
+| `calendarReservations.by_linkedJobId` | `linkedJobId` | Active schema; indexed query succeeded |
 
-There are **no removed indexes or differing document validators** in this comparison. The checklist search index initially appeared different because its filter-field set was returned in another order; normalization confirms it is equivalent and it is not a blocker. The three actual additions are unrelated to the Phase 01A schema-neutral changes and would be introduced by deploying the complete reviewed backend snapshot.
+All three indexed probes completed successfully, returning zero matching probe rows. Zero rows are not represented as a populated-fixture test. Normalized comparison after deployment found **141 matching tables, matching validators, no missing indexes and no additional schema differences**. The successful push added exactly the three approved indexes.
 
-The ordinary CLI `run` command does not expose system schema queries, and directly importing its unbundled internals lacked a packaged optional dependency. Neither attempt changed the environment. The successful comparison used the CLI's bundled, read-only MCP operations with its existing authenticated own-development selection, asserting the exact QA URL before reading metadata. No credential was logged or stored in the report.
+### Authenticated application and authorization results
 
-### Stop decision and required next approval
+The loopback frontend ran the actual application shell against QA with real existing owner and manager sign-in. This replaces the earlier mocked-only persistence limitation. Normal routes use the reviewed implementation directly; only the opt-in response-loss test uses the local boundary shim described below.
 
-Per the founder's explicit instruction, **deployment was stopped before any push**. It would be incorrect to claim a QA-deployed revision, new-function publication, authenticated browser workflow, record-count/idempotency run or full-shell mobile test from this pass. The previous 167-test/typecheck/build results remain local evidence from `d45cf99`; no implementation code changed and those checks were not rerun merely for documentation.
+| Check | Actual result |
+|---|---|
+| Owner Dashboard → Sales → Quick Estimate | Passed; Schedule a cleaning remained available |
+| Owner and manager Requests → Quick Estimate | Passed; delegated manager reached Requests through Hub |
+| Manual calculation without profile or customer setup | Passed; zero saved pricing profiles, contact fields deferred until Save |
+| Four methods | Flat **$200.00**; **1000.25 ft² × $0.10 = $100.03**; **90 combined worker minutes × $60/hour = $90.00**; **$100 + 2×$25 + 1.5×$20 = $180.00** |
+| No writes before explicit Save | Snapshot unchanged after all four calculations, intake and Cancel |
+| Cancellation and intake | Price **$180.00** retained; existing Avery customer reusable; required-field validation blocked incomplete intake |
+| Atomic Save | One request plus one request-bound unapproved estimate; ordinary success opened existing builder at **$180.00** |
+| Resume | Requests row and request-header Open estimate reopened the canonical worksheet |
+| Owner/manager authority | Both quickAccess true; successful owner browser Saves and manager live API/browser recovery |
+| Unauthorized actors | Worker quickAccess false; worker Save, invalid session and actor/session mismatch rejected |
+| Release gate | Owner/manager denied before the separately approved preview flag; no pre-gate Save records |
+| Definite failure and corrected retry | Manager invalid-email call rejected; same operation key then succeeded |
+| Concurrent/repeated manager Save | Two concurrent calls returned identical request/estimate IDs, one creation and one recovery; changed $250/contact retry returned the same pair |
+| Existing walkthrough/proposal continuity | Existing North Pier completed assessment, accepted **$2,400/month** proposal, signed agreement and commercial account remained readable with existing legacy-snapshot warnings |
+| Existing scheduling/Quick Job | Schedule a cleaning opened the existing Quick Job form with fixture locations/controls; no new job was submitted |
+| Approval/application safeguards | Saved worksheet remained unapproved, no approval revisions; Apply disabled without a proposal; existing regression suites passed |
 
-**Smallest next step:** separately approve adding the three listed indexes to `majestic-turtle-198` as part of deploying the unchanged reviewed `d45cf99` backend, then run the already-defined authenticated QA smoke/recovery checks. They are additive indexes, but this pass does not assume approval under the stop-on-unexpected-schema condition. No data reset, fixture reseed, validator change, production change or new estimating schema is requested. Alternatively, a schema-aligned QA target would avoid this catch-up, but substituting a different target would need explicit approval.
+Live subscription-restricted workspaces and sales-only manager variants were not manufactured by altering the fixture. Their release/subscription/capability safeguards are covered by the passing local regression tests. Existing proposal delivery/acceptance and job creation were not repeated in QA; continuity claims are read-only data/UI checks plus the existing regression selection, not a new full lifecycle certification.
 
-Do not remove the reviewed indexes or deploy a modified partial backend merely to bypass this stop: that would cease to be the exact reviewed implementation. The record counts, original $200 versus revised $250 recovery case, real owner/manager access, full-shell localization, zoom and physical-keyboard checks remain pending until the approved QA push can occur.
+### Deterministic real lost-response recovery
 
-[Machine-readable preflight comparison](evidence/sales-phase01a/qa-preflight.json) records the target, reviewed revision, normalized comparison and no-deployment outcome. No production code/configuration or QA data/configuration was changed. PR #387 remains a draft; no merge or Phase 01B work was performed.
+Exercised twice: owner in English at **375×812**, manager in Spanish at **390×844**. A loopback-only test transport wrapper awaited the real `saveQuick` success, then discarded that resolved response by throwing once. A separate read-only QA snapshot confirmed the transaction had committed before retry. This did not use an arbitrary offline transition or a mocked backend.
 
-**Recommendation: hold pending explicit approval of the three QA index additions, followed by successful QA deployment and authenticated validation.**
+1. Submitted **$200**, Sam Avery / `sam.avery@example.test`; server transaction committed.
+2. Browser displayed localized uncertain-Save feedback and retained inputs.
+3. Changed the visible calculation to **$250**, contact to Rowan Ellis / `client@brightharbor.example.test` (existing synthetic fixture contact data).
+4. Retried through the same mounted form and original operation key.
+5. Recovery notice appeared; **$250 and revised contact remained visible as unsaved reference**, Save/Cancel actions were removed, and no automatic navigation or write occurred.
+6. Canonical worksheet opened with **$200**. Stored requests still contain the original Sam Avery contact; draft revision remained **1**. Exactly one request/estimate exists per operation.
 
-## Approved indexes — QA deployment blocked by CLI login
+The review link has `target="_blank"` and `rel="noopener noreferrer"`. The in-app browser's clicked link reused its current tab, so native popup preservation is not claimed as passed. For Spanish review, opening the exact observed link explicitly in a separate authenticated tab confirmed canonical **$200** alongside the original tab's retained **$250/contact**. A conventional-browser popup check remains unverified; local link behavior tests passed.
 
-The founder approved exactly the three additive QA indexes identified above and authorized completing deployment/validation against `majestic-turtle-198`. That schema approval is now satisfied; it is no longer the blocker.
+### Record integrity evidence
 
-### Repeat safety and source preflight
+Every pre-existing record in the **12 tracked business tables** compared byte-for-byte equal in normalized JSON snapshots. No baseline record disappeared or changed.
 
-- Active branch: `codex/sales-experience-v2-phase01a`, clean tracked worktree at documentation-only head `44864d8bf0ecbce4dcffcaf8af14da6cb08d4dfc`.
-- Backend, frontend and scripts still have **no implementation differences** from reviewed `d45cf99b7b3875d27cd7646b15b7c634fa16e5e5`.
-- Exact configured target remains `dev:majestic-turtle-198` / `https://majestic-turtle-198.convex.cloud`, not production `canny-spider-91`.
-- Read-only flags again returned QA enabled, external side effects disabled and `http://localhost:5173` APP_URL.
-- Read-only fixture status again returned the same existing fixture company/persona IDs. No reset/reseed or data alteration was performed.
-- Process/port checks showed no other Convex watcher or Vite/frontend process. No existing development process was replaced.
-- Repeated normalized active-schema comparison covered all 141 tables. The only additions remain the **three approved indexes**; there are **no additional schema differences**.
+| Table | Before | After |
+|---|---:|---:|
+| clientRequests | 6 | **10** |
+| smartEstimates | 0 | **4** |
+| smartEstimateRevisions | 0 | 0 |
+| clientRelationships | 5 | 5 |
+| properties | 11 | 11 |
+| walkthroughs | 2 | 2 |
+| proposals | 5 | 5 |
+| jobs | 16 | 16 |
+| invoices | 6 | 6 |
+| notifications | 12 | 12 |
+| smartPricingProfiles | 0 | 0 |
+| serviceAgreements | 3 | 3 |
 
-### Authorized command and observed failure
+The four pairs correspond exactly to owner normal **$180**, owner lost-response **$200**, manager concurrent/repeated **$200**, and manager Spanish lost-response **$200**. Each has one estimate bound to its request. Retries created no additional pair, preserved original contact and price, and produced no relationship/property/proposal/job/invoice/notification. Ordinary authentication session writes are outside these business-table counts. No claim of inspecting external provider delivery logs is made; external side effects remained disabled and tracked notifications did not change.
 
-From the isolated implementation worktree, the established development procedure was invoked explicitly with the original workspace's existing QA environment file:
+[Sanitized machine-readable evidence](evidence/sales-phase01a/authenticated-qa/validation.json) records exact IDs, prices, phase counts, baseline comparison, index/function verification, test results and limitations. Credentials/session tokens and raw baseline records are not committed.
 
-```text
-node ../../node_modules/convex/bin/main.js dev --once --typecheck enable --codegen disable --tail-logs disable --env-file ../../.env.local
-```
+### Full-shell layout, localization and material fix
 
-It exited with code **1**, before any code upload, while entering Convex CLI login:
+- Actual authenticated desktop browser emulation: **375×812 English**, **390×844 Spanish**, **1280×900 desktop**, **390×500 reduced height**. These are not physical mobile-device tests.
+- Introduced form inputs measured **44 CSS px** high; Spanish recovery review action measured **64 px**. No document horizontal overflow was observed in the checked calculator/recovery layouts. Save/intake actions remained reachable by scrolling and keyboard focus at reduced height. Intake focus and failure/recovery focus were observed through the accessibility tree.
+- English/Spanish calculation, Save, failure, retained-input and recovery copy rendered in the complete application shell. The browser-native required-field tooltip stayed English because browser locale is separate from app locale; app guidance itself was Spanish.
+- QA found a **desktop request-header regression**: the action row squeezed the name/description into a narrow column. Fixed only `RequestDetailPage.tsx` by placing its existing action group below `PageHeader`. Verified readable heading, wrapped actions and successful Open estimate after the fix. Backend and authorization logic are unchanged from `d45cf99`.
+- The existing QA DEV badge can overlap bottom-navigation labels. Page navigation was exercised through Dashboard/Hub/Requests and explicit page links; this run does not certify every obscured bottom-nav hit target.
+- **Unverified:** 200% browser zoom (Control++ did not change measured viewport/devicePixelRatio), physical mobile software keyboard, and conventional-browser new-tab retention. Reduced viewport height is not represented as a keyboard test.
 
-```text
-Welcome to developing with Convex, let's get you logged in.
-Cannot prompt for input in non-interactive terminals. (Device name:)
-```
+| Authenticated evidence | Capture |
+|---|---|
+| Owner Dashboard Sales menu | [375px English](evidence/sales-phase01a/authenticated-qa/owner-dashboard-375-en.jpg) |
+| Owner calculated rooms / saved worksheet | [calculator](evidence/sales-phase01a/authenticated-qa/owner-rooms-375-en.jpg), [saved $180](evidence/sales-phase01a/authenticated-qa/owner-saved-180.jpg) |
+| Owner committed-response recovery / original | [notice](evidence/sales-phase01a/authenticated-qa/owner-recovery-375-en.jpg), [canonical $200](evidence/sales-phase01a/authenticated-qa/owner-recovered-canonical-200.jpg) |
+| Spanish calculator / reduced-height intake | [390px](evidence/sales-phase01a/authenticated-qa/owner-calculator-390-es.jpg), [390×500](evidence/sales-phase01a/authenticated-qa/owner-intake-reduced-height-es.jpg) |
+| Manager full-shell recovery / unsaved local values | [Spanish notice](evidence/sales-phase01a/authenticated-qa/manager-recovery-390-es.jpg), [retained $250/contact](evidence/sales-phase01a/authenticated-qa/manager-recovery-retained-inputs-390-es.jpg) |
+| Manager canonical original | [Spanish desktop $200](evidence/sales-phase01a/authenticated-qa/manager-canonical-200-desktop-es.jpg) |
+| Request-header correction | [desktop](evidence/sales-phase01a/authenticated-qa/manager-request-header-fixed-desktop.jpg) |
+| Existing Quick Job form | [375px](evidence/sales-phase01a/authenticated-qa/owner-quickjob-375-en.jpg) |
 
-Read-only deployment commands succeeded, but this development deployment command requested interactive login. This report does not infer why those command paths differ or claim that an alternative invocation would work. The founder explicitly required stopping on deployment errors, so no retry, credential extraction, configuration adjustment, alternate target or production command was attempted.
+### Final checks and release recommendation
 
-### Result, remaining checks and smallest resumption procedure
+- Fresh combined regression selection: **19 suites / 167 tests passed**.
+- After the header correction: **5 affected frontend suites / 31 tests passed**.
+- Frontend and Convex typechecks passed; frontend typecheck repeated after the correction.
+- Frontend production build and **24 public prerenders** passed. Existing non-fatal large application-chunk warning remains.
+- `git diff --check` passed. Backend/schema/generated/package-lock files remain unchanged from reviewed source. The final frontend differs only by the documented request-header layout correction.
+- Test server stopped after validation. QA data/configuration remain available for founder review; only the explicitly approved QA preview setting and four intentional request/estimate pairs were added.
 
-**No backend code or indexes were pushed.** Therefore no deployed `d45cf99` revision, active/usable state for the three new indexes, newly published functions, authenticated browser workflow, real idempotency result or full-shell/mobile test is claimed from this attempt. No business test records were created. Existing fixtures, deployment code, environment configuration, production and the original checkout remain unchanged.
-
-The immediate prerequisite is to complete **Convex CLI login interactively for this implementation worktree**, using the existing authorized Convex account. This is a founder-assisted authentication step; no environment-variable or fixture change is requested. Then resume the already authorized QA-only one-shot deployment, verify the target and approved index set again, and complete function/index verification and the previously specified authenticated owner/manager/recovery/mobile tests.
-
-The application code did not change. Earlier **167 passing tests, frontend/Convex typechecks and frontend build** remain the latest local code-validation results; they were not rerun solely for this documentation update. `git diff --check` passes for this report/evidence change. Authenticated tests, record-count/idempotency evidence, 200% zoom and device checks remain pending rather than passed.
-
-[Deployment-attempt evidence](evidence/sales-phase01a/qa-deployment-attempt.json) records the exact source, target, safety checks, approved index set, command and error.
-
-**Recommendation: hold pending interactive CLI authentication, successful QA deployment and the authenticated validation run.** PR #387 remains draft and unmerged. No production deployment, environment-variable change, fixture reset/reseed, record deletion/rewrite or Phase 01B work was performed.
+**PR #387 is ready for founder merge approval**, with the browser/device limitations above recorded rather than treated as passes. It remains a draft. No merge, production deployment, production configuration change, fixture reset/reseed or Phase 01B implementation occurred. The prior historical HOLD recommendations and pending-authenticated-test statements earlier in this report are superseded by this section.
