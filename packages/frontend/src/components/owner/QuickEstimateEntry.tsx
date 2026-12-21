@@ -13,9 +13,10 @@ export function QuickEstimateEntry({ menu = false }: { menu?: boolean }) {
     user && sessionToken && !restricted ? { userId: user._id, sessionToken } : "skip");
   if (!allowed || restricted) return null;
   const link = <Link href="/estimates/quick" className="btn-secondary inline-flex min-h-11 w-full items-center justify-center sm:w-auto">{t("quickEstimate.title")}</Link>;
-  if (!menu) return link;
+  const saved = <Link href="/estimates/saved" className="btn-secondary inline-flex min-h-11 w-full items-center justify-center sm:w-auto">{t("estimateDrafts.title")}</Link>;
+  if (!menu) return <>{link}{saved}</>;
   return <details className="relative">
     <summary className="btn-secondary flex min-h-11 cursor-pointer items-center justify-center">{t("quickEstimate.salesAction")}</summary>
-    <div className="absolute right-0 z-20 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-xl border border-gray-200 bg-white p-2 shadow-lg">{link}</div>
+    <div className="absolute right-0 z-20 mt-2 w-64 max-w-[calc(100vw-2rem)] space-y-2 rounded-xl border border-gray-200 bg-white p-2 shadow-lg">{link}{saved}</div>
   </details>;
 }

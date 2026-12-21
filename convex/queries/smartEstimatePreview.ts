@@ -7,6 +7,8 @@ import { proposalAddOnLineValidator } from "../lib/proposalAddOnLineItems";
 import { eligibleEstimateReplacement, estimateContext, fingerprintAddOns } from "../mutations/smartEstimates";
 import { resolveEstimatePropertyFacts } from "../lib/estimatePropertyFacts";
 import { restrictedOperations } from "../lib/subscriptionOperations";
+import { paginationOptsValidator, paginationResultValidator } from "convex/server";
+import { draftDetail, draftSummary, summarizeDraft } from "../lib/estimateDraftModel";
 
 const auth = { userId: v.id("users"), sessionToken: v.string() };
 const noAccess = { sales: false, configuration: false };
@@ -21,6 +23,47 @@ export const quickAccess = query({
       if (error instanceof StaffAuthorizationDenied) return false;
       throw error;
     }
+  },
+});
+
+export const savedList = query({
+  args: { ...auth, archived: v.boolean(), paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(draftSummary),
+  handler: async (ctx, args) => {
+    const actor = await requireSmartEstimatePreview(ctx, args, "sales");
+    const rows = await ctx.db.query("smartEstimates").withIndex("by_companyId_archivedAt_updatedAt", q =>
+      args.archived ? q.eq("companyId", actor.companyId).gt("archivedAt", undefined)
+        : q.eq("companyId", actor.companyId).eq("archivedAt", undefined))
+      .order("desc").paginate(args.paginationOpts);
+    const summaries = await Promise.all(rows.page.map(async row => {
+      const request = row.clientRequestId ? await ctx.db.get(row.clientRequestId) : null;
+      if (request && request.companyId !== actor.companyId) throw new StaffAuthorizationDenied("Access denied");
+      return { ...summarizeDraft(row), displayName: request?.requesterName ?? row.prospect?.name };
+    }));
+    return { ...rows, page: summaries };
+  },
+});
+export const savedDraft = query({
+  args: { ...auth, estimateId: v.id("smartEstimates") }, returns: v.union(v.null(), draftDetail),
+  handler: async (ctx, args) => {
+    const actor = await requireSmartEstimatePreview(ctx, args, "sales");
+    const row = await ctx.db.get(args.estimateId);
+    if (!row) return null;
+    if (row.companyId !== actor.companyId) throw new StaffAuthorizationDenied("Access denied");
+    // Resolve links without ever querying the undefined request index.
+    const context = await estimateContext(ctx, actor.companyId, row.clientRequestId, row.walkthroughId);
+    return { ...summarizeDraft(row), displayName: context.request?.requesterName ?? row.prospect?.name,
+      input: row.input, override: row.override, profileRevisionId: row.profileRevisionId };
+  },
+});
+export const associationRequests = query({
+  args: { ...auth, paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(v.object({ id: v.id("clientRequests"), name: v.string(), archived: v.boolean() })),
+  handler: async (ctx, args) => {
+    const actor = await requireSmartEstimatePreview(ctx, args, "sales");
+    const rows = await ctx.db.query("clientRequests").withIndex("by_companyId", q => q.eq("companyId", actor.companyId))
+      .order("desc").paginate(args.paginationOpts);
+    return { ...rows, page: rows.page.map(row => ({ id: row._id, name: row.requesterName, archived: row.status === "archived" })) };
   },
 });
 
@@ -94,7 +137,7 @@ export const workspace = query({
     const lines = proposal?.addOnLineItems ?? [];
     const propertyAddress = property?.address?.trim();
     const walkthroughAddress = walkthrough?.address?.trim();
-    const address = propertyAddress || walkthroughAddress || request.propertySnapshot.address?.trim();
+    const address = propertyAddress || walkthroughAddress || request?.propertySnapshot.address?.trim();
     const addressSource = propertyAddress ? "property" as const : walkthroughAddress ? "walkthrough" as const : address ? "request" as const : undefined;
     const visitHours = walkthrough?.estimatedHours;
     const cleaners = walkthrough?.recommendedCleanerCount;

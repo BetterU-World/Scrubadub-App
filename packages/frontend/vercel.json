@@ -2,6 +2,7 @@
   "trailingSlash": false,
   "git": {
     "deploymentEnabled": {
+      "codex/sales-experience-v2-phase01b": false,
       "codex/sales-experience-v2-phase01a": false,
       "codex/guest-residential-invoices": false,
       "codex/review-invitation-pilot-boundary": false,

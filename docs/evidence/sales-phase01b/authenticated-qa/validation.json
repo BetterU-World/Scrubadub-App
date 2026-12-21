@@ -1,0 +1,322 @@
+{
+  "target": "majestic-turtle-198",
+  "productionExcluded": "canny-spider-91",
+  "deployedBackendRevision": "c1ad3dec731eb2538c75a2186ba705aae5a94a6a",
+  "frontendFix": {
+    "files": [
+      "SavedEstimatesPage.tsx",
+      "SavedEstimatesPage.test.ts",
+      "i18n/en/common.json",
+      "i18n/es/common.json"
+    ],
+    "backendChanges": false,
+    "description": "Explicitly keep recovered local edits and continue with a fresh Save operation; no automatic write, no rebasing over newer unseen revisions, archived or linked estimates. Order-independent unsaved-state comparison."
+  },
+  "deployment": {
+    "exitCode": 0,
+    "command": "CONVEX_DEPLOYMENT=dev:majestic-turtle-198 node node_modules/convex/bin/main.js dev --once --typecheck enable --codegen disable --tail-logs disable",
+    "schemaPreflight": {
+      "target": "majestic-turtle-198",
+      "reviewedRevision": "c1ad3dec731eb2538c75a2186ba705aae5a94a6a",
+      "unexpectedRemoteDifferences": [],
+      "baselineTables": 141,
+      "remoteTableCount": 141,
+      "reviewedChangedTables": [
+        "smartEstimates"
+      ],
+      "additiveIndexes": [
+        {
+          "indexDescriptor": "by_companyId_archivedAt_updatedAt",
+          "fields": [
+            "companyId",
+            "archivedAt",
+            "updatedAt"
+          ]
+        },
+        {
+          "indexDescriptor": "by_companyId_creationReceipt",
+          "fields": [
+            "companyId",
+            "creationReceipt"
+          ]
+        }
+      ],
+      "documentValidatorChange": "Documented smartEstimates optional request linkage and optional draft metadata only"
+    },
+    "schemaAfter": {
+      "target": "majestic-turtle-198",
+      "matchingTables": 141,
+      "differences": []
+    },
+    "indexes": {
+      "activeIndex": {
+        "querySucceeded": true,
+        "rows": 7
+      },
+      "creationReceiptIndex": {
+        "querySucceeded": true,
+        "rows": 0
+      }
+    },
+    "publishedFunctions": [
+      "mutations/smartEstimates.js:archivePrivate",
+      "mutations/smartEstimates.js:associatePrivate",
+      "mutations/smartEstimates.js:createPrivate",
+      "mutations/smartEstimates.js:restorePrivate",
+      "mutations/smartEstimates.js:savePrivate",
+      "mutations/smartEstimates.js:saveQuick",
+      "queries/smartEstimatePreview.js:associationRequests",
+      "queries/smartEstimatePreview.js:quickAccess",
+      "queries/smartEstimatePreview.js:savedDraft",
+      "queries/smartEstimatePreview.js:savedList"
+    ]
+  },
+  "safety": {
+    "SCRUB_QA_ENABLED": "true",
+    "SCRUB_DISABLE_EXTERNAL_SIDE_EFFECTS": "true",
+    "APP_URL": "http://localhost:5173",
+    "SCRUB_SMART_ESTIMATES_PREVIEW_COMPANY_ID": "j97370vk315ap7h3j1ma81ngj18fcztx",
+    "remoteEnvironmentChanges": false,
+    "resetOrReseed": false,
+    "otherActiveDevProcessObserved": false,
+    "baselineUnchangedImmediatelyAfterDeployment": true
+  },
+  "integrity": {
+    "baselineCounts": {
+      "clientRelationships": 5,
+      "clientRequests": 10,
+      "invoices": 6,
+      "jobs": 16,
+      "notifications": 12,
+      "properties": 11,
+      "proposals": 5,
+      "serviceAgreements": 3,
+      "smartEstimateRevisions": 0,
+      "smartEstimates": 4,
+      "smartPricingProfiles": 0,
+      "walkthroughs": 2
+    },
+    "finalCounts": {
+      "clientRelationships": 5,
+      "clientRequests": 13,
+      "invoices": 6,
+      "jobs": 16,
+      "notifications": 12,
+      "properties": 11,
+      "proposals": 5,
+      "serviceAgreements": 3,
+      "smartEstimateRevisions": 1,
+      "smartEstimates": 7,
+      "smartPricingProfiles": 0,
+      "walkthroughs": 2
+    },
+    "baselineRecordsChanged": [],
+    "intentionalNewEstimates": 3,
+    "intentionalNewRequests": 3,
+    "intentionalNewApprovalRevisions": 1,
+    "records": [
+      {
+        "estimateId": "z1785qs0azre3b7rqvka77c4bd8mhvvx",
+        "requestId": "kn7296hja47pj1q69dy7kx601n8mgaj7",
+        "requestName": "QA 01B — revised owner",
+        "draftRevision": 6,
+        "input": {
+          "baseCents": 25000,
+          "cadence": "one_time",
+          "strategy": "flat"
+        },
+        "prospect": {
+          "email": "client@brightharbor.example.test",
+          "leadType": "residential",
+          "name": "QA 01B — revised owner"
+        },
+        "createdByUserId": "k57a6kzv4gvwd17jpd3wfses9h8fcz4s",
+        "exactlyOneEstimatePerRequest": true
+      },
+      {
+        "estimateId": "z1701186kc03kxnz1b1c3gxggn8mgy4e",
+        "requestId": "kn7dq1z6hm8gx6vq27qgtew69h8mh94x",
+        "requestName": "QA 01B — manager linked",
+        "draftRevision": 7,
+        "input": {
+          "areaHundredths": 100000,
+          "areaRateHundredthCents": 1750,
+          "cadence": "one_time",
+          "strategy": "square_feet"
+        },
+        "prospect": {
+          "email": "sam.avery@example.test",
+          "leadType": "residential",
+          "name": "QA 01B — manager revised"
+        },
+        "createdByUserId": "k57a6kzv4gvwd17jpd3wfses9h8fcz4s",
+        "exactlyOneEstimatePerRequest": true
+      },
+      {
+        "estimateId": "z176jh4we700x8qy0hnntakmf58mhtkx",
+        "requestId": "kn7bma1v1ath45efvzb5kj7fch8mgzz9",
+        "requestName": "QA 01B — Phase 01A compatibility",
+        "draftRevision": 1,
+        "input": {
+          "baseCents": 12500,
+          "cadence": "one_time",
+          "strategy": "flat"
+        },
+        "exactlyOneEstimatePerRequest": true
+      }
+    ]
+  },
+  "ownerRecovery": {
+    "estimateId": "z1785qs0azre3b7rqvka77c4bd8mhvvx",
+    "committedBaseCents": 20000,
+    "recoveredRevision": 4,
+    "revisedBaseCents": 25000,
+    "continuationWrites": 0,
+    "freshOperationKeyVerified": true,
+    "savedRevision": 5,
+    "sameEstimateId": true,
+    "duplicateCreated": false
+  },
+  "managerRecovery": {
+    "estimateId": "z1701186kc03kxnz1b1c3gxggn8mgy4e",
+    "committedTotalCents": 15000,
+    "revisedTotalCents": 17500,
+    "recoveredRevision": 5,
+    "savedRevision": 6,
+    "freshOperationKeyVerified": true,
+    "language": "es"
+  },
+  "permissionChecks": [
+    {
+      "persona": "owner",
+      "authenticated": true,
+      "quickAccess": true
+    },
+    {
+      "persona": "manager",
+      "authenticated": true,
+      "quickAccess": true
+    },
+    {
+      "persona": "worker",
+      "authenticated": true,
+      "quickAccess": false
+    },
+    {
+      "check": "worker Save",
+      "denied": true
+    },
+    {
+      "check": "invalid session Save",
+      "denied": true
+    },
+    {
+      "check": "actor/session mismatch",
+      "denied": true
+    },
+    {
+      "check": "new request invalid identity",
+      "denied": true
+    },
+    {
+      "check": "mismatched customer/property",
+      "denied": true
+    }
+  ],
+  "managerConcurrentLink": {
+    "target": "majestic-turtle-198",
+    "estimateId": "z1701186kc03kxnz1b1c3gxggn8mgy4e",
+    "startingRevision": 6,
+    "results": [
+      {
+        "clientRequestId": "kn7dq1z6hm8gx6vq27qgtew69h8mh94x",
+        "draftRevision": 7,
+        "id": "z1701186kc03kxnz1b1c3gxggn8mgy4e",
+        "status": "saved"
+      },
+      {
+        "clientRequestId": "kn7dq1z6hm8gx6vq27qgtew69h8mh94x",
+        "draftRevision": 7,
+        "id": "z1701186kc03kxnz1b1c3gxggn8mgy4e",
+        "status": "conflict"
+      }
+    ],
+    "recovered": {
+      "clientRequestId": "kn7dq1z6hm8gx6vq27qgtew69h8mh94x",
+      "draftRevision": 7,
+      "id": "z1701186kc03kxnz1b1c3gxggn8mgy4e",
+      "status": "recovered"
+    }
+  },
+  "phase01aCompatibility": {
+    "target": "majestic-turtle-198",
+    "requestId": "kn7bma1v1ath45efvzb5kj7fch8mgzz9",
+    "estimateId": "z176jh4we700x8qy0hnntakmf58mhtkx",
+    "approvalId": "yx75p79f1gcgenzcxz6zydzg1x8mhs9z",
+    "approvedBaseCents": 12500,
+    "replay": {
+      "estimateId": "z176jh4we700x8qy0hnntakmf58mhtkx",
+      "recovered": true,
+      "requestId": "kn7bma1v1ath45efvzb5kj7fch8mgzz9"
+    },
+    "applicationDeniedForIncompatibleRequest": true,
+    "successfulApplicationNotAttempted": true,
+    "newProposalsCreated": 0
+  },
+  "rollback": {
+    "invalidIdentityAndMismatchedPropertyRejected": true,
+    "noBusinessChangesFromDeniedCalls": true,
+    "concurrentNewRequestLinkSavedAndConflictExactlyOneRequest": true,
+    "noPartialOrOrphanWritesObserved": true,
+    "postInsertFaultInjectionInSharedQA": false,
+    "postInsertRollbackCoveredByLocalRegression": true
+  },
+  "transport": {
+    "method": "Local-only wrapper awaits actual successful savePrivate response then discards it once. Independent read-only snapshot confirms commit. No offline inference or mocked backend.",
+    "source": "transport-source.txt"
+  },
+  "browser": {
+    "actualAuthenticatedApplicationShell": true,
+    "personas": [
+      "owner",
+      "manager"
+    ],
+    "desktopEmulation": true,
+    "viewports": [
+      {
+        "width": 375,
+        "height": 812,
+        "language": "en"
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "language": "es"
+      },
+      {
+        "width": 390,
+        "height": 500,
+        "language": "es"
+      },
+      {
+        "width": 1280,
+        "height": 900,
+        "language": "en/es"
+      }
+    ],
+    "horizontalOverflowObserved": false,
+    "introducedInputAndSaveMinimumHeightCSSPixels": 44,
+    "physicalDevice": false,
+    "softwareKeyboard": false,
+    "zoom200Percent": false,
+    "nativeNewTabClickRetentionVerified": false,
+    "canonicalReviewOpenedExplicitSeparateAuthenticatedTab": true
+  },
+  "limitations": [
+    "No new proposal or successful live application into a proposal: prohibited by QA boundary; successful application remains covered by local/CI regression. Live canonical approval, disabled Apply and incompatible-proposal rejection passed.",
+    "No post-insert fault injection into shared QA: invalid/concurrent links preserved records; deterministic post-insert rollback is covered locally.",
+    "Physical mobile/software-keyboard, 200% zoom and conventional-browser popup retention unverified. Existing QA DEV badge can overlap bottom-navigation labels.",
+    "Existing delegated-manager fixture includes additional permissions; no permission changes made. Sales-only variant remains covered by local regression."
+  ],
+  "recommendation": "Ready for founder merge approval after final-head CI passes; remain draft/unmerged; no production deployment or Phase 02."
+}

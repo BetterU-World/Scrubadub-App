@@ -39,6 +39,7 @@ import { calendarClassification, calendarEventMetadata } from "./lib/calendarCla
 import { bedroomsValidator } from "./lib/propertyBedrooms";
 import { proposalIssueContentValidator, proposalPresentationValidator } from "./lib/proposalIssueContent";
 import { estimateBaseValidator, estimateOverrideValidator } from "./lib/smartEstimatePricing";
+import { privateDraftFields } from "./lib/estimateDraftModel";
 import { proposalAddOnLineValidator } from "./lib/proposalAddOnLineItems";
 import { serviceAgreementIssueContentValidator } from "./lib/serviceAgreementIssuedContent";
 import {
@@ -1760,14 +1761,17 @@ export default defineSchema({
 
   smartEstimates: defineTable({
     companyId: v.id("companies"),
-    clientRequestId: v.id("clientRequests"),
+    clientRequestId: v.optional(v.id("clientRequests")),
+    ...privateDraftFields,
     walkthroughId: v.optional(v.id("walkthroughs")),
     propertyId: v.optional(v.id("properties")),
     draftRevision: v.number(),
     input: estimateBaseValidator,
     profileRevisionId: v.optional(v.id("smartPricingProfileRevisions")),
     override: v.optional(estimateOverrideValidator),
-  }).index("by_companyId_clientRequestId", ["companyId", "clientRequestId"]),
+  }).index("by_companyId_clientRequestId", ["companyId", "clientRequestId"])
+    .index("by_companyId_archivedAt_updatedAt", ["companyId", "archivedAt", "updatedAt"])
+    .index("by_companyId_creationReceipt", ["companyId", "creationReceipt"]),
 
   smartEstimateRevisions: defineTable({
     companyId: v.id("companies"),

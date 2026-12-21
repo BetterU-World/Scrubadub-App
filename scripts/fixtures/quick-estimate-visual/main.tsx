@@ -2,6 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { Link, Route, Switch } from "wouter";
 import { QuickEstimatePage } from "@/pages/owner/QuickEstimatePage";
+import { SavedEstimatesPage } from "@/pages/owner/SavedEstimatesPage";
 import { RequestListPage } from "@/pages/owner/RequestListPage";
 import { SmartEstimateBuilder } from "@/components/owner/SmartEstimateBuilder";
 import { OwnerDashboardPresentation } from "@/features/owner-dashboard/OwnerDashboardPresentation";
@@ -16,6 +17,8 @@ createRoot(document.getElementById("root")!).render(<>
   <header className="flex gap-4 border-b bg-white p-4"><strong>SCRUB</strong><Link href="/">Dashboard</Link><Link href="/requests">Requests</Link><a href={`?lang=${lang === "en" ? "es" : "en"}`}>{lang === "en" ? "Español" : "English"}</a></header>
   <main className="mx-auto max-w-6xl p-4 sm:p-6"><Switch>
     <Route path="/estimates/quick" component={QuickEstimatePage} />
+    <Route path="/estimates/saved/:id" component={SavedEstimatesPage} />
+    <Route path="/estimates/saved" component={SavedEstimatesPage} />
     <Route path="/requests/fixture-request"><SmartEstimateBuilder auth={auth} clientRequestId={"fixture-request" as any}
       proposalDirty={false} onClose={() => location.assign("/estimates/quick")} onReviewAddOns={() => {}} onApplied={() => {}} /></Route>
     <Route path="/requests" component={RequestListPage} />
