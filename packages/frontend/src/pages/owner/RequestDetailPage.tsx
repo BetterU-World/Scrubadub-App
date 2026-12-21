@@ -79,6 +79,7 @@ export function RequestDetailPage() {
   const [, setLocation] = useLocation();
   const estimateAuth = user && sessionToken ? { userId: user._id, sessionToken } : null;
   const estimateAccess = useQuery(api.queries.smartEstimatePreview.access, estimateAuth ?? "skip");
+  const quickEstimateAllowed = useQuery(api.queries.smartEstimatePreview.quickAccess, estimateAuth ?? "skip");
   const [estimateEntry, setEstimateEntry] = useState<{ requestId: Id<"clientRequests">; walkthroughId?: Id<"walkthroughs"> }>();
   const canAssign = user?.role === "owner" || user?.canAssignCleaners === true;
   const canManageClients = user?.role === "owner" || user?.canManageClients === true;
@@ -175,6 +176,14 @@ export function RequestDetailPage() {
     (item.status === "completed" || item.status === "proposal_created")
   );
   const displayedWalkthrough: any = selectRequestWalkthrough(leadWalkthroughs ?? []);
+  const [openedSavedEstimate, setOpenedSavedEstimate] = useState(false);
+  useEffect(() => {
+    if (!openedSavedEstimate && request && quickEstimateAllowed &&
+        new URLSearchParams(window.location.search).get("estimate") === "1") {
+      setEstimateEntry({ requestId: request._id });
+      setOpenedSavedEstimate(true);
+    }
+  }, [openedSavedEstimate, request, quickEstimateAllowed]);
   const showAssessmentPicker = eligibleProposalWalkthroughs.length > 1 ||
     (eligibleProposalWalkthroughs.length === 1 && eligibleProposalWalkthroughs[0]._id !== displayedWalkthrough?._id);
   const commercialAccount = useQuery(
@@ -952,47 +961,49 @@ export function RequestDetailPage() {
         title={request.requesterName}
         description={t("guidance.owner.requestDetail")}
         back={{ href: "/requests", label: t("navigation.backToRequests") }}
-        action={
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-            {(proposal || canStartProposal) && <RequestProposalAction exists={Boolean(proposal)} creating={creatingProposal}
-              onClick={() => void handleCreateProposal()} />}
-            {!isJobRequest && canMarkContacted && (
-              <button
-                onClick={handleMarkContacted}
-                disabled={contactingLoading}
-                className="btn-secondary flex w-full items-center justify-center gap-2 sm:w-auto"
-              >
-                <PhoneOutgoing className="w-4 h-4" /> {contactingLoading ? t("requests.contacting") : t("requests.markContacted")}
-              </button>
-            )}
-            {!isJobRequest && canAct && (
-              <>
-                <button
-                  onClick={handleConvert}
-                  className="btn-secondary flex w-full items-center justify-center gap-2 sm:w-auto"
-                >
-                  <Briefcase className="w-4 h-4" /> {t("requests.convertToJob")}
-                </button>
-                <button
-                  onClick={() => setShowDecline(true)}
-                  className="btn-danger flex w-full items-center justify-center gap-2 sm:w-auto"
-                >
-                  <XCircle className="w-4 h-4" /> {t("requests.decline")}
-                </button>
-              </>
-            )}
-            {canArchive && (
-              <button
-                onClick={handleArchive}
-                disabled={archiving}
-                className="btn-secondary flex w-full items-center justify-center gap-2 text-gray-500 sm:w-auto"
-              >
-                <Archive className="w-4 h-4" /> {archiving ? t("requests.archiving") : t("requests.archive")}
-              </button>
-            )}
-          </div>
-        }
       />
+      <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        {quickEstimateAllowed && canStartProposal && <button type="button" className="btn-secondary min-h-11"
+          onClick={() => setEstimateEntry({ requestId: request._id })}>
+          {t("quickEstimate.openEstimate")}
+        </button>}
+        {(proposal || canStartProposal) && <RequestProposalAction exists={Boolean(proposal)} creating={creatingProposal}
+          onClick={() => void handleCreateProposal()} />}
+        {!isJobRequest && canMarkContacted && (
+          <button
+            onClick={handleMarkContacted}
+            disabled={contactingLoading}
+            className="btn-secondary flex w-full items-center justify-center gap-2 sm:w-auto"
+          >
+            <PhoneOutgoing className="w-4 h-4" /> {contactingLoading ? t("requests.contacting") : t("requests.markContacted")}
+          </button>
+        )}
+        {!isJobRequest && canAct && (
+          <>
+            <button
+              onClick={handleConvert}
+              className="btn-secondary flex w-full items-center justify-center gap-2 sm:w-auto"
+            >
+              <Briefcase className="w-4 h-4" /> {t("requests.convertToJob")}
+            </button>
+            <button
+              onClick={() => setShowDecline(true)}
+              className="btn-danger flex w-full items-center justify-center gap-2 sm:w-auto"
+            >
+              <XCircle className="w-4 h-4" /> {t("requests.decline")}
+            </button>
+          </>
+        )}
+        {canArchive && (
+          <button
+            onClick={handleArchive}
+            disabled={archiving}
+            className="btn-secondary flex w-full items-center justify-center gap-2 text-gray-500 sm:w-auto"
+          >
+            <Archive className="w-4 h-4" /> {archiving ? t("requests.archiving") : t("requests.archive")}
+          </button>
+        )}
+      </div>
 
       {!isJobRequest && request.source === "authenticated_client" && <ServicePricingPanel requestId={request._id} commercial={Boolean(request.commercialAccountId)} />}
       {!isJobRequest && <RequestScheduleConfirmation request={request} />}

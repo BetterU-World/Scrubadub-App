@@ -1,0 +1,394 @@
+{
+  "target": "https://majestic-turtle-198.convex.cloud",
+  "productionExcluded": "canny-spider-91",
+  "reviewedBackendRevision": "d45cf99b7b3875d27cd7646b15b7c634fa16e5e5",
+  "source": {
+    "backendUnchangedFromReviewedRevision": true,
+    "frontendAdditionalFix": "RequestDetailPage action row moved below heading after authenticated desktop QA"
+  },
+  "deployment": {
+    "command": "CONVEX_DEPLOYMENT=dev:majestic-turtle-198 node node_modules/convex/bin/main.js dev --once --typecheck enable --codegen disable --tail-logs disable",
+    "exitCode": 0,
+    "ready": true,
+    "configurationReset": false,
+    "fixturesSeededOrReset": false
+  },
+  "safety": {
+    "SCRUB_QA_ENABLED": "true",
+    "SCRUB_DISABLE_EXTERNAL_SIDE_EFFECTS": "true",
+    "APP_URL": "http://localhost:5173",
+    "SCRUB_SMART_ESTIMATES_PREVIEW_COMPANY_ID": "j97370vk315ap7h3j1ma81ngj18fcztx",
+    "previewFlagExplicitlyApproved": true,
+    "otherEnvironmentVariablesChanged": false,
+    "otherDevelopmentWorkflowObservedBeforeDeployment": false
+  },
+  "schema": {
+    "tables": 141,
+    "validatorsMatch": true,
+    "additionalDifferences": [],
+    "indexes": [
+      {
+        "table": "residentialOccurrences",
+        "name": "by_jobId",
+        "fields": [
+          "jobId"
+        ],
+        "active": true,
+        "querySucceeded": true
+      },
+      {
+        "table": "auditLog",
+        "name": "by_companyId_entityType_entityId",
+        "fields": [
+          "companyId",
+          "entityType",
+          "entityId"
+        ],
+        "active": true,
+        "querySucceeded": true
+      },
+      {
+        "table": "calendarReservations",
+        "name": "by_linkedJobId",
+        "fields": [
+          "linkedJobId"
+        ],
+        "active": true,
+        "querySucceeded": true
+      }
+    ],
+    "publishedFunctions": [
+      "mutations/smartEstimates:saveQuick",
+      "queries/smartEstimatePreview:quickAccess"
+    ]
+  },
+  "integrity": {
+    "baselineCounts": {
+      "clientRelationships": 5,
+      "clientRequests": 6,
+      "invoices": 6,
+      "jobs": 16,
+      "notifications": 12,
+      "properties": 11,
+      "proposals": 5,
+      "serviceAgreements": 3,
+      "smartEstimateRevisions": 0,
+      "smartEstimates": 0,
+      "smartPricingProfiles": 0,
+      "walkthroughs": 2
+    },
+    "phases": {
+      "post-deploy": {
+        "clientRelationships": 5,
+        "clientRequests": 6,
+        "invoices": 6,
+        "jobs": 16,
+        "notifications": 12,
+        "properties": 11,
+        "proposals": 5,
+        "serviceAgreements": 3,
+        "smartEstimateRevisions": 0,
+        "smartEstimates": 0,
+        "smartPricingProfiles": 0,
+        "walkthroughs": 2
+      },
+      "before-first-save": {
+        "clientRelationships": 5,
+        "clientRequests": 6,
+        "invoices": 6,
+        "jobs": 16,
+        "notifications": 12,
+        "properties": 11,
+        "proposals": 5,
+        "serviceAgreements": 3,
+        "smartEstimateRevisions": 0,
+        "smartEstimates": 0,
+        "smartPricingProfiles": 0,
+        "walkthroughs": 2
+      },
+      "after-first-save": {
+        "clientRelationships": 5,
+        "clientRequests": 7,
+        "invoices": 6,
+        "jobs": 16,
+        "notifications": 12,
+        "properties": 11,
+        "proposals": 5,
+        "serviceAgreements": 3,
+        "smartEstimateRevisions": 0,
+        "smartEstimates": 1,
+        "smartPricingProfiles": 0,
+        "walkthroughs": 2
+      },
+      "recovery-committed-response-lost": {
+        "clientRelationships": 5,
+        "clientRequests": 8,
+        "invoices": 6,
+        "jobs": 16,
+        "notifications": 12,
+        "properties": 11,
+        "proposals": 5,
+        "serviceAgreements": 3,
+        "smartEstimateRevisions": 0,
+        "smartEstimates": 2,
+        "smartPricingProfiles": 0,
+        "walkthroughs": 2
+      },
+      "manager-recovery-committed": {
+        "clientRelationships": 5,
+        "clientRequests": 10,
+        "invoices": 6,
+        "jobs": 16,
+        "notifications": 12,
+        "properties": 11,
+        "proposals": 5,
+        "serviceAgreements": 3,
+        "smartEstimateRevisions": 0,
+        "smartEstimates": 4,
+        "smartPricingProfiles": 0,
+        "walkthroughs": 2
+      },
+      "final-snapshot": {
+        "clientRelationships": 5,
+        "clientRequests": 10,
+        "invoices": 6,
+        "jobs": 16,
+        "notifications": 12,
+        "properties": 11,
+        "proposals": 5,
+        "serviceAgreements": 3,
+        "smartEstimateRevisions": 0,
+        "smartEstimates": 4,
+        "smartPricingProfiles": 0,
+        "walkthroughs": 2
+      }
+    },
+    "finalCounts": {
+      "clientRelationships": 5,
+      "clientRequests": 10,
+      "invoices": 6,
+      "jobs": 16,
+      "notifications": 12,
+      "properties": 11,
+      "proposals": 5,
+      "serviceAgreements": 3,
+      "smartEstimateRevisions": 0,
+      "smartEstimates": 4,
+      "smartPricingProfiles": 0,
+      "walkthroughs": 2
+    },
+    "baselineRecordsChanged": [],
+    "intentionalNewRequests": 4,
+    "intentionalNewEstimates": 4,
+    "operations": [
+      {
+        "requestId": "kn7fc3r6gy4v6k2zs6dar99xan8mhgsg",
+        "estimateId": "z177wet7nj17j9hm8sqqymv6k18mgsa8",
+        "actor": "k57a6kzv4gvwd17jpd3wfses9h8fcz4s",
+        "requesterName": "Sam Avery",
+        "requesterEmail": "sam.avery@example.test",
+        "strategy": "rooms",
+        "input": {
+          "areaHundredths": 100025,
+          "baseCents": 10000,
+          "bathHalves": 3,
+          "bathroomRateCents": 2000,
+          "bedroomRateCents": 2500,
+          "bedrooms": 2,
+          "cadence": "one_time",
+          "laborMinutes": 90,
+          "strategy": "rooms"
+        },
+        "draftRevision": 1,
+        "exactlyOneEstimate": true
+      },
+      {
+        "requestId": "kn77bde3dmb2yth32j63s6hh5d8mh0pf",
+        "estimateId": "z170cd5tgx7jn4qe3vga3fk0ts8mhsgx",
+        "actor": "k57a6kzv4gvwd17jpd3wfses9h8fcz4s",
+        "requesterName": "Sam Avery",
+        "requesterEmail": "sam.avery@example.test",
+        "strategy": "flat",
+        "input": {
+          "baseCents": 20000,
+          "cadence": "one_time",
+          "strategy": "flat"
+        },
+        "draftRevision": 1,
+        "exactlyOneEstimate": true
+      },
+      {
+        "requestId": "kn713s49m2xnxpwvg9st0y9g5n8mh74m",
+        "estimateId": "z174rxw1d71kwv3ngkq239ja958mgekg",
+        "actor": "k572y2jmh0advzmxwpr6976k018fcdgm",
+        "requesterName": "Sam Avery",
+        "requesterEmail": "sam.avery@example.test",
+        "strategy": "flat",
+        "input": {
+          "baseCents": 20000,
+          "cadence": "one_time",
+          "strategy": "flat"
+        },
+        "draftRevision": 1,
+        "exactlyOneEstimate": true
+      },
+      {
+        "requestId": "kn7d1kke91rdt5s3zxkaq72pzn8mgqpz",
+        "estimateId": "z17czz89mfvr0rqc9gb1qep2bs8mgwx4",
+        "actor": "k572y2jmh0advzmxwpr6976k018fcdgm",
+        "requesterName": "Sam Avery",
+        "requesterEmail": "sam.avery@example.test",
+        "strategy": "flat",
+        "input": {
+          "baseCents": 20000,
+          "cadence": "one_time",
+          "strategy": "flat"
+        },
+        "draftRevision": 1,
+        "exactlyOneEstimate": true
+      }
+    ]
+  },
+  "authenticatedAPI": {
+    "target": "https://majestic-turtle-198.convex.cloud",
+    "checks": [
+      {
+        "persona": "owner",
+        "authenticated": true,
+        "quickAccess": true
+      },
+      {
+        "persona": "manager",
+        "authenticated": true,
+        "quickAccess": true
+      },
+      {
+        "persona": "worker",
+        "authenticated": true,
+        "quickAccess": false
+      },
+      {
+        "check": "worker save",
+        "denied": true
+      },
+      {
+        "check": "invalid session",
+        "denied": true
+      },
+      {
+        "check": "actor/session mismatch",
+        "denied": true
+      },
+      {
+        "check": "invalid email before valid retry",
+        "denied": true
+      }
+    ],
+    "managerOperation": {
+      "concurrent": [
+        {
+          "estimateId": "z174rxw1d71kwv3ngkq239ja958mgekg",
+          "recovered": false,
+          "requestId": "kn713s49m2xnxpwvg9st0y9g5n8mh74m"
+        },
+        {
+          "estimateId": "z174rxw1d71kwv3ngkq239ja958mgekg",
+          "recovered": true,
+          "requestId": "kn713s49m2xnxpwvg9st0y9g5n8mh74m"
+        }
+      ],
+      "recovered": {
+        "estimateId": "z174rxw1d71kwv3ngkq239ja958mgekg",
+        "recovered": true,
+        "requestId": "kn713s49m2xnxpwvg9st0y9g5n8mh74m"
+      }
+    }
+  },
+  "recovery": {
+    "method": "Loopback test-only transport wrapper awaits the actual saveQuick successful result, then throws once. Read-only QA snapshot verifies the committed record before retry. No offline inference or mocked backend.",
+    "ownerEnglish": true,
+    "managerSpanish": true,
+    "originalBaseCents": 20000,
+    "revisedLocalBaseCents": 25000,
+    "revisedLocalContact": "Rowan Ellis / client@brightharbor.example.test",
+    "storedContact": "Sam Avery / sam.avery@example.test",
+    "canonicalReviewBaseCents": 20000,
+    "noticeVisible": true,
+    "saveActionsRemoved": true,
+    "originalOperationKeyReused": true,
+    "automaticOverwrite": false,
+    "duplicateCreated": false,
+    "reviewLink": {
+      "target": "_blank",
+      "rel": "noopener noreferrer",
+      "inAppBrowserClickReusedTab": true,
+      "separateTabOpenedExplicitlyForSpanishReview": true
+    }
+  },
+  "browser": {
+    "environment": "Desktop ChatGPT in-app browser emulation; actual authenticated application shell and QA backend",
+    "viewports": [
+      {
+        "width": 375,
+        "height": 812,
+        "language": "en"
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "language": "es"
+      },
+      {
+        "width": 1280,
+        "height": 900,
+        "language": "en"
+      },
+      {
+        "width": 390,
+        "height": 500,
+        "language": "es"
+      }
+    ],
+    "horizontalPageOverflowObserved": false,
+    "introducedInputHeightCSSPixels": 44,
+    "recoveryReviewLinkHeightSpanishCSSPixels": 64,
+    "physicalMobileDeviceTested": false,
+    "virtualKeyboardTested": false,
+    "browserZoom200PercentVerified": false,
+    "zoomAttempt": "Control++ did not change innerWidth or devicePixelRatio; no zoom pass claimed",
+    "nativeRequiredValidationLocale": "Browser-generated English message in Spanish app; app Save/recovery guidance localized"
+  },
+  "continuity": {
+    "existingWalkthroughAndAcceptedProposalReadInShell": true,
+    "existingMonthlyBaseUSD": 2400,
+    "existingSignedAgreementAndCommercialAccountVisible": true,
+    "quickJobFormOpened": true,
+    "existingJobCreationOrProposalDeliveryRepeated": false,
+    "baselineRecordsUnchanged": true,
+    "localRegressionCoveragePassed": true
+  },
+  "localValidation": {
+    "combined": {
+      "suites": 19,
+      "tests": 167,
+      "passed": true
+    },
+    "afterHeaderFix": {
+      "suites": 5,
+      "tests": 31,
+      "passed": true
+    },
+    "frontendTypecheck": true,
+    "convexTypecheck": true,
+    "frontendBuildAnd24PublicPrerenders": true,
+    "buildWarning": "Existing large application chunk warning"
+  },
+  "remainingUnverified": [
+    "Physical mobile-device and software-keyboard behavior",
+    "200% browser zoom",
+    "Native popup retention after target=_blank click in a conventional browser; IAB reuses current tab",
+    "Live subscription-restricted and sales-only-manager fixture variants: covered by local regression tests; existing fixture permissions/subscription preserved",
+    "No live resending/accepting proposals or scheduling new jobs; existing data inspected and regression suites exercised"
+  ],
+  "recommendation": "Ready for founder merge approval; keep PR draft and unmerged. No production deployment or Phase 01B work."
+}

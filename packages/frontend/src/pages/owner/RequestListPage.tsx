@@ -10,6 +10,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Inbox, Calendar, MapPin, Sparkles, Plus, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useTimeAgo } from "@/hooks/useTimeAgo";
+import { QuickEstimateEntry } from "@/components/owner/QuickEstimateEntry";
 
 export function RequestListPage() {
   const { user, sessionToken } = useAuth();
@@ -97,14 +98,17 @@ export function RequestListPage() {
 
   return (
     <div className="min-w-0 max-w-full">
-      <div className="mb-4 flex min-w-0 max-w-full flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="mb-4 flex min-w-0 max-w-full flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <LeadsHeader />
-        <button
-          onClick={() => setShowNewLead(true)}
-          className="btn-primary touch-target flex w-full items-center justify-center gap-2 sm:mt-1 sm:w-auto"
-        >
-          <Plus className="w-4 h-4" /> {t("requests.newLead")}
-        </button>
+        <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row">
+          <QuickEstimateEntry />
+          <button
+            onClick={() => setShowNewLead(true)}
+            className="btn-primary touch-target flex w-full items-center justify-center gap-2 sm:mt-1 sm:w-auto"
+          >
+            <Plus className="w-4 h-4" /> {t("requests.newLead")}
+          </button>
+        </div>
       </div>
 
       {showNewLead && (

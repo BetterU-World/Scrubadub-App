@@ -1,0 +1,55 @@
+{
+  "reviewedCommit": "d45cf99b7b3875d27cd7646b15b7c634fa16e5e5",
+  "target": "majestic-turtle-198",
+  "productionTargetExcluded": "canny-spider-91",
+  "localTables": 141,
+  "remoteDeclaredTables": 141,
+  "allDocumentValidatorsMatch": true,
+  "normalizedDifferentTables": [
+    "residentialOccurrences",
+    "auditLog",
+    "calendarReservations"
+  ],
+  "indexAdditions": [
+    {
+      "table": "residentialOccurrences",
+      "index": "by_jobId",
+      "fields": [
+        "jobId"
+      ]
+    },
+    {
+      "table": "auditLog",
+      "index": "by_companyId_entityType_entityId",
+      "fields": [
+        "companyId",
+        "entityType",
+        "entityId"
+      ]
+    },
+    {
+      "table": "calendarReservations",
+      "index": "by_linkedJobId",
+      "fields": [
+        "linkedJobId"
+      ]
+    }
+  ],
+  "indexRemovals": [],
+  "normalization": [
+    "Convex implicit _creationTime index suffix",
+    "absent empty staged-index arrays",
+    "search filterFields set ordering"
+  ],
+  "qaFlags": {
+    "SCRUB_QA_ENABLED": true,
+    "SCRUB_DISABLE_EXTERNAL_SIDE_EFFECTS": true,
+    "APP_URL": "http://localhost:5173"
+  },
+  "existingFixturePresent": true,
+  "activityCheck": "No other active Codex workflow or Convex/Vite process observed",
+  "deployed": false,
+  "fixtureMutationsPerformed": false,
+  "environmentConfigurationChanged": false,
+  "blockedBy": "User stop-on-unexpected-schema-change instruction; reviewed code would add three unrelated QA indexes"
+}

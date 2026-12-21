@@ -33,6 +33,7 @@ import { WorkerDetailPage } from "@/pages/owner/WorkerDetailPage";
 import { JobListPage } from "@/pages/owner/JobListPage";
 import { JobFormPage } from "@/pages/owner/JobFormPage";
 import { QuickJobPage } from "@/pages/owner/QuickJobPage";
+import { QuickEstimatePage } from "@/pages/owner/QuickEstimatePage";
 import { JobDetailPage } from "@/pages/owner/JobDetailPage";
 import { CalendarPage } from "@/pages/owner/CalendarPage";
 import { RedFlagsDashboard } from "@/pages/owner/RedFlagsDashboard";
@@ -305,7 +306,7 @@ function StaffAuthApp() {
     "/invite", "/subscribe", "/billing", "/properties", "/employees",
     "/client",
     "/jobs", "/calendar", "/red-flags", "/performance", "/analytics", "/financials",
-    "/partners", "/requests", "/clients", "/commercial-accounts", "/commercial-invoices", "/invoices", "/feedback", "/cleaner-leads", "/audit-log", "/notifications", "/manuals", "/proposal",
+    "/partners", "/requests", "/estimates", "/clients", "/commercial-accounts", "/commercial-invoices", "/invoices", "/feedback", "/cleaner-leads", "/audit-log", "/notifications", "/manuals", "/proposal",
     "/admin", "/site", "/affiliate", "/availability", "/owner", "/settings", "/payments", "/internal",
     "/terms", "/privacy", "/contact", "/get-started", "/setup", "/assessment", "/giveaway",
     "/inventory-templates",
@@ -444,6 +445,7 @@ function StaffAuthApp() {
                 <Route path="/financials" component={FinancialOverviewPage} />
                 <Route path="/partners" component={PartnersPage} />
                 <Route path="/requests/pipeline" component={PipelinePage} />
+                <Route path="/estimates/quick" component={QuickEstimatePage} />
                 <Route path="/requests/:id" component={RequestDetailPage} />
                 <Route path="/requests" component={RequestListPage} />
                 <Route path="/clients/:id" component={ClientRelationshipDetailPage} />
@@ -516,6 +518,7 @@ function StaffAuthApp() {
                 {(user?.canCreateJobs || user?.canManageSchedule || user?.canManageClients) && <Route path="/properties/:id" component={PropertyDetailPage} />}
                 {user?.canManageClients && <Route path="/clients" component={ClientRelationshipListPage} />}
                 {user?.canManageSalesAndCommercial && <Route path="/requests/pipeline" component={PipelinePage} />}
+                {user?.canManageSalesAndCommercial && <Route path="/estimates/quick" component={QuickEstimatePage} />}
                 {user?.canManageSalesAndCommercial && <Route path="/requests/:id" component={RequestDetailPage} />}
                 {user?.canManageSalesAndCommercial && <Route path="/requests" component={RequestListPage} />}
                 {user?.canManageSalesAndCommercial && <Route path="/commercial-accounts/:id" component={CommercialAccountDetailPage} />}
