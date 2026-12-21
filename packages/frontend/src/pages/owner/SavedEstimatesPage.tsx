@@ -17,6 +17,10 @@ import type { EstimateAuth } from "@/components/owner/SmartEstimateBuilder";
 
 type Draft = NonNullable<FunctionReturnType<typeof api.queries.smartEstimatePreview.savedDraft>>;
 type Outcome = Infer<typeof draftResult>;
+function draftFingerprint(value: unknown) {
+  return JSON.stringify(value, (_key, entry) => entry && typeof entry === "object" && !Array.isArray(entry)
+    ? Object.fromEntries(Object.entries(entry).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : entry);
+}
 export function SavedEstimatesPage() {
   const { user, sessionToken } = useAuth(); const { t } = useTranslation();
   const auth = user && sessionToken ? { userId: user._id, sessionToken } : null;
@@ -59,7 +63,7 @@ export function SavedEstimateEditor({ auth, row }: { auth: EstimateAuth; row: Dr
   const [profileRevisionId, setProfile] = useState(row.profileRevisionId);
   const [prospect, setProspect] = useState(row.prospect ?? {});
   const [revision, setRevision] = useState(row.draftRevision);
-  const fingerprint = () => JSON.stringify({ input, override, profileRevisionId, prospect });
+  const fingerprint = () => draftFingerprint({ input, override, profileRevisionId, prospect });
   const [saved, setSaved] = useState(fingerprint);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>();
@@ -78,7 +82,17 @@ export function SavedEstimateEditor({ auth, row }: { auth: EstimateAuth; row: Dr
   useEffect(() => { if (outcome || error) notice.current?.focus(); }, [outcome, error]);
   function useSavedVersion() {
     setInput(row.input); setOverride(row.override); setProfile(row.profileRevisionId); setProspect(row.prospect ?? {});
-    setRevision(row.draftRevision); setSaved(JSON.stringify({ input: row.input, override: row.override, profileRevisionId: row.profileRevisionId, prospect: row.prospect ?? {} }));
+    setRevision(row.draftRevision); setSaved(draftFingerprint({ input: row.input, override: row.override, profileRevisionId: row.profileRevisionId, prospect: row.prospect ?? {} }));
+    operation.current = undefined; setOutcome(undefined); setError(false); setLinking(false);
+  }
+  const canContinue = outcome?.status === "recovered" && operation.current?.action === "save" &&
+    !row.archived && !row.clientRequestId;
+  function continueWithEntries() {
+    if (!canContinue || row.draftRevision !== outcome?.draftRevision || restricted || busy) return;
+    // Explicitly keep local edits against the recovered canonical revision. Do not
+    // issue a write or adopt a newer revision that has not been reviewed.
+    setRevision(outcome.draftRevision);
+    setSaved(draftFingerprint({ input: row.input, override: row.override, profileRevisionId: row.profileRevisionId, prospect: row.prospect ?? {} }));
     operation.current = undefined; setOutcome(undefined); setError(false); setLinking(false);
   }
   async function submit(action: "save" | "archive" | "restore" | "associate") {
@@ -106,7 +120,9 @@ export function SavedEstimateEditor({ auth, row }: { auth: EstimateAuth; row: Dr
       <p>{t(error ? "estimateDrafts.failed" : `estimateDrafts.${outcome!.status}`)}</p>
       {error && operation.current && <button className="btn-secondary min-h-11" disabled={busy || restricted} onClick={() => void submit(operation.current!.action as "save" | "archive" | "restore" | "associate")}>{t("estimateDrafts.retry")}</button>}
       {blocked && <><p>{t("estimateDrafts.retained")}</p><Link href={outcome?.occupiedEstimateId ? `/estimates/saved/${outcome.occupiedEstimateId}` : `/estimates/saved/${row.id}`} target="_blank" rel="noopener noreferrer" className="btn-secondary inline-flex min-h-11 items-center">{t("estimateDrafts.review")}</Link>
-        <button className="btn-secondary min-h-11" onClick={useSavedVersion}>{t("estimateDrafts.useSaved")}</button></>}
+        <button className="btn-secondary min-h-11" onClick={useSavedVersion}>{t("estimateDrafts.useSaved")}</button>
+        {canContinue && <><p>{t("estimateDrafts.continueHelp")}</p><button className="btn-primary min-h-11" disabled={busy || restricted || row.draftRevision !== outcome.draftRevision} onClick={continueWithEntries}>{t("estimateDrafts.continueEditing")}</button></>}
+      </>}
     </section>}
     {row.clientRequestId && <Link href={`/requests/${row.clientRequestId}?estimate=1`} className="btn-primary inline-flex min-h-11 items-center">{t("quickEstimate.openEstimate")}</Link>}
     <div className="card space-y-5">

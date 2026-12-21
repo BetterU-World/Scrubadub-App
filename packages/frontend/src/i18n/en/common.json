@@ -6526,6 +6526,8 @@
     "fastExcluded": "Tasks awaiting exception resolution are excluded: {{count}}"
   },
   "estimateDrafts": {
+    "continueEditing": "Keep my entries and continue editing",
+    "continueHelp": "Review the saved version first. Continuing keeps your entries unsaved; Save draft will submit them as a new change.",
     "retry": "Retry the same action",
     "title": "Saved estimates",
     "new": "New estimate",

@@ -57,6 +57,44 @@ describe("private estimate draft interaction", () => {
     await act(async () => button(en.estimateDrafts.save).click()); expect(host.querySelector("output")?.textContent).toContain("250");
     await act(async () => button(en.estimateDrafts.useSaved).click()); expect(host.querySelector("output")?.textContent).toContain("300");
   });
+  it.each(["en", "es"])("explicitly keeps recovered edits and saves them with a fresh operation (%s)", async locale => {
+    state.locale = locale; const copy = locale === "es" ? es : en;
+    state.save.mockRejectedValueOnce(new Error("response discarded after commit"))
+      .mockResolvedValueOnce({ id: "estimate", draftRevision: 2, status: "recovered" })
+      .mockResolvedValueOnce({ id: "estimate", draftRevision: 3, status: "saved" });
+    await render(); await act(async () => button(copy.estimateDrafts.save).click());
+    await render({ ...initial(), draftRevision: 2 });
+    await change(copy.smartEstimates.fields.flatBase, "250"); await change(copy.estimateDrafts.name, "Revised Sam");
+    await act(async () => button(copy.estimateDrafts.retry).click());
+    const original = state.save.mock.calls[0][0].operationKey;
+    expect(state.save.mock.calls[1][0].operationKey).toBe(original);
+    await act(async () => button(copy.estimateDrafts.continueEditing).click());
+    expect(state.save).toHaveBeenCalledTimes(2); // Continuing is not an automatic Save.
+    expect(host.querySelector("output")?.textContent).toContain("250");
+    expect(host.textContent).toContain(copy.estimateDrafts.unsaved);
+    await act(async () => button(copy.estimateDrafts.save).click());
+    expect(state.save.mock.calls[2][0]).toMatchObject({ expectedDraftRevision: 2, input: { baseCents: 25000 }, prospect: { name: "Revised Sam" } });
+    expect(state.save.mock.calls[2][0].operationKey).not.toBe(original);
+  });
+  it("does not continue over a newer unseen revision or a changed lifecycle", async () => {
+    state.save.mockResolvedValue({ id: "estimate", draftRevision: 2, status: "recovered" });
+    await render(); await act(async () => button(en.estimateDrafts.save).click());
+    await render({ ...initial(), draftRevision: 3 });
+    expect(button(en.estimateDrafts.continueEditing).disabled).toBe(true);
+    await render({ ...initial(), draftRevision: 3, archived: true });
+    expect(button(en.estimateDrafts.continueEditing)).toBeUndefined();
+    await render({ ...initial(), draftRevision: 3, clientRequestId: "request" as any });
+    expect(button(en.estimateDrafts.continueEditing)).toBeUndefined();
+    expect(state.save).toHaveBeenCalledTimes(1);
+  });
+  it("does not mark identical recovered values unsaved merely because server field order differs", async () => {
+    state.save.mockResolvedValue({ id: "estimate", draftRevision: 2, status: "recovered" });
+    await render(); await act(async () => button(en.estimateDrafts.save).click());
+    await render({ ...initial(), draftRevision: 2, input: { baseCents: 20000, cadence: "one_time", strategy: "flat" }, prospect: { email: "sam@example.test", name: "Sam" } });
+    await act(async () => button(en.estimateDrafts.continueEditing).click());
+    expect(host.textContent).not.toContain(en.estimateDrafts.unsaved);
+    expect(state.save).toHaveBeenCalledTimes(1);
+  });
   it("links only after an explicit action and keeps occupied-request work intact", async () => {
     state.associate.mockResolvedValue({ id: "estimate", draftRevision: 1, status: "occupied", occupiedEstimateId: "other" });
     await render(); expect(state.associate).not.toHaveBeenCalled();
