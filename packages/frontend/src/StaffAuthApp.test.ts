@@ -28,6 +28,8 @@ vi.mock("convex/react", () => ({
       return { _id: "staff", companyId: "company", name: "Test Staff", companyName: "Test Company", role, status: "active", isSuperadmin: false };
     }
     if (name === "queries/dashboard:getStats") return undefined;
+    // This auth fixture does not enable the optional estimate entry point.
+    if (name === "queries/smartEstimatePreview:quickAccess") return false;
     if (["queries/jobs:getForManager", "queries/jobs:getForCleaner", "queries/teams:listMyTeams"].includes(name)) return [];
     if (name === "queries/workers:getWorkerProfileForUser") return null;
     if (name === "queries/notifications:unreadCount") return 0;

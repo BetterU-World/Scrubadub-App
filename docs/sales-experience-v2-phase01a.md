@@ -323,3 +323,25 @@ The four pairs correspond exactly to owner normal **$180**, owner lost-response 
 - Test server stopped after validation. QA data/configuration remain available for founder review; only the explicitly approved QA preview setting and four intentional request/estimate pairs were added.
 
 **PR #387 is ready for founder merge approval**, with the browser/device limitations above recorded rather than treated as passes. It remains a draft. No merge, production deployment, production configuration change, fixture reset/reseed or Phase 01B implementation occurred. The prior historical HOLD recommendations and pending-authenticated-test statements earlier in this report are superseded by this section.
+
+## CI follow-up — StaffAuthApp query mock
+
+The founder identified five failed `StaffAuthApp.test.ts` cases in [Actions run 50716128307](https://github.com/BetterU-World/Scrubadub-App/actions/runs/50716128307) at PR head `0418e59`. The earlier 167-test selection omitted this app-shell suite; it was insufficient to establish a full-suite pass. CI's typechecks and native PDF inspection passed, but Vitest failed and prevented the build from running.
+
+### Root cause and smallest correction
+
+The same **5 failures / 35 passes** reproduced locally in the isolated app-shell suite. Both local and CI logs show `Unexpected query queries/smartEstimatePreview:quickAccess`, thrown by the test's strict `convex/react` mock. Phase 01A's real `OwnerDashboardPresentation` now renders `QuickEstimateEntry`, which asks this existing backend query whether authoring is available. The mock lacked a response, so it threw during dashboard rendering and the actual error boundary replaced the dashboard. Assertions then failed for owner sign-out, signup/established-owner notices, the two onboarding-query failure-isolation cases, and sign-in-to-workspace transition. No genuine server authentication rejection caused these failures.
+
+The correction adds exactly one explicit mock branch returning `false` for `quickAccess`, consistent with an auth fixture that has not enabled the optional estimate entry. The real dashboard, app, session recovery and error boundary continue to render in the tests. The catch-all unexpected-query exception and all existing assertions remain intact. Separate Quick Estimate tests retain enabled/disabled/restricted entry coverage.
+
+**Classification: test-mocking incompatibility introduced by the new dashboard query dependency, not a runtime app-shell/authentication regression.** No runtime source, backend, release gate, session logic, permission, dependency, schema or environment changed in this correction. The previous QA findings and browser limitations remain applicable; no authenticated QA, deployment or fixture operation was repeated.
+
+### Verification
+
+- Affected/related run: **4 suites / 62 tests passed**, including all **40 StaffAuthApp tests** and existing dashboard/Quick Estimate coverage.
+- Full local `npx vitest run`: **334 suites passed / 1 skipped; 3,857 tests passed / 1 skipped**. All five original failures are resolved. Windows-local native PDF limits are not substituted for the mandatory Linux CI native-inspection job.
+- Convex and frontend TypeScript checks passed. Frontend production build and all **24 public prerenders** passed; the existing non-fatal application chunk-size warning remains.
+- `git diff --check` passed.
+- The final GitHub Actions run and exact pushed-head result are recorded in the [PR #387 verification summary](https://github.com/BetterU-World/Scrubadub-App/pull/387), including native PDF inspection and the build that the previous failure skipped. Merge readiness requires that head's CI to be green; this report does not treat the prior failed run as passing.
+
+Only the auth test mock and this implementation report changed. PR #387 remains draft and unmerged for founder approval; no production deployment, production configuration/data change, fixture reset or Phase 01B work occurred.
