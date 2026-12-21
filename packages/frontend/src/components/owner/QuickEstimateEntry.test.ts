@@ -16,7 +16,8 @@ describe("bounded sales entry", () => {
     const html = renderToStaticMarkup(createElement(QuickEstimateEntry, { menu: true }));
     expect(html).toContain('href="/estimates/quick"');
     expect(html).toContain((locale === "es" ? es : en).quickEstimate.salesAction);
-    expect(html.match(/<a /g)).toHaveLength(1);
+    expect(html).toContain('href="/estimates/saved"');
+    expect(html.match(/<a /g)).toHaveLength(2);
   });
   it("hides entry for disabled authoring and restricted workspaces", () => {
     state.allowed = false; state.restricted = false;

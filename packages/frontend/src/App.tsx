@@ -34,6 +34,7 @@ import { JobListPage } from "@/pages/owner/JobListPage";
 import { JobFormPage } from "@/pages/owner/JobFormPage";
 import { QuickJobPage } from "@/pages/owner/QuickJobPage";
 import { QuickEstimatePage } from "@/pages/owner/QuickEstimatePage";
+import { SavedEstimatesPage } from "@/pages/owner/SavedEstimatesPage";
 import { JobDetailPage } from "@/pages/owner/JobDetailPage";
 import { CalendarPage } from "@/pages/owner/CalendarPage";
 import { RedFlagsDashboard } from "@/pages/owner/RedFlagsDashboard";
@@ -446,6 +447,8 @@ function StaffAuthApp() {
                 <Route path="/partners" component={PartnersPage} />
                 <Route path="/requests/pipeline" component={PipelinePage} />
                 <Route path="/estimates/quick" component={QuickEstimatePage} />
+                <Route path="/estimates/saved/:estimateId" component={SavedEstimatesPage} />
+                <Route path="/estimates/saved" component={SavedEstimatesPage} />
                 <Route path="/requests/:id" component={RequestDetailPage} />
                 <Route path="/requests" component={RequestListPage} />
                 <Route path="/clients/:id" component={ClientRelationshipDetailPage} />
@@ -519,6 +522,8 @@ function StaffAuthApp() {
                 {user?.canManageClients && <Route path="/clients" component={ClientRelationshipListPage} />}
                 {user?.canManageSalesAndCommercial && <Route path="/requests/pipeline" component={PipelinePage} />}
                 {user?.canManageSalesAndCommercial && <Route path="/estimates/quick" component={QuickEstimatePage} />}
+                {user?.canManageSalesAndCommercial && <Route path="/estimates/saved/:estimateId" component={SavedEstimatesPage} />}
+                {user?.canManageSalesAndCommercial && <Route path="/estimates/saved" component={SavedEstimatesPage} />}
                 {user?.canManageSalesAndCommercial && <Route path="/requests/:id" component={RequestDetailPage} />}
                 {user?.canManageSalesAndCommercial && <Route path="/requests" component={RequestListPage} />}
                 {user?.canManageSalesAndCommercial && <Route path="/commercial-accounts/:id" component={CommercialAccountDetailPage} />}

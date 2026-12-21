@@ -27,6 +27,7 @@ export function QuickEstimatePage() {
   const allowed = useQuery(api.queries.smartEstimatePreview.quickAccess, auth ?? "skip");
   const profiles = useQuery(api.queries.smartEstimatePreview.profiles, allowed && !restricted && auth ? auth : "skip");
   const save = useMutation(api.mutations.smartEstimates.saveQuick);
+  const savePrivate = useMutation(api.mutations.smartEstimates.createPrivate);
   if (!auth || allowed === undefined) return <PageLoader />;
   if (!allowed || restricted) return <section className="card" role="status">
     <h1 className="text-xl font-semibold">{t("quickEstimate.unavailable")}</h1>
@@ -34,13 +35,16 @@ export function QuickEstimatePage() {
     <Link href="/" className="btn-secondary inline-flex min-h-11 items-center">{t("quickEstimate.back")}</Link>
   </section>;
   return <QuickEstimateForm key={auth.userId} auth={auth} profiles={profiles ?? []}
-    profilesLoading={profiles === undefined} save={save} onSaved={result => navigate(`/requests/${result.requestId}?estimate=1`)} />;
+    profilesLoading={profiles === undefined} save={save} onSaved={result => navigate(`/requests/${result.requestId}?estimate=1`)}
+    savePrivate={savePrivate} onPrivateSaved={id => navigate(`/estimates/saved/${id}`)} />;
 }
 
 /** Transient state only; Phase 01B can change persistence without replacing these controls. */
-export function QuickEstimateForm({ auth, profiles, profilesLoading = false, save, onSaved }: {
+export function QuickEstimateForm({ auth, profiles, profilesLoading = false, save, onSaved, savePrivate, onPrivateSaved }: {
   auth: EstimateAuth; profiles: EstimateProfile[]; profilesLoading?: boolean;
   save: (args: SaveArgs) => Promise<Saved>; onSaved: (result: Saved) => void;
+  savePrivate?: (args: FunctionArgs<typeof api.mutations.smartEstimates.createPrivate>) => Promise<FunctionReturnType<typeof api.mutations.smartEstimates.createPrivate>>;
+  onPrivateSaved?: (id: Id<"smartEstimates">) => void;
 }) {
   const { t, i18n } = useTranslation();
   const [input, setInput] = useState<EstimateInput>({ strategy: "flat", cadence: "one_time" });
@@ -58,6 +62,8 @@ export function QuickEstimateForm({ auth, profiles, profilesLoading = false, sav
   const [recovery, setRecovery] = useState<Saved>();
   const saving = useRef(false);
   const saveKey = useRef<string>();
+  const privateKey = useRef<string>();
+  const [privateRecovery, setPrivateRecovery] = useState<Id<"smartEstimates">>();
   const intakeHeading = useRef<HTMLHeadingElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
   const errorRegion = useRef<HTMLParagraphElement>(null);
@@ -69,6 +75,20 @@ export function QuickEstimateForm({ auth, profiles, profilesLoading = false, sav
   useEffect(() => { if (intake) intakeHeading.current?.focus(); }, [intake]);
   useEffect(() => { if (error) errorRegion.current?.focus(); }, [error]);
   useEffect(() => { if (recovery) recoveryRegion.current?.focus(); }, [recovery]);
+  useEffect(() => { if (privateRecovery) recoveryRegion.current?.focus(); }, [privateRecovery]);
+
+  async function persistPrivate() {
+    if (!savePrivate || saving.current || recovery || privateRecovery || saveKey.current) return;
+    saving.current = true; setBusy(true); setError(undefined);
+    privateKey.current ??= crypto.randomUUID();
+    try {
+      const result = await savePrivate({ ...auth, input, override, profileRevisionId, operationKey: privateKey.current,
+        prospect: { name: name || undefined, email: email || undefined, address: address || undefined, leadType } });
+      if (result.status === "saved") onPrivateSaved?.(result.id);
+      else setPrivateRecovery(result.id);
+    } catch { setError("estimateDrafts.failed"); }
+    finally { saving.current = false; setBusy(false); }
+  }
 
   function cancelIntake() {
     setIntake(false); setError(undefined);
@@ -76,7 +96,7 @@ export function QuickEstimateForm({ auth, profiles, profilesLoading = false, sav
   }
   async function persist(event: FormEvent) {
     event.preventDefault();
-    if (saving.current || recovery || !preview.calculation) return;
+    if (saving.current || recovery || privateKey.current || !preview.calculation) return;
     saving.current = true; setBusy(true); setError(undefined);
     try {
       saveKey.current ??= crypto.randomUUID();
@@ -96,6 +116,11 @@ export function QuickEstimateForm({ auth, profiles, profilesLoading = false, sav
   return <div className="mx-auto min-w-0 max-w-3xl">
     <PageHeader title={t("quickEstimate.title")} description={t("quickEstimate.intro")}
       back={{ href: "/requests", label: t("navigation.backToRequests") }} />
+    {savePrivate && <Link href="/estimates/saved" className="mb-4 inline-flex min-h-11 items-center underline">{t("estimateDrafts.title")}</Link>}
+    {privateRecovery && <section ref={recoveryRegion} tabIndex={-1} role="status" className="mb-5 space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4">
+      <h2 className="font-semibold">{t("estimateDrafts.recovered")}</h2><p>{t("estimateDrafts.retained")}</p>
+      <Link href={`/estimates/saved/${privateRecovery}`} target="_blank" rel="noopener noreferrer" className="btn-secondary inline-flex min-h-11 items-center">{t("estimateDrafts.review")}</Link>
+    </section>}
     {recovery && <section ref={recoveryRegion} tabIndex={-1} role="status" aria-labelledby="quick-estimate-recovery"
       className="mb-5 space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
       <h2 id="quick-estimate-recovery" className="font-semibold">{t("quickEstimate.recoveredTitle")}</h2>
@@ -129,8 +154,13 @@ export function QuickEstimateForm({ auth, profiles, profilesLoading = false, sav
         <p className="text-sm">{t("quickEstimate.addOnsNotIncluded")}</p>
         {preview.error && <p role="status" className="mt-3 text-sm text-amber-900">{t(`smartEstimates.${preview.error}`)}</p>}
       </section>
+      {savePrivate && !recovery && !privateRecovery && <div className="space-y-2">
+        <button type="button" className="btn-primary min-h-11 w-full sm:w-auto" disabled={busy || !!saveKey.current} onClick={() => void persistPrivate()}>{t("estimateDrafts.save")}</button>
+        <p className="text-sm text-gray-600">{t("estimateDrafts.saveHelp")}</p>
+        {error && !intake && <p ref={errorRegion} tabIndex={-1} role="alert" className="text-sm text-red-800">{t(error)}</p>}
+      </div>}
       {!intake ? <div className="space-y-2">
-        <button ref={saveButton} type="button" disabled={!preview.calculation} className="btn-primary min-h-11 w-full sm:w-auto" onClick={() => setIntake(true)}>{t("quickEstimate.save")}</button>
+        <button ref={saveButton} type="button" disabled={!preview.calculation || busy || !!privateKey.current} className="btn-primary min-h-11 w-full sm:w-auto" onClick={() => setIntake(true)}>{t("quickEstimate.save")}</button>
         <p className="text-xs text-gray-600">{t("quickEstimate.unsaved")}</p>
       </div> : <form onSubmit={persist} className="space-y-4 border-t pt-5" aria-labelledby="quick-estimate-customer">
         <h2 ref={intakeHeading} id="quick-estimate-customer" tabIndex={-1} className="text-lg font-semibold">{t(recovery ? "quickEstimate.unsavedReference" : "quickEstimate.saveHeading")}</h2>
@@ -162,7 +192,7 @@ export function QuickEstimateForm({ auth, profiles, profilesLoading = false, sav
           </label>
         </fieldset>
         {error && <p ref={errorRegion} tabIndex={-1} role="alert" className="text-sm text-red-800">{t(error)}</p>}
-        {!recovery && <div className="flex flex-col gap-3 sm:flex-row">
+        {!recovery && !privateRecovery && <div className="flex flex-col gap-3 sm:flex-row">
           <button type="submit" className="btn-primary min-h-11" disabled={busy || !preview.calculation}>{t(busy ? "common.saving" : "quickEstimate.confirmSave")}</button>
           <button type="button" className="btn-secondary min-h-11" disabled={busy} onClick={cancelIntake}>{t("common.cancel")}</button>
         </div>}
