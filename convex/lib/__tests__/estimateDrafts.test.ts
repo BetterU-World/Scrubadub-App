@@ -147,6 +147,15 @@ describe("Phase 01B persistent estimate drafts", () => {
     expect((await s.t.run(ctx => ctx.db.get(a.id)))?.clientRequestId).toBeUndefined();
     expect((await s.t.run(ctx => ctx.db.get(occupied.estimateId)))?.draftRevision).toBe(1);
   });
+  it("keeps exactly one bound estimate when different drafts race for the same empty request", async () => {
+    const s = await setup(); const a = await create(s); const b = await create(s, "private_creation_002");
+    const requestId = await s.t.run(ctx => ctx.db.insert("clientRequests", { companyId: s.companyId, requesterName: "Sam", requesterEmail: "sam@example.test", source: "manual", status: "new", propertySnapshot: {}, createdAt: 1 }));
+    const results = await Promise.all([a, b].map(draft => s.t.mutation(drafts.associatePrivate, { ...operation(s, draft.id), target: { kind: "existing", requestId } })));
+    expect(results.map(r => r.status).sort()).toEqual(["occupied", "saved"]);
+    const rows = await s.t.run(ctx => ctx.db.query("smartEstimates").collect());
+    expect(rows.filter(row => row.clientRequestId === requestId)).toHaveLength(1);
+    expect(rows.filter(row => row.clientRequestId === undefined)).toHaveLength(1);
+  });
   it("rolls back request creation on incompatible walkthrough context and never edits property facts", async () => {
     const s = await setup(); const a = await create(s); const before = await counts(s);
     const visit = await s.t.run(ctx => ctx.db.insert("walkthroughs", { companyId: s.companyId, clientRequestId: undefined,

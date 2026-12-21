@@ -48,7 +48,7 @@ Phase 02 guided intake, walkthrough-first workspace entry, condition/photos/scop
 ## Validation
 
 - Initial focused backend/Phase 01A/auth selection: **106 tests / 6 suites passed**.
-- New draft backend and rendered EN/ES UI selection after recovery review: **22 tests / 2 suites passed**.
+- New draft backend and rendered EN/ES UI selection after recovery review: **23 tests / 2 suites passed**, including different drafts racing for one empty request.
 - Complete-suite verification: unrestricted full run and a bounded-concurrency rerun were performed. Final bounded-run counts and exact-head GitHub Actions results are recorded in the draft PR verification summary, including any failures rather than substituting the focused selection for a full pass.
 - Frontend/backend typechecks and frontend production build/**24 public prerenders** passed. Existing non-fatal application chunk-size warning remains. `git diff --check` passed.
 - The first unrestricted local full-suite attempt exceeded existing 5-second timeouts under load in five pre-existing suites (12 failures, including cascading test-transaction cleanup failures). No production logic, test timeout, assertion or CI configuration was weakened. The full suite was repeated with `--maxWorkers=2` to bound local contention.
