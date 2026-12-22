@@ -1,3 +1,5 @@
+import { planEstimateTransfer, stablePricingFingerprint, transferResolution, transferView } from "../lib/estimateProposalTransfer";
+import { estimateAddOnSelection, validateEstimateSelections } from "../lib/estimateAddOns";
 import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { query } from "../_generated/server";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
@@ -10,7 +12,7 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { requireOwnerOrManagerCapability } from "../lib/sessionAuth";
 import { propertyTypeFromRequestLeadType } from "../lib/commercialEligibility";
-import { calculateEstimate, estimateBaseValidator, estimateOverrideValidator, estimateProposalBase, validateEstimateDraft, validateEstimateHandoff } from "../lib/smartEstimatePricing";
+import { calculateEstimate, assertEstimateQuoteReady, calculateEstimateBase, estimateBaseValidator, estimateOverrideValidator, estimateProposalBase, validateEstimateDraft, validateEstimateHandoff } from "../lib/smartEstimatePricing";
 import { requireSmartEstimatePreview } from "../lib/smartEstimateAccess";
 import { hasOwnerOrManagerPermission } from "../lib/auth";
 import { getOwnedProposal, requireDraft } from "./proposals";
@@ -23,9 +25,10 @@ const saveArgs = { ...authArgs, estimateId: v.id("smartEstimates"), expectedDraf
 const replaceArgs = { ...authArgs, estimateId: v.id("smartEstimates"), expectedDraftRevision: v.number(), replacementId: v.id("walkthroughs") };
 const approveArgs = {
   ...authArgs, estimateId: v.id("smartEstimates"), expectedDraftRevision: v.number(),
+  snapshotVersion: v.optional(v.literal(2)),
   proposal: v.optional(v.object({ proposalId: v.id("proposals"), expectedProposalRevision: v.number() })),
 };
-const applyArgs = { ...authArgs, estimateId: v.id("smartEstimates"), revisionId: v.id("smartEstimateRevisions"), proposalId: v.id("proposals"), expectedProposalRevision: v.number() };
+const applyArgs = { ...authArgs, expectedPreview: v.optional(v.string()), resolutions: v.optional(v.array(transferResolution)), estimateId: v.id("smartEstimates"), revisionId: v.id("smartEstimateRevisions"), proposalId: v.id("proposals"), expectedProposalRevision: v.number() };
 
 async function requireSales(ctx: MutationCtx, args: Infer<typeof authValidator>) {
   const actor = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageSalesAndCommercial");
@@ -305,6 +308,41 @@ export const approve = internalMutation({
     if (estimate.propertyId !== context.propertyId) throw new Error("Estimate property changed. Save the draft again");
     const proposal = args.proposal && await targetProposal(ctx, { ...args, proposalId: args.proposal.proposalId }, context);
     if (proposal && proposal.updatedAt !== args.proposal?.expectedProposalRevision) throw new Error("Proposal draft changed");
+    if (args.snapshotVersion === 2 || estimate.addOnSelections !== undefined) {
+      const selections = estimate.addOnSelections ?? [];
+      const basis = estimate.serviceContext?.quoteBasis ?? estimate.input.cadence;
+      const breakdown = assertEstimateQuoteReady(
+        estimate.input,
+        selections,
+        basis,
+        estimate.override,
+      );
+      const base = calculateEstimateBase(estimate.input, estimate.override);
+      return ctx.db.insert("smartEstimateRevisions", {
+        companyId: estimate.companyId,
+        estimateId: estimate._id,
+        draftRevision: estimate.draftRevision,
+        walkthroughId: estimate.walkthroughId,
+        propertyId: context.propertyId,
+        clientRelationshipId: context.relationshipId,
+        input: estimate.input,
+        override: base.override,
+        proposalId: proposal?._id,
+        profileRevisionId: estimate.profileRevisionId,
+        serviceContext: estimate.serviceContext,
+        approvalVersion: 2,
+        selectionSnapshot: selections,
+        quoteBreakdown: breakdown,
+        addOnSnapshot: selections.map((s) => s.line),
+        engineVersion: estimate.input.strategy === "flat" ? 1 : 2,
+        recommendedBaseCents: base.recommendedBaseCents,
+        approvedBaseCents: base.approvedBaseCents,
+        addOnOneTimeTotalCents: breakdown.extras.one_time.knownCents,
+        addOnMonthlyTotalCents: breakdown.extras.monthly.knownCents,
+        approvedByUserId: args.userId,
+        approvedAt: Date.now(),
+      });
+    }
     const lines = proposal?.addOnLineItems ?? [];
     const calculated = calculateEstimate(estimate.input, lines, estimate.override);
     return await ctx.db.insert("smartEstimateRevisions", {
@@ -336,6 +374,7 @@ export const applyToProposal = internalMutation({
         (revision.clientRelationshipId && revision.clientRelationshipId !== context.relationshipId)) {
       throw new Error("Estimate context changed. Approve the estimate again");
     }
+    if (revision.approvalVersion === 2) return applyOwnedSelections(ctx, args, context, proposal, revision);
     if (context.estimate.serviceContext?.quoteBasis === "per_service") throw Error("Recurring per-service proposal handoff requires explicit conversion");
     const lines = proposal.addOnLineItems ?? [];
     if (fingerprintAddOns(lines) !== fingerprintAddOns(revision.addOnSnapshot)) {
@@ -681,8 +720,25 @@ export const getWork = query({
     return {
       ...identity,
       attachmentRequired: !!e && !!w && e.walkthroughId !== w._id,
+      requestedAddOns: rows.request?.requestedAddOnSnapshots?.map((item) => ({
+        line: {
+          lineItemId: "requested_" + item.sourceCompanyAddOnId,
+          sourceType: "request_snapshot" as const,
+          sourceClientRequestId: rows.request!._id,
+          sourceCompanyAddOnId: item.sourceCompanyAddOnId,
+          name: item.name,
+          pricingMethod: item.pricingMethod,
+          unitPriceCents: item.priceCents,
+          unitLabel: item.pricingMethod === "per_unit" ? item.unitLabel : undefined,
+          quantity:
+            item.pricingMethod === "per_unit" ? (item.quantity ?? 1) : undefined,
+          billingCadence: "one_time" as const,
+        },
+        chargeBasis: "one_time" as const,
+      })),
       estimate: e
         ? {
+            addOnSelections: e.addOnSelections,
             input: e.input,
             override: e.override,
             profileRevisionId: e.profileRevisionId,
@@ -826,6 +882,7 @@ async function persistWork(
         occupiedEstimateId: occupied._id,
       };
   }
+  const selections = args.estimate?.addOnSelections === undefined ? rows.estimate?.addOnSelections : await validateEstimateSelections(ctx, actor.companyId, args.estimate.addOnSelections, rows.estimate?.addOnSelections, rows.request);
   const now = Date.now();
   let walkthroughId = rows.walkthrough?._id;
   if (observations && !walkthroughId) {
@@ -888,6 +945,7 @@ async function persistWork(
       walkthroughId,
       propertyId: refs.propertyId,
       clientRelationshipId: refs.clientRelationshipId,
+      addOnSelections: selections,
       input: values.input,
       override: values.override,
       profileRevisionId: values.profileRevisionId,
@@ -907,6 +965,7 @@ async function persistWork(
     await ctx.db.patch(estimateId, {
       ...(values
         ? {
+            addOnSelections: selections,
             input: values.input,
             override: values.override,
             profileRevisionId: values.profileRevisionId,
@@ -950,6 +1009,7 @@ const workSummary = v.object({
   context: v.optional(workEstimate.fields.context),
   input: v.optional(estimateBaseValidator),
   override: v.optional(estimateOverrideValidator),
+  addOnSelections: v.optional(v.array(estimateAddOnSelection)),
   walkthroughStatus: v.optional(v.string()),
 });
 export const listWork = query({
@@ -1002,6 +1062,7 @@ export const listWork = query({
               context: e.serviceContext,
               input: e.input,
               override: e.override,
+              addOnSelections: e.addOnSelections,
               walkthroughStatus: walkthrough?.status,
             };
           }),
@@ -1287,5 +1348,212 @@ export const associateWork = mutation({
       }),
       "saved",
     );
+  },
+});
+
+function checkedOwnedTransfer(
+  context: Awaited<ReturnType<typeof ownedEstimate>>,
+  proposal: Doc<"proposals">,
+  revision: Doc<"smartEstimateRevisions">,
+) {
+  const e = context.estimate;
+  if (
+    revision.companyId !== e.companyId ||
+    revision.estimateId !== e._id ||
+    (revision.proposalId && revision.proposalId !== proposal._id)
+  )
+    throw Error("Approved revision must match the estimate and proposal");
+  if (
+    revision.draftRevision !== e.draftRevision ||
+    revision.propertyId !== context.propertyId ||
+    revision.walkthroughId !== e.walkthroughId ||
+    (revision.clientRelationshipId &&
+      revision.clientRelationshipId !== context.relationshipId)
+  )
+    throw Error("Estimate approval is stale. Approve the current draft");
+  if (context.walkthrough?.status === "archived")
+    throw Error("Replace the archived estimate walkthrough before applying");
+  const basis = revision.serviceContext?.quoteBasis ?? revision.input.cadence;
+  const selections = revision.selectionSnapshot;
+  if (revision.approvalVersion !== 2 || !selections || !revision.quoteBreakdown)
+    throw Error("Unsupported estimate approval");
+  if (
+    basis === "per_service" ||
+    selections.some((s) => s.chargeBasis === "per_service")
+  )
+    throw Error(
+      "Recurring per-service proposal handoff requires explicit conversion",
+    );
+  const quote = assertEstimateQuoteReady(
+      revision.input,
+      selections,
+      basis,
+      revision.override,
+    ),
+    base = calculateEstimateBase(revision.input, revision.override);
+  if (
+    stablePricingFingerprint(quote) !==
+      stablePricingFingerprint(revision.quoteBreakdown) ||
+    stablePricingFingerprint(selections.map((s) => s.line)) !==
+      stablePricingFingerprint(revision.addOnSnapshot) ||
+    base.approvedBaseCents !== revision.approvedBaseCents ||
+    base.recommendedBaseCents !== revision.recommendedBaseCents ||
+    revision.engineVersion !== (revision.input.strategy === "flat" ? 1 : 2)
+  )
+    throw Error("Approved estimate no longer matches its calculation");
+  return {
+    selections,
+    base: estimateProposalBase(
+      revision.input.cadence,
+      revision.approvedBaseCents,
+    ),
+  };
+}
+function makeOwnedPlan(
+  context: Awaited<ReturnType<typeof ownedEstimate>>,
+  proposal: Doc<"proposals">,
+  revision: Doc<"smartEstimateRevisions">,
+  resolutions: Infer<typeof transferResolution>[] = [],
+) {
+  const { selections, base } = checkedOwnedTransfer(
+    context,
+    proposal,
+    revision,
+  );
+  const plan = planEstimateTransfer({
+    estimateId: context.estimate._id,
+    revisionId: revision._id,
+    estimateRevision: context.estimate.draftRevision,
+    proposalRevision: proposal.updatedAt,
+    selections,
+    lines: proposal.addOnLineItems ?? [],
+    managed: proposal.estimateManagedLines ?? [],
+    resolutions,
+    beforeBase: {
+      oneTimePriceCents: proposal.oneTimePriceCents,
+      monthlyPriceCents: proposal.monthlyPriceCents,
+    },
+    afterBase: base,
+  });
+  if (!plan.view.conflicts)
+    validateEstimateHandoff(
+      context.propertyType,
+      calculateEstimate(
+        revision.input,
+        plan.view.finalLines,
+        revision.override,
+      ),
+      plan.view.finalLines,
+    );
+  return plan;
+}
+async function applyOwnedSelections(
+  ctx: MutationCtx,
+  args: Infer<typeof applyValidator>,
+  context: Awaited<ReturnType<typeof ownedEstimate>>,
+  proposal: Doc<"proposals">,
+  revision: Doc<"smartEstimateRevisions">,
+) {
+  checkedOwnedTransfer(context, proposal, revision);
+  const resultFingerprint = stablePricingFingerprint({
+    base: {
+      oneTimePriceCents: proposal.oneTimePriceCents,
+      monthlyPriceCents: proposal.monthlyPriceCents,
+    },
+    lines: proposal.addOnLineItems ?? [],
+    managed: proposal.estimateManagedLines ?? [],
+  });
+  if (
+    proposal.appliedEstimateRevisionId === revision._id &&
+    proposal.estimateTransfer?.revisionId === revision._id &&
+    proposal.estimateTransfer.resultRevision === proposal.updatedAt &&
+    proposal.estimateTransfer.resultFingerprint === resultFingerprint
+  )
+    return proposal.updatedAt;
+  if (proposal.updatedAt !== args.expectedProposalRevision)
+    throw Error("Proposal draft changed. Review changes again");
+  const plan = makeOwnedPlan(context, proposal, revision, args.resolutions);
+  if (plan.view.conflicts)
+    throw Error("Resolve changed proposal extras before applying");
+  if (
+    !args.expectedPreview ||
+    args.expectedPreview.length > 200000 ||
+    args.expectedPreview !== plan.view.digest
+  )
+    throw Error("Review proposal changes before applying");
+  const updatedAt = Math.max(Date.now(), proposal.updatedAt + 1);
+  const fingerprint = stablePricingFingerprint({
+    base: plan.view.afterBase,
+    lines: plan.view.finalLines,
+    managed: plan.mappings,
+  });
+  await ctx.db.patch(proposal._id, {
+    ...plan.view.afterBase,
+    addOnLineItems: plan.view.finalLines,
+    estimateManagedLines: plan.mappings,
+    appliedEstimateRevisionId: revision._id,
+    estimateTransfer: {
+      revisionId: revision._id,
+      reviewedDigest: plan.view.digest,
+      resultFingerprint: fingerprint,
+      resultRevision: updatedAt,
+    },
+    updatedAt,
+  });
+  return updatedAt;
+}
+const applyValidator = v.object(applyArgs);
+export const previewTransfer = mutation({
+  args: applyArgs,
+  returns: transferView,
+  handler: async (ctx, args) => {
+    await requireSmartEstimatePreview(ctx, args, "sales");
+    const context = await ownedEstimate(ctx, args);
+    const proposal = await targetProposal(ctx, args, context);
+    if (proposal.updatedAt !== args.expectedProposalRevision)
+      throw Error("Proposal draft changed. Review changes again");
+    const revision = await ctx.db.get(args.revisionId);
+    if (!revision) throw Error("Estimate approval unavailable");
+    if (revision.approvalVersion === 2)
+      return makeOwnedPlan(context, proposal, revision, args.resolutions).view;
+    if (
+      revision.companyId !== proposal.companyId ||
+      revision.estimateId !== context.estimate._id ||
+      (revision.proposalId && revision.proposalId !== proposal._id) ||
+      revision.draftRevision !== context.estimate.draftRevision ||
+      revision.propertyId !== context.propertyId ||
+      revision.walkthroughId !== context.estimate.walkthroughId ||
+      context.walkthrough?.status === "archived"
+    )
+      throw Error("Estimate approval is stale");
+    const lines = proposal.addOnLineItems ?? [];
+    if (fingerprintAddOns(lines) !== fingerprintAddOns(revision.addOnSnapshot))
+      throw Error("Proposal add-ons changed. Approve the estimate again");
+    const calculation = calculateEstimate(
+      revision.input,
+      lines,
+      revision.override,
+    );
+    validateEstimateHandoff(context.propertyType, calculation, lines);
+    return {
+      digest: stablePricingFingerprint({
+        revisionId: revision._id,
+        proposalRevision: proposal.updatedAt,
+        lines,
+      }),
+      estimateRevision: revision.draftRevision,
+      proposalRevision: proposal.updatedAt,
+      beforeBase: {
+        oneTimePriceCents: proposal.oneTimePriceCents,
+        monthlyPriceCents: proposal.monthlyPriceCents,
+      },
+      afterBase: estimateProposalBase(
+        revision.input.cadence,
+        revision.approvedBaseCents,
+      ),
+      changes: [],
+      conflicts: 0,
+      finalLines: lines,
+    };
   },
 });

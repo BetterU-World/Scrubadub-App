@@ -1,3 +1,4 @@
+import { estimateAddOnSelection } from "./estimateAddOns";
 import { v, type Infer } from "convex/values";
 import {
   estimateBaseValidator,
@@ -41,6 +42,7 @@ export const workSelector = {
   requestId: v.optional(v.id("clientRequests")),
 };
 export const workEstimate = v.object({
+  addOnSelections: v.optional(v.array(estimateAddOnSelection)),
   input: estimateBaseValidator,
   override: v.optional(estimateOverrideValidator),
   profileRevisionId: v.optional(v.id("smartPricingProfileRevisions")),
@@ -98,6 +100,7 @@ const fact = v.optional(
   }),
 );
 export const workView = v.object({
+  requestedAddOns: v.optional(v.array(estimateAddOnSelection)),
   attachmentRequired: v.optional(v.boolean()),
   ...workSelector,
   estimateRevision: v.optional(v.number()),

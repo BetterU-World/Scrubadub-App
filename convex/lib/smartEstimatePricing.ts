@@ -1,3 +1,4 @@
+import { normalizeEstimateSelections, type EstimateSelection, type QuoteBreakdown } from "./estimateAddOns";
 import { v, type Infer } from "convex/values";
 import { assertProposalReadyForDelivery, MAX_PROPOSAL_TOTAL_CENTS, proposalAddOnLineAmount, type ProposalAddOnLine } from "./proposalAddOnLineItems";
 import { checkedOneTimeProposalSnapshot } from "./jobPricing";
@@ -75,17 +76,18 @@ export function estimateProposalBase(cadence: Infer<typeof estimateBaseValidator
   };
 }
 
-export function calculateEstimate(
-  input: Infer<typeof estimateBaseValidator>,
-  addOnLineItems: ProposalAddOnLine[],
-  override?: Infer<typeof estimateOverrideValidator>,
-) {
+export function calculateEstimateBase(input: EstimateInput, override?: Infer<typeof estimateOverrideValidator>) {
   const minimumCents = checkedCents(input.minimumCents ?? 0);
   const recommendedBaseCents = Math.max(checkedCents(flatEquivalent(input)), minimumCents);
   const approvedBaseCents = override ? checkedCents(override.baseCents) : recommendedBaseCents;
   const reason = override?.reason?.trim();
   if (reason && reason.length > 1000) throw new Error("Override reason is too long");
   if (approvedBaseCents < minimumCents && !reason) throw new Error("A below-minimum override requires a reason");
+  return { recommendedBaseCents, approvedBaseCents, override: override ? {baseCents: approvedBaseCents, reason: reason || undefined} : undefined };
+}
+
+export function calculateEstimate(input: EstimateInput, addOnLineItems: ProposalAddOnLine[], override?: Infer<typeof estimateOverrideValidator>) {
+  const {recommendedBaseCents, approvedBaseCents, override: normalizedOverride} = calculateEstimateBase(input, override);
   const recommended = assertProposalReadyForDelivery({
     ...estimateProposalBase(input.cadence, recommendedBaseCents), addOnLineItems,
   });
@@ -99,7 +101,7 @@ export function calculateEstimate(
     approvedBaseCents,
     recommended,
     approved,
-    override: override ? { baseCents: approvedBaseCents, reason: reason || undefined } : undefined,
+    override: normalizedOverride,
   };
 }
 
@@ -127,4 +129,99 @@ export function validateEstimateHandoff(
     if (!(error instanceof Error)) throw error;
     throw new Error(`Smart Estimate exceeds job billing constraints: ${error.message}`);
   }
+}
+
+/** One shared draft/approval preview. Unresolved amounts are lower bounds, never zero-price final lines. */
+export function previewEstimateQuote(
+  input: EstimateInput,
+  selections: EstimateSelection[],
+  basis: "per_service" | "one_time" | "monthly",
+  override?: Infer<typeof estimateOverrideValidator>,
+): QuoteBreakdown {
+  validateEstimateDraft(input, override);
+  if ((basis === "monthly") !== (input.cadence === "monthly"))
+    throw Error("Quote basis does not match cadence");
+  let base: ReturnType<typeof calculateEstimateBase> | undefined;
+  try {
+    base = calculateEstimateBase(input, override);
+  } catch (e) {
+    if (!(e instanceof MissingEstimateInput)) throw e;
+  }
+  const bucket = () => ({ knownCents: 0, lowerBoundCents: 0, pendingCount: 0 });
+  const extras = {
+    per_service: bucket(),
+    one_time: bucket(),
+    monthly: bucket(),
+  };
+  const firstExtras = bucket();
+  const separate = bucket();
+  const add = (
+    b: ReturnType<typeof bucket>,
+    amount: number | null,
+    minimum: number,
+  ) => {
+    b.knownCents += amount ?? 0;
+    b.lowerBoundCents += amount ?? minimum;
+    b.pendingCount += amount === null ? 1 : 0;
+    checkedCents(b.knownCents);
+    checkedCents(b.lowerBoundCents);
+  };
+  let firstDesignated = false;
+  for (const selected of normalizeEstimateSelections(selections)) {
+    const amount = proposalAddOnLineAmount(selected.line);
+    add(extras[selected.chargeBasis], amount, selected.line.unitPriceCents);
+    if (selected.chargeBasis === "one_time") {
+      add(
+        selected.firstService ? firstExtras : separate,
+        amount,
+        selected.line.unitPriceCents,
+      );
+      if (selected.firstService) firstDesignated = true;
+    }
+  }
+  const totals = {
+    per_service: { ...extras.per_service },
+    one_time: { ...extras.one_time },
+    monthly: { ...extras.monthly },
+  };
+  if (base) add(totals[basis], base.approvedBaseCents, base.approvedBaseCents);
+  const combine = (
+    a: ReturnType<typeof bucket>,
+    b: ReturnType<typeof bucket>,
+  ) => ({
+    knownCents: checkedCents(a.knownCents + b.knownCents),
+    lowerBoundCents: checkedCents(a.lowerBoundCents + b.lowerBoundCents),
+    pendingCount: a.pendingCount + b.pendingCount,
+  });
+  return {
+    baseComplete: !!base,
+    baseCents: base?.approvedBaseCents,
+    extras,
+    totals,
+    unresolvedCount: Object.values(extras).reduce(
+      (n, b) => n + b.pendingCount,
+      0,
+    ),
+    firstService:
+      basis === "per_service" && firstDesignated
+        ? {
+            first: combine(totals.per_service, firstExtras),
+            subsequent: { ...totals.per_service },
+            separateOneTime: separate,
+          }
+        : undefined,
+  };
+}
+export function assertEstimateQuoteReady(
+  input: EstimateInput,
+  selections: EstimateSelection[],
+  basis: "per_service" | "one_time" | "monthly",
+  override?: Infer<typeof estimateOverrideValidator>,
+) {
+  const quote = previewEstimateQuote(input, selections, basis, override);
+  if (!quote.baseComplete)
+    throw new MissingEstimateInput("Complete the required pricing inputs");
+  if (quote.unresolvedCount)
+    throw Error("Finalize every starting-at extra before approval");
+  return quote;
 }

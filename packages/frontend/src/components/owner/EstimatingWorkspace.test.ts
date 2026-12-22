@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   save: vi.fn(),
   approve: vi.fn(),
   apply: vi.fn(),
+  transfer: vi.fn(),
   workspace: undefined as any,
 }));
 vi.mock("@/hooks/useAuth", () => ({
@@ -43,6 +44,8 @@ vi.mock("convex/react", () => ({
       ? state.save
       : name.endsWith(":previewApprove")
         ? state.approve
+        : name.endsWith(":previewTransfer")
+          ? state.transfer
         : name.endsWith(":previewApply")
           ? state.apply
           : vi.fn();
@@ -85,6 +88,7 @@ beforeEach(() => {
   state.save.mockReset();
   state.approve.mockReset();
   state.apply.mockReset();
+  state.transfer.mockReset();
   state.canonical = undefined;
   state.workspace = undefined;
   container = document.createElement("div");
@@ -294,16 +298,22 @@ describe("calculator-first connected workspace", () => {
       walkthroughArchived: false,
     };
     state.apply.mockResolvedValue(6);
+    state.transfer.mockResolvedValue({digest:"reviewed", proposalRevision:5, estimateRevision:1, beforeBase:{},afterBase:{oneTimePriceCents:20000}, changes:[], conflicts:0, finalLines:[]});
     const onApplied = vi.fn();
     await mount(row, { onApplied });
     expect(button(en.smartEstimates.apply).disabled).toBe(false);
     await act(async () => button(en.smartEstimates.apply).click());
+    expect(state.apply).not.toHaveBeenCalled();
+    state.workspace = {...state.workspace,proposal:{...state.workspace.proposal,updatedAt:9}};
+    await mount(row,{onApplied});
+    await act(async () => [...document.querySelectorAll("button")].find(b=>b.textContent===en.estimateExtras.confirmApply)!.click());
     expect(state.apply).toHaveBeenCalledWith({
       ...auth,
       estimateId: row.estimateId,
       revisionId: "approval",
       proposalId: "proposal",
       expectedProposalRevision: 5,
+      expectedPreview: "reviewed", resolutions: [],
     });
     expect(onApplied).toHaveBeenCalledWith(6);
     await change(en.smartEstimates.fields.flatBase, "250");
@@ -314,4 +324,25 @@ describe("calculator-first connected workspace", () => {
     expect(workFingerprint({ a: 1, b: { x: 2, y: undefined } })).toBe(
       workFingerprint({ b: { x: 2 }, a: 1 }),
     ));
+  it.each(["en", "es"])("adds custom quantities, shows provisional pricing, reorders and saves the same identities (%s)", async locale => {
+    state.locale=locale;const copy=locale==="es"?es:en;
+    await mount(saved);
+    await change(copy.estimateExtras.name,"Windows");await change(copy.estimateExtras.price,"15");
+    await act(async()=>button(copy.estimateExtras.addCustom).click());
+    const method=container.querySelector("li[id^='estimate-extra-'] select") as HTMLSelectElement;
+    await act(async()=>{method.value="per_unit";Simulate.change(method);});await change(copy.estimateExtras.quantity,"3");
+    expect(container.textContent).toContain("245");
+    await act(async()=>{method.value="starting_at";Simulate.change(method);});expect(container.textContent).toContain(copy.estimateExtras.provisional);
+    await change(copy.estimateExtras.finalPrice,"50");
+    await change(copy.estimateExtras.name,"Oven");await change(copy.estimateExtras.price,"20");
+    await act(async()=>button(copy.estimateExtras.addCustom).click());
+    const ids=[...container.querySelectorAll("li[id^='estimate-extra-']")].map(l=>l.id.replace("estimate-extra-",""));
+    await act(async()=>button(copy.estimateExtras.down).click());
+    await act(async()=>button(copy.workspace.save).click());
+    const selections=state.save.mock.calls[0][0].estimate.addOnSelections;
+    expect(selections.map((s:any)=>s.line.lineItemId)).toEqual([...ids].reverse());
+    expect(selections[1].line).toMatchObject({pricingMethod:"starting_at",finalizedPriceCents:5000});
+    expect(container.textContent).not.toMatch(/Phase 02|fixture|majestic-turtle|QA|debug/);
+  });
+
 });

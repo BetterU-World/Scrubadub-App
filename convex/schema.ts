@@ -1,3 +1,5 @@
+import { estimateManagedLine, transferReceipt } from "./lib/estimateProposalTransfer";
+import { estimateAddOnSelection, quoteBreakdown } from "./lib/estimateAddOns";
 import { qualityTables, formalInspection, qualitySummary } from "./lib/qualityInspectionModel";
 import {exceptionTables} from "./lib/taskExceptionModel";
 import {collaborationTables,completionConfirmation} from "./lib/collaborationModel";
@@ -1762,6 +1764,7 @@ export default defineSchema({
   }),
 
   smartEstimates: defineTable({
+    addOnSelections: v.optional(v.array(estimateAddOnSelection)),
     companyId: v.id("companies"),
     clientRequestId: v.optional(v.id("clientRequests")),
     ...privateDraftFields,
@@ -1779,6 +1782,9 @@ export default defineSchema({
     .index("by_companyId_walkthroughId", ["companyId", "walkthroughId"]),
 
   smartEstimateRevisions: defineTable({
+    approvalVersion: v.optional(v.literal(2)),
+    selectionSnapshot: v.optional(v.array(estimateAddOnSelection)),
+    quoteBreakdown: v.optional(quoteBreakdown),
     companyId: v.id("companies"),
     estimateId: v.id("smartEstimates"),
     draftRevision: v.number(),
@@ -1802,6 +1808,8 @@ export default defineSchema({
   }).index("by_estimateId", ["estimateId"]),
 
   proposals: defineTable({
+    estimateManagedLines: v.optional(v.array(estimateManagedLine)),
+    estimateTransfer: v.optional(transferReceipt),
     companyId: v.id("companies"),
     clientRelationshipId: v.optional(v.id("clientRelationships")),
     clientRequestId: v.id("clientRequests"),

@@ -814,3 +814,453 @@ describe("connected estimating workspace", () => {
     expect(await counts(s)).toEqual(before);
   });
 });
+
+describe("durable estimate-owned extras", () => {
+  const extra = (id = "oven", cents = 5000) => ({
+    line: {
+      lineItemId: id,
+      sourceType: "custom" as const,
+      name: id,
+      pricingMethod: "flat" as const,
+      unitPriceCents: cents,
+      billingCadence: "one_time" as const,
+    },
+    chargeBasis: "one_time" as const,
+  });
+  it("preserves selections and canonical identities through recovery, fresh edits, archive, walkthrough attachment and linking", async () => {
+    const s = await setup(),
+      before = await counts(s);
+    const selections = [extra(), extra("linen", 1500)];
+    const initial = {
+      ...op(s, {}, "extras_create_001"),
+      estimate: { ...estimate, addOnSelections: selections },
+    };
+    const a = await s.t.mutation(work.saveWork, initial);
+    expect(await counts(s)).toEqual({ ...before, smartEstimates: 1 });
+    expect(
+      (await s.t.query(work.getWork, { ...s.sales, estimateId: a.estimateId }))
+        .estimate?.addOnSelections,
+    ).toEqual(selections);
+    const revised = [extra("linen", 2500), extra("oven", 6000)];
+    expect(
+      (
+        await s.t.mutation(work.saveWork, {
+          ...initial,
+          estimate: { ...estimate, addOnSelections: revised },
+        })
+      ).status,
+    ).toBe("recovered");
+    expect(
+      (await s.t.query(work.getWork, { ...s.owner, estimateId: a.estimateId }))
+        .estimate?.addOnSelections,
+    ).toEqual(selections);
+    const b = await s.t.mutation(work.saveWork, {
+      ...op(s, a, "extras_update_001"),
+      ...s.sales,
+      estimate: { ...estimate, addOnSelections: revised },
+      observations,
+    });
+    const archived = await s.t.mutation(work.archiveWork, {
+      ...op(s, b, "extras_archive_001"),
+      archived: true,
+    });
+    const restored = await s.t.mutation(work.archiveWork, {
+      ...op(s, archived, "extras_restore_001"),
+      archived: false,
+    });
+    const linked = await s.t.mutation(work.associateWork, {
+      ...op(s, restored, "extras_associate_001"),
+      target: newTarget,
+    });
+    expect(linked.estimateId).toBe(a.estimateId);
+    expect(linked.walkthroughId).toBe(b.walkthroughId);
+    expect(
+      (await s.t.query(work.getWork, { ...s.owner, estimateId: a.estimateId }))
+        .estimate?.addOnSelections,
+    ).toEqual(revised);
+    expect(await counts(s)).toMatchObject({
+      smartEstimates: 1,
+      clientRequests: 1,
+      walkthroughs: 1,
+      smartEstimateRevisions: 0,
+      proposals: 0,
+      jobs: 0,
+      invoices: 0,
+    });
+  });
+  it("pins catalog snapshots, survives catalog changes/archive, rejects stale/new/foreign selections atomically", async () => {
+    const s = await setup();
+    const addOnId = await s.t.mutation(api.mutations.companyAddOns.create, {
+      ...s.owner,
+      name: "Oven",
+      pricingMethod: "flat",
+      priceCents: 5000,
+      isActive: true,
+      isPublic: false,
+    });
+    const [item] = await s.t.query(api.queries.companyAddOns.forSales, s.sales);
+    const selected = {
+      ...extra(),
+      line: {
+        ...extra().line,
+        sourceType: "catalog" as const,
+        sourceCompanyAddOnId: addOnId,
+        name: item.name,
+      },
+      catalogVersion: item.selectionVersion,
+    };
+    const a = await s.t.mutation(work.saveWork, {
+      ...op(s),
+      ...s.sales,
+      estimate: { ...estimate, addOnSelections: [selected] },
+    });
+    const old = (
+      await s.t.query(work.getWork, { ...s.owner, estimateId: a.estimateId })
+    ).estimate!;
+    expect(old.addOnSelections?.[0].catalogSnapshot).toMatchObject({
+      name: "Oven",
+      unitPriceCents: 5000,
+    });
+    await s.t.run((ctx) =>
+      ctx.db.patch(addOnId, { priceCents: 8000, updatedAt: Date.now() + 1000 }),
+    );
+    const b = await s.t.mutation(work.saveWork, {
+      ...op(s, a, "catalog_pinned_001"),
+      estimate: {
+        ...old,
+        addOnSelections: [
+          {
+            ...old.addOnSelections![0],
+            catalogSnapshot: {
+              name: "forged",
+              pricingMethod: "flat",
+              unitPriceCents: 1,
+            },
+          },
+        ],
+      },
+    });
+    expect(
+      (await s.t.query(work.getWork, { ...s.owner, estimateId: a.estimateId }))
+        .estimate?.addOnSelections,
+    ).toEqual(old.addOnSelections);
+    const [changed] = await s.t.query(
+      api.queries.companyAddOns.forSales,
+      s.sales,
+    );
+    const refreshed = {
+      ...selected,
+      catalogVersion: changed.selectionVersion,
+      line: { ...selected.line, unitPriceCents: 8000 },
+    };
+    const c = await s.t.mutation(work.saveWork, {
+      ...op(s, b, "catalog_refresh_001"),
+      estimate: { ...estimate, addOnSelections: [refreshed] },
+    });
+    expect(
+      (await s.t.query(work.getWork, { ...s.owner, estimateId: a.estimateId }))
+        .estimate?.addOnSelections?.[0].catalogSnapshot?.unitPriceCents,
+    ).toBe(8000);
+    const before = await counts(s);
+    await expect(
+      s.t.mutation(work.saveWork, {
+        ...op(s, {}, "catalog_stale_001"),
+        estimate: { ...estimate, addOnSelections: [selected] },
+      }),
+    ).rejects.toThrow("changed");
+    await s.t.run((ctx) =>
+      ctx.db.patch(addOnId, { isActive: false, archivedAt: Date.now() }),
+    );
+    await s.t.mutation(work.saveWork, {
+      ...op(s, c, "catalog_archived_retained"),
+      estimate: { ...estimate, addOnSelections: [refreshed] },
+    });
+    await expect(
+      s.t.mutation(work.saveWork, {
+        ...op(s, {}, "catalog_archived_new"),
+        estimate: { ...estimate, addOnSelections: [refreshed] },
+      }),
+    ).rejects.toThrow("unavailable");
+    await s.t.run(async (ctx) =>
+      ctx.db.patch(addOnId, {
+        companyId: (await ctx.db.get(s.foreignRelationship))!.companyId,
+        isActive: true,
+        archivedAt: undefined,
+      }),
+    );
+    await expect(
+      s.t.mutation(work.saveWork, {
+        ...op(s, {}, "catalog_foreign_new"),
+        estimate: { ...estimate, addOnSelections: [refreshed] },
+      }),
+    ).rejects.toThrow("unavailable");
+    expect(await counts(s)).toEqual(before);
+  });
+  it("rejects unresolved approval, snapshots immutable selections and explicitly previews atomic stable proposal application", async () => {
+    const s = await setup();
+    vi.stubEnv("SCRUB_SMART_ESTIMATES_PREVIEW_COMPANY_ID", s.companyId);
+    const pending = {
+      ...extra(),
+      line: { ...extra().line, pricingMethod: "starting_at" as const },
+    };
+    const a = await s.t.mutation(work.saveWork, {
+      ...op(s),
+      estimate: { ...estimate, addOnSelections: [pending] },
+    });
+    const linked = await s.t.mutation(work.associateWork, {
+      ...op(s, a, "handoff_associate_001"),
+      target: newTarget,
+    });
+    const proposalId = await s.t.mutation(
+      api.mutations.proposals.createProposalFromLead,
+      { ...s.owner, clientRequestId: linked.requestId! },
+    );
+    await expect(
+      s.t.mutation(work.previewApprove, {
+        ...s.owner,
+        estimateId: a.estimateId!,
+        expectedDraftRevision: linked.estimateRevision!,
+        snapshotVersion: 2,
+      }),
+    ).rejects.toThrow("Finalize");
+    const b = await s.t.mutation(work.saveWork, {
+      ...op(s, linked, "handoff_finalize_001"),
+      estimate: {
+        ...(
+          await s.t.query(work.getWork, {
+            ...s.owner,
+            estimateId: a.estimateId,
+          })
+        ).estimate!,
+        addOnSelections: [extra()],
+      },
+    });
+    const revisionId = await s.t.mutation(work.previewApprove, {
+      ...s.sales,
+      estimateId: a.estimateId!,
+      expectedDraftRevision: b.estimateRevision!,
+      snapshotVersion: 2,
+    });
+    const snapshot = await s.t.run((ctx) => ctx.db.get(revisionId));
+    expect(snapshot).toMatchObject({
+      approvalVersion: 2,
+      selectionSnapshot: [extra()],
+      approvedBaseCents: 20000,
+    });
+    const manual = extra("manual", 1000).line;
+    await s.t.run((ctx) =>
+      ctx.db.patch(proposalId, { addOnLineItems: [manual] }),
+    );
+    const target = (await s.t.run((ctx) => ctx.db.get(proposalId)))!;
+    const args = {
+      ...s.sales,
+      estimateId: a.estimateId!,
+      revisionId,
+      proposalId,
+      expectedProposalRevision: target.updatedAt,
+    };
+    await expect(s.t.mutation(work.previewApply, args)).rejects.toThrow(
+      "Review",
+    );
+    const view = await s.t.mutation(work.previewTransfer, args);
+    expect(view.changes[0].action).toBe("add");
+    const results = await Promise.all([
+      s.t.mutation(work.previewApply, {
+        ...args,
+        expectedPreview: view.digest,
+      }),
+      s.t.mutation(work.previewApply, {
+        ...args,
+        expectedPreview: view.digest,
+      }),
+    ]);
+    expect(results[0]).toBe(results[1]);
+    const applied = (await s.t.run((ctx) => ctx.db.get(proposalId)))!;
+    expect(applied.addOnLineItems).toHaveLength(2);
+    expect(applied.addOnLineItems![0]).toEqual(manual);
+    expect(applied.addOnLineItems![1].lineItemId).toBe(
+      `estimate_${a.estimateId}_oven`,
+    );
+    await s.t.run((ctx) =>
+      ctx.db.patch(proposalId, {
+        updatedAt: applied.updatedAt + 1,
+        addOnLineItems: [
+          manual,
+          { ...applied.addOnLineItems![1], unitPriceCents: 6000 },
+        ],
+      }),
+    );
+    await expect(
+      s.t.mutation(work.previewApply, {
+        ...args,
+        expectedPreview: view.digest,
+      }),
+    ).rejects.toThrow("changed");
+    const conflict = await s.t.mutation(work.previewTransfer, {
+      ...args,
+      expectedProposalRevision: applied.updatedAt + 1,
+    });
+    expect(conflict.conflicts).toBe(1);
+    await s.t.mutation(work.saveWork, {
+      ...op(s, b, "handoff_new_edit_001"),
+      estimate: {
+        ...(
+          await s.t.query(work.getWork, {
+            ...s.owner,
+            estimateId: a.estimateId,
+          })
+        ).estimate!,
+        addOnSelections: [extra("oven", 7000)],
+      },
+    });
+    expect(
+      (
+        await s.t.query(api.queries.smartEstimatePreview.workspace, {
+          ...s.owner,
+          clientRequestId: linked.requestId!,
+        })
+      ).approval?.stale,
+    ).toBe(true);
+    expect(await s.t.run((ctx) => ctx.db.get(revisionId))).toEqual(snapshot);
+    const before = await counts(s);
+    await expect(
+      s.t.mutation(work.previewTransfer, {
+        ...args,
+        expectedProposalRevision: applied.updatedAt + 1,
+      }),
+    ).rejects.toThrow("stale");
+    expect(await counts(s)).toEqual(before);
+  });
+  it("denies unsafe per-service conversion even on an otherwise valid approved quote", async () => {
+    const s = await setup();
+    vi.stubEnv("SCRUB_SMART_ESTIMATES_PREVIEW_COMPANY_ID", s.companyId);
+    const a = await s.t.mutation(work.saveWork, {
+      ...op(s),
+      estimate: {
+        ...estimate,
+        context: { quoteBasis: "per_service" },
+        addOnSelections: [],
+      },
+    });
+    const b = await s.t.mutation(work.associateWork, {
+      ...op(s, a, "recurring_associate"),
+      target: newTarget,
+    });
+    const proposalId = await s.t.mutation(
+      api.mutations.proposals.createProposalFromLead,
+      { ...s.owner, clientRequestId: b.requestId! },
+    );
+    const revisionId = await s.t.mutation(work.previewApprove, {
+      ...s.owner,
+      estimateId: a.estimateId!,
+      expectedDraftRevision: b.estimateRevision!,
+      snapshotVersion: 2,
+    });
+    const proposal = (await s.t.run((ctx) => ctx.db.get(proposalId)))!;
+    await expect(
+      s.t.mutation(work.previewTransfer, {
+        ...s.owner,
+        estimateId: a.estimateId!,
+        revisionId,
+        proposalId,
+        expectedProposalRevision: proposal.updatedAt,
+      }),
+    ).rejects.toThrow("conversion");
+    expect(await s.t.run((ctx) => ctx.db.get(proposalId))).toEqual(proposal);
+  });
+});
+
+describe("versioned estimate proposal boundaries", () => {
+  it("keeps supported monthly application, rejects issued targets and rolls stale previews back", async () => {
+    const s = await setup();
+    vi.stubEnv("SCRUB_SMART_ESTIMATES_PREVIEW_COMPANY_ID", s.companyId);
+    const a = await s.t.mutation(work.saveWork, {
+      ...op(s),
+      estimate: {
+        input: { strategy: "flat", cadence: "monthly", baseCents: 15000 },
+        context: { quoteBasis: "monthly" },
+        addOnSelections: [
+          {
+            chargeBasis: "monthly",
+            line: {
+              lineItemId: "linen",
+              sourceType: "custom",
+              name: "Linen",
+              pricingMethod: "per_unit",
+              unitPriceCents: 1500,
+              unitLabel: "bag",
+              quantity: 2,
+              billingCadence: "monthly",
+            },
+          },
+        ],
+      },
+    });
+    const b = await s.t.mutation(work.associateWork, {
+      ...op(s, a, "monthly_associate_001"),
+      target: { ...newTarget, leadType: "commercial" },
+    });
+    const proposalId = await s.t.mutation(
+      api.mutations.proposals.createProposalFromLead,
+      { ...s.owner, clientRequestId: b.requestId! },
+    );
+    const revisionId = await s.t.mutation(work.previewApprove, {
+      ...s.owner,
+      estimateId: a.estimateId!,
+      expectedDraftRevision: b.estimateRevision!,
+      snapshotVersion: 2,
+    });
+    const proposal = (await s.t.run((ctx) => ctx.db.get(proposalId)))!;
+    const args = {
+      ...s.owner,
+      estimateId: a.estimateId!,
+      revisionId,
+      proposalId,
+      expectedProposalRevision: proposal.updatedAt,
+    };
+    const view = await s.t.mutation(work.previewTransfer, args);
+    await s.t.run((ctx) =>
+      ctx.db.patch(proposalId, {
+        updatedAt: proposal.updatedAt + 1,
+        title: "Changed after review",
+      }),
+    );
+    const changed = await s.t.run((ctx) => ctx.db.get(proposalId));
+    await expect(
+      s.t.mutation(work.previewApply, {
+        ...args,
+        expectedPreview: view.digest,
+      }),
+    ).rejects.toThrow("changed");
+    expect(await s.t.run((ctx) => ctx.db.get(proposalId))).toEqual(changed);
+    const reviewed = {
+      ...args,
+      expectedProposalRevision: proposal.updatedAt + 1,
+    };
+    const fresh = await s.t.mutation(work.previewTransfer, reviewed);
+    await s.t.mutation(work.previewApply, {
+      ...reviewed,
+      expectedPreview: fresh.digest,
+    });
+    const applied = (await s.t.run((ctx) => ctx.db.get(proposalId)))!;
+    expect(applied).toMatchObject({
+      monthlyPriceCents: 15000,
+      addOnLineItems: [
+        {
+          lineItemId: `estimate_${a.estimateId}_linen`,
+          quantity: 2,
+          billingCadence: "monthly",
+        },
+      ],
+    });
+    await s.t.run((ctx) => ctx.db.patch(proposalId, { status: "sent" }));
+    const issued = await s.t.run((ctx) => ctx.db.get(proposalId));
+    await expect(
+      s.t.mutation(work.previewApply, {
+        ...reviewed,
+        expectedPreview: fresh.digest,
+      }),
+    ).rejects.toThrow("draft");
+    expect(await s.t.run((ctx) => ctx.db.get(proposalId))).toEqual(issued);
+  });
+});

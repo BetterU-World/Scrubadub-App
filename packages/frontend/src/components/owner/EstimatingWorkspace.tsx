@@ -1,3 +1,7 @@
+import { EstimateAddOnEditor } from "./EstimateAddOnEditor";
+import { EstimateQuoteBreakdown } from "./EstimateQuoteBreakdown";
+import { EstimateHandoffActions } from "./EstimateHandoffActions";
+import { previewEstimateQuote } from "../../../../../convex/lib/smartEstimatePricing";
 import { salesCreationLinks } from "@/lib/salesWorkspacePrefill";
 import { WalkthroughIntelligenceFields } from "./WalkthroughIntelligenceFields";
 import { useEffect, useRef, useState } from "react";
@@ -159,6 +163,7 @@ export function WorkspaceEditor({
   const [, navigate] = useLocation();
   const [estimate, setEstimate] = useState<Estimate>(
     row.estimate ?? {
+      addOnSelections: [],
       input: { strategy: "flat", cadence: "one_time" },
       context: {
         quoteBasis: "one_time",
@@ -273,15 +278,15 @@ export function WorkspaceEditor({
   const dirty = workFingerprint(snapshot) !== baseline;
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
   const preview = estimatePreview(estimate.input, [], estimate.override);
+  let quote: ReturnType<typeof previewEstimateQuote> | undefined;
+  try { quote = previewEstimateQuote(estimate.input, estimate.addOnSelections ?? [], estimate.context.quoteBasis, estimate.override); } catch {}
   const money = (cents: number) =>
     new Intl.NumberFormat(i18n.language, {
       style: "currency",
       currency: "USD",
     }).format(cents / 100);
   const price =
-    enabled && preview.calculation
-      ? money(preview.calculation.approvedBaseCents)
-      : "—";
+    enabled && quote?.baseComplete ? (quote.totals[estimate.context.quoteBasis].pendingCount ? t("estimateExtras.atLeast") + " " : "") + money(quote.totals[estimate.context.quoteBasis].lowerBoundCents) : "—";
   useEffect(() => {
     if (outcome || error) notice.current?.focus();
   }, [outcome, error]);
@@ -513,7 +518,7 @@ export function WorkspaceEditor({
   const summary = (
     <>
       <p className="text-sm font-semibold">
-        {t("workspace.baseOnly")} ·{" "}
+        {t("estimateExtras.quotePrice")} ·{" "}
         {t(`workspace.basis.${estimate.context.quoteBasis}`)}
       </p>
       <output
@@ -522,9 +527,9 @@ export function WorkspaceEditor({
       >
         {price}
       </output>
-      <p className="mt-2 text-xs text-gray-600">
-        {t("quickEstimate.addOnsNotIncluded")}
-      </p>
+      <div className="mt-2 text-gray-600">
+        {quote ? <EstimateQuoteBreakdown quote={quote} basis={estimate.context.quoteBasis} /> : t("workspace.incomplete")}
+      </div>
     </>
   );
   return (
@@ -882,6 +887,8 @@ export function WorkspaceEditor({
               </details>
             </fieldset>
           </section>
+          <EstimateAddOnEditor auth={auth} value={estimate.addOnSelections ?? []} basis={estimate.context.quoteBasis} disabled={!!disabled} requested={row.requestedAddOns} onChange={addOnSelections => changeEstimate({...estimate,addOnSelections})} />
+          {quote && <div className="card lg:hidden"><EstimateQuoteBreakdown quote={quote} basis={estimate.context.quoteBasis} /></div>}
           <details
             className="card"
             open={showObservations}
@@ -1517,13 +1524,15 @@ export function WorkspaceEditor({
                 </div>
               )}
               {identity.current.requestId && identity.current.estimateId && (
-                <CanonicalWorkActions
+                <EstimateHandoffActions
                   auth={auth}
                   estimateId={identity.current.estimateId}
                   requestId={identity.current.requestId}
                   dirty={dirty || blocked || proposalDirty}
                   onApplied={onApplied}
-                  perService={estimate.context.quoteBasis === "per_service"}
+                  perService={estimate.context.quoteBasis === "per_service" || !!estimate.addOnSelections?.some(s=>s.chargeBasis === "per_service")}
+                  quoteReady={!!quote?.baseComplete && !quote.unresolvedCount}
+                  onAdopt={(id,line)=>{const current=estimate.addOnSelections??[];changeEstimate({...estimate,addOnSelections:line?current.map(s=>s.line.lineItemId===id?{...s,line:{...line,lineItemId:id},chargeBasis:line.billingCadence,firstService:line.billingCadence==="one_time"?s.firstService:undefined}:s):current.filter(s=>s.line.lineItemId!==id)});}}
                 />
               )}
             </section>
@@ -1555,7 +1564,7 @@ export function WorkspaceEditor({
       >
         <div className="min-w-0 flex-1">
           <p className="text-xs">
-            {t("workspace.baseOnly")} ·{" "}
+            {t("estimateExtras.quotePrice")} ·{" "}
             {t(`workspace.basis.${estimate.context.quoteBasis}`)}
           </p>
           <output className="text-xl font-bold">{price}</output>
@@ -1568,96 +1577,9 @@ export function WorkspaceEditor({
           {t(busy ? "common.saving" : "workspace.save")}
         </button>
         <p className="w-full text-xs text-gray-600">
-          {t("quickEstimate.addOnsNotIncluded")}
+          {quote?.unresolvedCount ? t("estimateExtras.provisional") : t("estimateExtras.periodHelp")}
         </p>
       </section>
-    </div>
-  );
-}
-function CanonicalWorkActions({
-  auth,
-  estimateId,
-  requestId,
-  dirty,
-  perService,
-  onApplied,
-}: {
-  auth: EstimateAuth;
-  estimateId: Id<"smartEstimates">;
-  requestId: Id<"clientRequests">;
-  dirty: boolean;
-  perService: boolean;
-  onApplied?: (revision: number) => void;
-}) {
-  const { t } = useTranslation();
-  const workspace = useQuery(api.queries.smartEstimatePreview.workspace, {
-    ...auth,
-    clientRequestId: requestId,
-  });
-  const approve = useMutation(api.mutations.smartEstimates.previewApprove),
-    apply = useMutation(api.mutations.smartEstimates.previewApply);
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState(false);
-  async function run(action: "approve" | "apply") {
-    if (!workspace?.draft || dirty || busy) return;
-    setBusy(true);
-    setError(false);
-    try {
-      if (action === "approve")
-        await approve({
-          ...auth,
-          estimateId,
-          expectedDraftRevision: workspace.draft.draftRevision,
-          proposal: workspace.proposal
-            ? {
-                proposalId: workspace.proposal.id,
-                expectedProposalRevision: workspace.proposal.updatedAt,
-              }
-            : undefined,
-        });
-      else if (workspace.approval && workspace.proposal) {
-        const revision = await apply({
-          ...auth,
-          estimateId,
-          revisionId: workspace.approval.id,
-          proposalId: workspace.proposal.id,
-          expectedProposalRevision: workspace.proposal.updatedAt,
-        });
-        onApplied?.(revision);
-      }
-    } catch {
-      setError(true);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <div className="space-y-3">
-      <button
-        className="btn-secondary min-h-11"
-        disabled={
-          busy || dirty || !workspace?.draft || workspace.walkthroughArchived
-        }
-        onClick={() => void run("approve")}
-      >
-        {t("smartEstimates.approve")}
-      </button>
-      <button
-        className="btn-secondary min-h-11"
-        disabled={
-          busy ||
-          dirty ||
-          perService ||
-          !workspace?.approval ||
-          workspace.approval.stale ||
-          !workspace.proposal?.editable
-        }
-        onClick={() => void run("apply")}
-      >
-        {t("smartEstimates.apply")}
-      </button>
-      {perService && <p className="text-sm">{t("workspace.perServiceHelp")}</p>}
-      {error && <p role="alert">{t("workspace.saveFailed")}</p>}
     </div>
   );
 }
