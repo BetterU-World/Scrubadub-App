@@ -272,6 +272,7 @@ export function WalkthroughCard({
   const [form, setForm] = useState(EMPTY_FORM);
   const [propertyForm, setPropertyForm] = useState(EMPTY_PROPERTY_FORM);
   const propertyBaseline = useRef(EMPTY_PROPERTY_FORM);
+  const editorBaseline = useRef<any>(null);
 
   const byClientRequest = useQuery(
     (api as any).queries.walkthroughs.listByClientRequest,
@@ -335,6 +336,7 @@ export function WalkthroughCard({
 
   useEffect(() => {
     if (!walkthrough || walkthrough._id === loadedId) return;
+    editorBaseline.current = walkthrough;
     setForm(formFromWalkthrough(walkthrough));
     propertyBaseline.current = propertyFormFromWalkthrough(walkthrough);
     setPropertyForm(propertyBaseline.current);
@@ -543,7 +545,10 @@ export function WalkthroughCard({
   };
 
   const hasPropertyChanges = linkedProperty && JSON.stringify(propertyForm) !== JSON.stringify(propertyBaseline.current);
-  const payloadFromForm = (current: any) => ({
+  const payloadFromForm = (latest: any) => {
+    // Keep the reviewed revision/context; reactive query updates must not rebase this form.
+    const current = editorBaseline.current?._id === latest._id ? editorBaseline.current : latest;
+    return ({
     userId: user!._id,
     sessionToken,
     walkthroughId: current._id,
@@ -615,6 +620,7 @@ export function WalkthroughCard({
       trashCanCount: optionalNumber(propertyForm.trashCanCount, t("walkthroughs.invalidNumber")),
     } : undefined,
   });
+  };
 
   const validateForm = () => {
     if (form.appointmentStatus === "scheduled" && (!form.scheduledDate || !form.scheduledStartTime)) {
@@ -1126,6 +1132,7 @@ export function WalkthroughCard({
             <Link className="btn-secondary min-h-11 inline-flex items-center" href={`/walkthroughs/${walkthrough._id}`}>{t("workspace.resume")}</Link>
             <button type="button" onClick={() => {
               if(onBuildEstimate) { onBuildEstimate(walkthrough._id); return; }
+              editorBaseline.current = walkthrough;
               setForm(formFromWalkthrough(walkthrough));
               propertyBaseline.current = propertyFormFromWalkthrough(walkthrough);
               setPropertyForm(propertyBaseline.current);
@@ -1133,7 +1140,7 @@ export function WalkthroughCard({
             }} className="btn-secondary min-h-11 w-full text-sm sm:w-auto">
               {t(walkthrough.status === "draft" && walkthrough.appointmentStatus !== "cancelled" ? "walkthroughs.resume" : "walkthroughs.edit")}
             </button>
-            {onBuildEstimate && <button type="button" className="btn-secondary min-h-11" onClick={()=>{setForm(formFromWalkthrough(walkthrough));setEditing(true);}}>{t("workspace.appointment")}</button>}
+            {onBuildEstimate && <button type="button" className="btn-secondary min-h-11" onClick={()=>{editorBaseline.current=walkthrough;setForm(formFromWalkthrough(walkthrough));propertyBaseline.current=propertyFormFromWalkthrough(walkthrough);setPropertyForm(propertyBaseline.current);setEditing(true);}}>{t("workspace.appointment")}</button>}
             {walkthrough.status === "draft" && walkthrough.appointmentStatus !== "cancelled" && (
               <button type="button" onClick={handleComplete} disabled={saving} className="btn-primary flex items-center gap-2 text-sm">
                 <Check className="h-4 w-4" />
