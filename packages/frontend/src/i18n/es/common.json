@@ -6743,6 +6743,7 @@
     "catalogFailed": "No se pudo cargar el catálogo. Puedes agregar servicios personalizados."
   },
   "applicationErrors": {
+    "tourUnavailable": "Este elemento no está disponible en este recorrido.",
     "title": "SCRUB no está disponible temporalmente",
     "help": "Inténtalo de nuevo más tarde."
   }

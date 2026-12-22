@@ -6728,6 +6728,7 @@
     "catalogFailed": "The catalog could not load. You can still add custom extras."
   },
   "applicationErrors": {
+    "tourUnavailable": "This item is not available in this tour.",
     "title": "SCRUB is temporarily unavailable",
     "help": "Please try again later."
   }
