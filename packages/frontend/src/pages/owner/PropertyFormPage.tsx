@@ -1,3 +1,4 @@
+import { salesWorkspacePrefill } from "@/lib/salesWorkspacePrefill";
 import { useState, FormEvent, useEffect, useRef } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../../convex/_generated/api";
@@ -54,6 +55,7 @@ export function PropertyFormPage() {
   const [, setLocation] = useLocation();
   const params = useParams<{ id?: string }>();
   const isEditing = !!params.id;
+  const suggested = salesWorkspacePrefill(isEditing ? "" : window.location.search);
   const requestedClientRelationshipId = isEditing
     ? null
     : new URLSearchParams(window.location.search).get("clientRelationshipId");
@@ -75,15 +77,15 @@ export function PropertyFormPage() {
   const [name, setName] = useState("");
   const [clientRelationshipId, setClientRelationshipId] = useState("");
   const [type, setType] = useState<string>("residential");
-  const [address, setAddress] = useState("");
-  const [contactName, setContactName] = useState("");
+  const [address, setAddress] = useState(suggested.address);
+  const [contactName, setContactName] = useState(suggested.name);
   const [contactPhone, setContactPhone] = useState("");
-  const [contactEmail, setContactEmail] = useState("");
+  const [contactEmail, setContactEmail] = useState(suggested.email);
   const [accessInstructions, setAccessInstructions] = useState("");
   const [amenities, setAmenities] = useState<string[]>([]);
   const [amenityInput, setAmenityInput] = useState("");
   const [beds, setBeds] = useState<number | undefined>(undefined);
-  const [baths, setBaths] = useState<number | undefined>(undefined);
+  const [baths, setBaths] = useState<number | undefined>(suggested.baths);
   const [linenCount, setLinenCount] = useState<number | undefined>(undefined);
   const [towelCount, setTowelCount] = useState<number | undefined>(undefined);
   const [sheetSets, setSheetSets] = useState<number | undefined>(undefined);
@@ -91,7 +93,7 @@ export function PropertyFormPage() {
   const [bedrooms, setBedrooms] = useState<PropertyBedroom[]>([]);
   const [hasStandaloneTub, setHasStandaloneTub] = useState(false);
   const [showerGlassDoorCount, setShowerGlassDoorCount] = useState<number | undefined>(undefined);
-  const [squareFootage, setSquareFootage] = useState<number | undefined>(undefined);
+  const [squareFootage, setSquareFootage] = useState<number | undefined>(suggested.area);
   const [trashCanCount, setTrashCanCount] = useState<number | undefined>(undefined);
   const [restroomCount, setRestroomCount] = useState<number | undefined>(undefined);
   const [maintenanceNotes, setMaintenanceNotes] = useState("");

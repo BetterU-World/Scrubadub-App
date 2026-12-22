@@ -70,7 +70,7 @@ describe("walkthrough reliability", () => {
     });
     expect(await t.mutation(api.mutations.walkthroughs.startFromClientRequest, args)).toBe(id);
     expect(await t.run(ctx => ctx.db.get(id))).toMatchObject({ startedAt: started.startedAt, scopeNotes: "Clean the kitchen" });
-    await t.mutation(api.mutations.walkthroughs.complete, { ...auth, walkthroughId: id });
+    await t.mutation(api.mutations.walkthroughs.complete, { ...auth, walkthroughId: id, expectedRevision: (await t.run(ctx=>ctx.db.get(id)))?.editRevision ?? 0 });
     const completed = await t.run(ctx => ctx.db.get(id));
     expect(completed).toMatchObject({ status: "completed", completedAt: expect.any(Number), startedAt: started.startedAt });
     expect(await t.query(api.queries.walkthroughs.listCalendarWalkthroughs, {
@@ -101,21 +101,21 @@ describe("walkthrough reliability", () => {
       ...auth, companyId: s.companyId, startDate: "2030-01-01", endDate: "2030-01-31",
     });
     const planned = { scheduledDate: "2030-01-10", scheduledStartTime: "09:00", scheduledEndTime: "10:00" };
-    await t.mutation(api.mutations.walkthroughs.update, { ...edit, ...planned, appointmentStatus: "draft" });
+    await t.mutation(api.mutations.walkthroughs.update, { ...edit, expectedRevision: (await t.run(ctx=>ctx.db.get(walkthroughId)))?.editRevision ?? 0, ...planned, appointmentStatus: "draft" });
     expect(await calendar()).toEqual([]);
-    await t.mutation(api.mutations.walkthroughs.update, { ...edit, ...planned, appointmentStatus: "scheduled" });
+    await t.mutation(api.mutations.walkthroughs.update, { ...edit, expectedRevision: (await t.run(ctx=>ctx.db.get(walkthroughId)))?.editRevision ?? 0, ...planned, appointmentStatus: "scheduled" });
     expect(await calendar()).toEqual([expect.objectContaining({ _id: walkthroughId, ...planned })]);
     const rescheduled = { ...planned, scheduledEndTime: "11:00" };
-    await t.mutation(api.mutations.walkthroughs.update, { ...edit, ...rescheduled, appointmentStatus: "scheduled" });
+    await t.mutation(api.mutations.walkthroughs.update, { ...edit, expectedRevision: (await t.run(ctx=>ctx.db.get(walkthroughId)))?.editRevision ?? 0, ...rescheduled, appointmentStatus: "scheduled" });
     expect(await calendar()).toEqual([expect.objectContaining({ _id: walkthroughId, ...rescheduled })]);
     const saved = await t.run(ctx => ctx.db.get(walkthroughId));
     expect(saved?.rescheduledAt).toEqual(expect.any(Number));
-    await t.mutation(api.mutations.walkthroughs.update, { ...edit, ...rescheduled, appointmentStatus: "cancelled" });
+    await t.mutation(api.mutations.walkthroughs.update, { ...edit, expectedRevision: (await t.run(ctx=>ctx.db.get(walkthroughId)))?.editRevision ?? 0, ...rescheduled, appointmentStatus: "cancelled" });
     expect(await calendar()).toEqual([]);
-    await expect(t.mutation(api.mutations.walkthroughs.complete, { ...auth, walkthroughId })).rejects.toThrow("cannot be completed");
+    await expect(t.mutation(api.mutations.walkthroughs.complete, { ...auth, walkthroughId, expectedRevision: (await t.run(ctx=>ctx.db.get(walkthroughId)))?.editRevision ?? 0 })).rejects.toThrow("cannot be completed");
     await expect(t.mutation(api.mutations.walkthroughs.startFromClientRequest, { ...auth, clientRequestId: s.requestId })).rejects.toThrow("completed or cancelled");
-    await t.mutation(api.mutations.walkthroughs.update, { ...edit, ...planned, appointmentStatus: "scheduled" });
-    await t.mutation(api.mutations.walkthroughs.complete, { ...auth, walkthroughId });
+    await t.mutation(api.mutations.walkthroughs.update, { ...edit, expectedRevision: (await t.run(ctx=>ctx.db.get(walkthroughId)))?.editRevision ?? 0, ...planned, appointmentStatus: "scheduled" });
+    await t.mutation(api.mutations.walkthroughs.complete, { ...auth, walkthroughId, expectedRevision: (await t.run(ctx=>ctx.db.get(walkthroughId)))?.editRevision ?? 0 });
     expect(await calendar()).toEqual([expect.objectContaining({ _id: walkthroughId, ...planned, appointmentStatus: "completed" })]);
   });
 
@@ -186,7 +186,7 @@ describe("walkthrough reliability", () => {
       scheduledDate: "2030-01-10", scheduledStartTime: "09:00",
     });
     await t.mutation(api.mutations.walkthroughs.update, {
-      userId: s.ownerId, sessionToken: s.sessionToken, walkthroughId,
+      userId: s.ownerId, sessionToken: s.sessionToken, walkthroughId, expectedRevision: (await t.run(ctx=>ctx.db.get(walkthroughId)))?.editRevision ?? 0,
       clientRequestId: s.requestId, propertyId: s.propertyId,
       title: "Updated walkthrough", walkthroughType: "residential",
       scheduledDate: "2030-01-11", scheduledStartTime: "10:00",
@@ -233,7 +233,7 @@ describe("walkthrough reliability", () => {
       scheduledDate: "2030-01-10", scheduledStartTime: "09:00",
     });
     await t.mutation(api.mutations.walkthroughs.complete, {
-      userId: s.ownerId, sessionToken: s.sessionToken, walkthroughId,
+      userId: s.ownerId, sessionToken: s.sessionToken, walkthroughId, expectedRevision: (await t.run(ctx=>ctx.db.get(walkthroughId)))?.editRevision ?? 0,
     });
     const proposalArgs = { userId: s.ownerId, sessionToken: s.sessionToken, clientRequestId: s.requestId };
     expect(await t.query(api.queries.proposals.getProposalByClientRequest, proposalArgs)).toBeNull();
@@ -241,7 +241,7 @@ describe("walkthrough reliability", () => {
     const proposalId = await t.mutation(api.mutations.proposals.createProposalFromLead, proposalArgs);
     expect(await t.mutation(api.mutations.proposals.createProposalFromLead, proposalArgs)).toBe(proposalId);
     await t.mutation(api.mutations.walkthroughs.archive, {
-      userId: s.ownerId, sessionToken: s.sessionToken, walkthroughId,
+      userId: s.ownerId, sessionToken: s.sessionToken, walkthroughId, expectedRevision: (await t.run(ctx=>ctx.db.get(walkthroughId)))?.editRevision ?? 0,
     });
     const anotherWalkthroughId = await t.mutation(api.mutations.walkthroughs.createFromClientRequest, {
       userId: s.ownerId, sessionToken: s.sessionToken, clientRequestId: s.requestId,

@@ -1,3 +1,4 @@
+import { salesWorkspacePrefill } from "@/lib/salesWorkspacePrefill";
 import { useFeedbackState } from "@/components/ui/FeedbackProvider";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
@@ -57,7 +58,7 @@ export function ClientRelationshipListPage() {
   const createRelationship = useMutation((api as any).mutations.clientRelationships.create);
 
   const [showCreate, setShowCreate] = useState(invoiceParams.get("new") === "1");
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [form, setForm] = useState(() => { const suggested=salesWorkspacePrefill(invoiceParams.toString()); return invoiceParams.get("new")==="1" ? {...EMPTY_FORM,displayName:suggested.name,primaryContactName:suggested.name,email:suggested.email} : EMPTY_FORM; });
   const prefilledPropertyId = useRef<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useFeedbackState<{ message: string; type: "success" | "error" }>();

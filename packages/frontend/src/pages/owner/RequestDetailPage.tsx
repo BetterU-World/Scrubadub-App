@@ -965,7 +965,7 @@ export function RequestDetailPage() {
       <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         {quickEstimateAllowed && canStartProposal && <button type="button" className="btn-secondary min-h-11"
           onClick={() => setEstimateEntry({ requestId: request._id })}>
-          {t("quickEstimate.openEstimate")}
+          {t("workspace.resume")}
         </button>}
         {(proposal || canStartProposal) && <RequestProposalAction exists={Boolean(proposal)} creating={creatingProposal}
           onClick={() => void handleCreateProposal()} />}

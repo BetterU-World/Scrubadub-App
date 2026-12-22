@@ -1,3 +1,4 @@
+import { EstimatingWorkspace } from "@/components/owner/EstimatingWorkspace";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { useMutation, useQuery } from "convex/react";
@@ -18,7 +19,9 @@ import type { EstimateAuth } from "@/components/owner/SmartEstimateBuilder";
 type SaveArgs = FunctionArgs<typeof api.mutations.smartEstimates.saveQuick>;
 type Saved = FunctionReturnType<typeof api.mutations.smartEstimates.saveQuick>;
 
-export function QuickEstimatePage() {
+export function QuickEstimatePage() { return <EstimatingWorkspace />; }
+
+function LegacyQuickEstimatePage() {
   const { user, sessionToken } = useAuth();
   const { restricted } = useWorkspaceRestriction();
   const { t } = useTranslation();
