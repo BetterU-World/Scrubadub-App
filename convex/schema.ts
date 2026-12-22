@@ -39,6 +39,8 @@ import { calendarClassification, calendarEventMetadata } from "./lib/calendarCla
 import { bedroomsValidator } from "./lib/propertyBedrooms";
 import { proposalIssueContentValidator, proposalPresentationValidator } from "./lib/proposalIssueContent";
 import { estimateBaseValidator, estimateOverrideValidator } from "./lib/smartEstimatePricing";
+import { serviceContext } from "./lib/estimatingWorkspaceModel";
+import { serviceType } from "./lib/walkthroughTypes";
 import { privateDraftFields } from "./lib/estimateDraftModel";
 import { proposalAddOnLineValidator } from "./lib/proposalAddOnLineItems";
 import { serviceAgreementIssueContentValidator } from "./lib/serviceAgreementIssuedContent";
@@ -1763,6 +1765,8 @@ export default defineSchema({
     companyId: v.id("companies"),
     clientRequestId: v.optional(v.id("clientRequests")),
     ...privateDraftFields,
+    serviceContext: v.optional(serviceContext),
+    clientRelationshipId: v.optional(v.id("clientRelationships")),
     walkthroughId: v.optional(v.id("walkthroughs")),
     propertyId: v.optional(v.id("properties")),
     draftRevision: v.number(),
@@ -1771,7 +1775,8 @@ export default defineSchema({
     override: v.optional(estimateOverrideValidator),
   }).index("by_companyId_clientRequestId", ["companyId", "clientRequestId"])
     .index("by_companyId_archivedAt_updatedAt", ["companyId", "archivedAt", "updatedAt"])
-    .index("by_companyId_creationReceipt", ["companyId", "creationReceipt"]),
+    .index("by_companyId_creationReceipt", ["companyId", "creationReceipt"])
+    .index("by_companyId_walkthroughId", ["companyId", "walkthroughId"]),
 
   smartEstimateRevisions: defineTable({
     companyId: v.id("companies"),
@@ -1785,6 +1790,7 @@ export default defineSchema({
     profileRevisionRef: v.optional(v.string()),
     profileRevisionId: v.optional(v.id("smartPricingProfileRevisions")),
     proposalId: v.optional(v.id("proposals")),
+    serviceContext: v.optional(serviceContext),
     addOnSnapshot: v.array(proposalAddOnLineValidator),
     engineVersion: v.number(),
     recommendedBaseCents: v.number(),
@@ -1905,6 +1911,11 @@ export default defineSchema({
     .index("by_document_request", ["documentKind", "documentId", "requestKey"]),
 
   walkthroughs: defineTable({
+    editRevision: v.optional(v.number()),
+    creationReceipt: v.optional(v.string()),
+    lastOperationReceipt: v.optional(v.string()),
+    associationReceipt: v.optional(v.string()),
+    archivedFromStatus: v.optional(v.union(v.literal("draft"), v.literal("completed"), v.literal("proposal_created"))),
     companyId: v.id("companies"),
     clientRelationshipId: v.optional(v.id("clientRelationships")),
     clientRequestId: v.optional(v.id("clientRequests")),
@@ -1912,15 +1923,7 @@ export default defineSchema({
     commercialAccountId: v.optional(v.id("commercialAccounts")),
     proposalId: v.optional(v.id("proposals")),
     title: v.string(),
-    walkthroughType: v.union(
-      v.literal("commercial"),
-      v.literal("residential"),
-      v.literal("str"),
-      v.literal("move_in_out"),
-      v.literal("post_construction"),
-      v.literal("inspection"),
-      v.literal("custom"),
-    ),
+    walkthroughType: serviceType,
     status: v.union(
       v.literal("draft"),
       v.literal("completed"),
@@ -2017,7 +2020,9 @@ export default defineSchema({
     .index("by_companyId_clientRequestId_status", ["companyId", "clientRequestId", "status"])
     .index("by_property", ["propertyId"])
     .index("by_commercialAccount", ["commercialAccountId"])
-    .index("by_proposal", ["proposalId"]),
+    .index("by_proposal", ["proposalId"])
+    .index("by_companyId_creationReceipt", ["companyId", "creationReceipt"])
+    .index("by_companyId_updatedAt", ["companyId", "updatedAt"]),
 
   documentTemplates: defineTable({
     companyId: v.id("companies"),

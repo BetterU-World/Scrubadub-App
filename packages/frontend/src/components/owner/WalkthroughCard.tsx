@@ -1,3 +1,4 @@
+import { Link } from "wouter";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../../convex/_generated/api";
@@ -28,10 +29,7 @@ const TYPES = [
   "custom",
 ] as const;
 
-const LINKED_PROPERTY_INTELLIGENCE_KEYS = new Set([
-  "bedCount", "amenities", "accessInstructions", "pillowCount", "sheetSets",
-  "towelCount", "restroomCount", "trashCanCount",
-]);
+import { linkedPropertyIntelligenceKeys as LINKED_PROPERTY_INTELLIGENCE_KEYS } from "./WalkthroughIntelligenceFields";
 
 const EMPTY_PROPERTY_FORM = {
   address: "", squareFootage: "", beds: "", baths: "", amenities: [] as string[],
@@ -349,7 +347,7 @@ export function WalkthroughCard({
     if (walkthrough?._id === openAfterStartId && loadedId !== openAfterStartId) return;
     setOpenAfterStartId(null);
     if (walkthrough?._id === openAfterStartId && walkthrough.status === "draft" &&
-        walkthrough.appointmentStatus !== "cancelled") setEditing(true);
+        walkthrough.appointmentStatus !== "cancelled") { if (onBuildEstimate) onBuildEstimate(walkthrough._id); else setEditing(true); }
   }, [loadedId, openAfterStartId, walkthrough, walkthroughs]);
 
   useEffect(() => {
@@ -549,6 +547,7 @@ export function WalkthroughCard({
     userId: user!._id,
     sessionToken,
     walkthroughId: current._id,
+    expectedRevision: current.editRevision ?? 0,
     clientRequestId: current.clientRequestId,
     propertyId: current.propertyId,
     commercialAccountId: current.commercialAccountId,
@@ -596,6 +595,12 @@ export function WalkthroughCard({
       caption: photo.caption || undefined,
       uploadedAt: Date.now(),
     })),
+    expectedPropertyFacts: hasPropertyChanges ? {
+      address: current.property.address, amenities: current.property.amenities ?? [],
+      squareFootage: current.property.squareFootage, beds: current.property.beds, baths: current.property.baths,
+      accessInstructions: current.property.accessInstructions, pillowCount: current.property.pillowCount,
+      sheetSets: current.property.sheetSets, towelCount: current.property.towelCount, restroomCount: current.property.restroomCount, trashCanCount: current.property.trashCanCount,
+    } : undefined,
     linkedPropertyFacts: hasPropertyChanges ? {
       address: propertyForm.address,
       squareFootage: optionalNumber(propertyForm.squareFootage, t("walkthroughs.invalidNumber")),
@@ -687,7 +692,7 @@ export function WalkthroughCard({
     if (!walkthrough || !user) return;
     setSaving(true);
     try {
-      await completeWalkthrough({ userId: user._id, sessionToken, walkthroughId: walkthrough._id });
+      await completeWalkthrough({ userId: user._id, sessionToken, walkthroughId: walkthrough._id, expectedRevision: walkthrough.editRevision ?? 0 });
       showToast(t("walkthroughs.completed"), "success");
     } catch (err: any) {
       showToast(displayError(err, t("walkthroughs.actionFailed")), "error");
@@ -700,7 +705,7 @@ export function WalkthroughCard({
     if (!walkthrough || !user) return;
     setSaving(true);
     try {
-      await archiveWalkthrough({ userId: user._id, sessionToken, walkthroughId: walkthrough._id });
+      await archiveWalkthrough({ userId: user._id, sessionToken, walkthroughId: walkthrough._id, expectedRevision: walkthrough.editRevision ?? 0 });
       showToast(t("walkthroughs.archived"), "success");
     } catch (err: any) {
       showToast(displayError(err, t("walkthroughs.actionFailed")), "error");
@@ -767,6 +772,7 @@ export function WalkthroughCard({
           ) : (
             <SchedulingFields form={form} setForm={setForm} managers={walkthroughAssignees ?? []} currentUserId={user?._id} t={t} showStatus />
           )}
+          <div className={onBuildEstimate ? "hidden" : "contents"}>
           {linkedProperty && (
             <div className="space-y-3 rounded-md border border-primary-200 bg-primary-50/30 p-3">
               <div>
@@ -1016,6 +1022,7 @@ export function WalkthroughCard({
             </label>
           </div>
 
+          </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={handleSave} disabled={saving} className="btn-primary flex items-center gap-2 text-sm">
               <Save className="h-4 w-4" />
@@ -1116,7 +1123,9 @@ export function WalkthroughCard({
             <p className="text-sm text-gray-600">{t("walkthroughs.completedRequestHelp")}</p>
           )}
           <div className="flex flex-wrap gap-2">
+            <Link className="btn-secondary min-h-11 inline-flex items-center" href={`/walkthroughs/${walkthrough._id}`}>{t("workspace.resume")}</Link>
             <button type="button" onClick={() => {
+              if(onBuildEstimate) { onBuildEstimate(walkthrough._id); return; }
               setForm(formFromWalkthrough(walkthrough));
               propertyBaseline.current = propertyFormFromWalkthrough(walkthrough);
               setPropertyForm(propertyBaseline.current);
@@ -1124,6 +1133,7 @@ export function WalkthroughCard({
             }} className="btn-secondary min-h-11 w-full text-sm sm:w-auto">
               {t(walkthrough.status === "draft" && walkthrough.appointmentStatus !== "cancelled" ? "walkthroughs.resume" : "walkthroughs.edit")}
             </button>
+            {onBuildEstimate && <button type="button" className="btn-secondary min-h-11" onClick={()=>{setForm(formFromWalkthrough(walkthrough));setEditing(true);}}>{t("workspace.appointment")}</button>}
             {walkthrough.status === "draft" && walkthrough.appointmentStatus !== "cancelled" && (
               <button type="button" onClick={handleComplete} disabled={saving} className="btn-primary flex items-center gap-2 text-sm">
                 <Check className="h-4 w-4" />

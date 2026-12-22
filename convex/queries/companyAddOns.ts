@@ -1,9 +1,10 @@
 import { restrictedOperations } from "../lib/subscriptionOperations";
+import { companyAddOnSelectionVersion } from "../lib/companyAddOnSelection";
 import { query } from "../_generated/server";
 import { v } from "convex/values";
 import { canManageBusinessConfiguration } from "../lib/auth";
 import { COMPANY_ADD_ON_PRESETS } from "../lib/companyAddOnPresets";
-import { requireOwnerManagerSession } from "../lib/sessionAuth";
+import { requireOwnerManagerSession, requireOwnerOrManagerCapability } from "../lib/sessionAuth";
 import { listPublicCompanyAddOns, publicCompanyAddOnValidator } from "../lib/publicCompanyAddOns";
 import { isMiniSitePublished } from "../lib/miniSiteSeo";
 import { miniSiteSectionEnabled } from "../lib/miniSiteSections";
@@ -51,4 +52,16 @@ export const listPublic = query({
     }
     return companyId && !await restrictedOperations(ctx, companyId) ? await listPublicCompanyAddOns(ctx, companyId) : [];
   },
+});
+
+// Sales projection deliberately excludes configuration/internal metadata.
+export const forSales = query({
+ args: { userId: v.id("users"), sessionToken: v.string() },
+ returns: v.array(v.object({ _id: v.id("companyAddOns"), name: v.string(), pricingMethod: v.union(v.literal("flat"),v.literal("starting_at"),v.literal("per_unit")), priceCents:v.number(), unitLabel:v.optional(v.string()), selectionVersion:v.string() })),
+ handler: async (ctx,args) => {
+  const user=await requireOwnerOrManagerCapability(ctx,args.sessionToken,args.userId,"canManageSalesAndCommercial");
+  if(await restrictedOperations(ctx,user.companyId)) return [];
+  const items=await ctx.db.query("companyAddOns").withIndex("by_companyId_active_displayOrder",q=>q.eq("companyId",user.companyId).eq("isActive",true)).take(100);
+  return items.filter(x=>x.archivedAt===undefined).map(x=>({_id:x._id,name:x.name,pricingMethod:x.pricingMethod,priceCents:x.priceCents,unitLabel:x.unitLabel,selectionVersion:companyAddOnSelectionVersion(x)}));
+ }
 });

@@ -1,3 +1,4 @@
+import { WalkthroughWorkspacePage } from "@/components/owner/WalkthroughWorkspacePage";
 import { PropertyStandardsPage } from "@/pages/owner/PropertyStandardsPage";
 import { ChecklistLibraryPage } from "@/pages/owner/ChecklistLibraryPage";
 import { PublicReviewPage } from "@/pages/public/PublicReviewPage";
@@ -446,7 +447,7 @@ function StaffAuthApp() {
                 <Route path="/financials" component={FinancialOverviewPage} />
                 <Route path="/partners" component={PartnersPage} />
                 <Route path="/requests/pipeline" component={PipelinePage} />
-                <Route path="/estimates/quick" component={QuickEstimatePage} />
+                <Route path="/walkthroughs/start" component={WalkthroughWorkspacePage} /><Route path="/walkthroughs/:walkthroughId" component={WalkthroughWorkspacePage} /><Route path="/estimates/quick" component={QuickEstimatePage} />
                 <Route path="/estimates/saved/:estimateId" component={SavedEstimatesPage} />
                 <Route path="/estimates/saved" component={SavedEstimatesPage} />
                 <Route path="/requests/:id" component={RequestDetailPage} />
@@ -521,6 +522,8 @@ function StaffAuthApp() {
                 {(user?.canCreateJobs || user?.canManageSchedule || user?.canManageClients) && <Route path="/properties/:id" component={PropertyDetailPage} />}
                 {user?.canManageClients && <Route path="/clients" component={ClientRelationshipListPage} />}
                 {user?.canManageSalesAndCommercial && <Route path="/requests/pipeline" component={PipelinePage} />}
+                {user?.canManageSalesAndCommercial && <Route path="/walkthroughs/start" component={WalkthroughWorkspacePage} />}
+                {user?.canManageSalesAndCommercial && <Route path="/walkthroughs/:walkthroughId" component={WalkthroughWorkspacePage} />}
                 {user?.canManageSalesAndCommercial && <Route path="/estimates/quick" component={QuickEstimatePage} />}
                 {user?.canManageSalesAndCommercial && <Route path="/estimates/saved/:estimateId" component={SavedEstimatesPage} />}
                 {user?.canManageSalesAndCommercial && <Route path="/estimates/saved" component={SavedEstimatesPage} />}

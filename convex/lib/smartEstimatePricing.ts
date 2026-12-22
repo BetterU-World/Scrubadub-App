@@ -26,6 +26,12 @@ export const estimateOverrideValidator = v.object({
 
 export class MissingEstimateInput extends Error {}
 
+/** Visit duration is per cleaner; the result alone is the canonical labor input. */
+export function laborMinutesFromVisit(cleaners: number, visitMinutes: number) {
+  if (!Number.isSafeInteger(cleaners) || cleaners < 1 || !Number.isSafeInteger(visitMinutes) || visitMinutes < 0 || !Number.isSafeInteger(cleaners * visitMinutes) || cleaners * visitMinutes > 1e9) throw Error("Invalid labor plan");
+  return cleaners * visitMinutes;
+}
+
 function checkedCents(value: number) {
   if (!Number.isSafeInteger(value) || value < 0 || value > MAX_PROPOSAL_TOTAL_CENTS) {
     throw new Error("Estimate prices must be non-negative whole cents within the proposal limit");
