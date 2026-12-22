@@ -308,7 +308,7 @@ function StaffAuthApp() {
     "/invite", "/subscribe", "/billing", "/properties", "/employees",
     "/client",
     "/jobs", "/calendar", "/red-flags", "/performance", "/analytics", "/financials",
-    "/partners", "/requests", "/estimates", "/clients", "/commercial-accounts", "/commercial-invoices", "/invoices", "/feedback", "/cleaner-leads", "/audit-log", "/notifications", "/manuals", "/proposal",
+    "/partners", "/requests", "/estimates", "/walkthroughs", "/clients", "/commercial-accounts", "/commercial-invoices", "/invoices", "/feedback", "/cleaner-leads", "/audit-log", "/notifications", "/manuals", "/proposal",
     "/admin", "/site", "/affiliate", "/availability", "/owner", "/settings", "/payments", "/internal",
     "/terms", "/privacy", "/contact", "/get-started", "/setup", "/assessment", "/giveaway",
     "/inventory-templates",

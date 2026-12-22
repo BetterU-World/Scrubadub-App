@@ -10,6 +10,8 @@ Focused verification: the guard rejected the original borrowed-installation layo
 
 This follows [Convex's external-package guidance](https://docs.convex.dev/functions/bundling#external-packages): native packages are installed on the server at the locally installed version. [Sharp's installation guidance](https://sharp.pixelplumbing.com/install/) explains platform-specific optional binaries. The full lockfile was retained; no foreign-platform binary was copied from Windows into a deployment bundle.
 
+The subsequent lean authenticated check exposed one frontend-only defect: the global public-site classifier did not reserve `/walkthroughs`, so standalone start/resume paths never reached their existing staff routes. The fix adds that single reserved prefix. Owner and delegated-sales-manager start/resume app-shell regressions plus the workspace tests passed (55 tests). No backend function changed and no second backend deployment is required; the PR summary records deployed backend revision, final frontend head, final-head CI and the four lean outcomes.
+
 ## Review status and boundaries
 
 Implemented on `codex/sales-experience-v2-phase02a`, isolated from the founder checkout, based on freshly fetched main `62bce24bde70c6e2e4c4a50116310a59fd1c740e` (Phase 01B merged). This is a **draft implementation for founder review and authenticated QA authorization**. It is not a production release or a claim that the full Phase 02 sprint is complete.
