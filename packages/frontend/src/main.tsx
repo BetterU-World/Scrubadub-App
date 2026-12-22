@@ -6,12 +6,11 @@ import { Analytics } from "@vercel/analytics/react";
 
 import App from "./App";
 import "./index.css";
-import "./i18n";
+import i18n from "./i18n";
 import { FeedbackProvider } from "./components/ui/FeedbackProvider";
 import { DemoApp } from "./demo/DemoApp";
 import { shouldRenderDemoApp } from "./demo/demoRoute";
 import { ShowcaseEntryPage } from "./pages/demo/ShowcaseEntryPage";
-import { EnvironmentBanner } from "./components/shared/EnvironmentBanner";
 import { ErrorBoundary } from "./components/shared/ErrorBoundary";
 import { StaffSessionRecovery } from "./components/shared/StaffSessionRecovery";
 import { resolvePublicDiscoveryRoute } from "./marketing/publicDiscoveryRoutes";
@@ -68,17 +67,12 @@ if (discoveryRoute) {
   const convexUrl = import.meta.env.VITE_CONVEX_URL;
   if (!convexUrl) {
     removePublicSnapshot();
-    document.getElementById("root")!.innerHTML =
-      '<div style="font-family:system-ui;padding:2rem">' +
-      "<h1>Missing VITE_CONVEX_URL</h1>" +
-      "<p>Run <code>npx convex dev</code> from the repo root to generate " +
-      "<code>.env.local</code>, then restart Vite.</p></div>";
+    ReactDOM.createRoot(document.getElementById("root")!).render(<main><h1>{i18n.t("applicationErrors.title")}</h1><p>{i18n.t("applicationErrors.help")}</p></main>);
   } else {
     const convex = new ConvexReactClient(convexUrl);
 
     ReactDOM.createRoot(document.getElementById("root")!).render(
       <React.StrictMode>
-        <EnvironmentBanner />
         <ConvexProvider client={convex}>
           <FeedbackProvider>
             <ErrorBoundary>

@@ -202,25 +202,6 @@ function StaffAuthApp() {
   const restrictedWorkspace = evaluation?.enforced === true && evaluation.allowsOperations !== true;
   const canBrowseRetained = accessOk || evaluation?.enforced === true;
 
-  // --- Determine which guard branch we hit ---
-  let redirectBranch = "app";
-  if (isLoading) {
-    redirectBranch = "auth-loading";
-  } else if (!isAuthenticated) {
-    redirectBranch = "no-auth->/login";
-  } else if (!subSettled) {
-    redirectBranch = "sub-loading";
-  } else if (isOwner && !accessOk) {
-    redirectBranch = "no-access->/subscribe";
-  }
-
-  // --- DEV banner (enable: localStorage.setItem("DEBUG_AUTH_BANNER","1"); location.reload();) ---
-  const devBanner = import.meta.env.DEV && localStorage.getItem("DEBUG_AUTH_BANNER") === "1" ? (
-    <div style={{position:"fixed",bottom:0,left:0,right:0,padding:"4px 8px",background:"rgba(0,0,0,0.9)",color:"#0f0",fontSize:10,fontFamily:"monospace",zIndex:99999,whiteSpace:"nowrap",overflow:"auto"}}>
-      {`path=${pathname} | session=${sessionToken ? "yes" : "no"} | authLoading=${isLoading} | verified=${isAuthenticated} | email=${user?.email ?? "-"} | devBypass=${devBypass} | companyBypassed=${companyBypassed} | subActive=${isSubActive} | accessOk=${accessOk} | branch=${redirectBranch}`}
-    </div>
-  ) : null;
-
   // --- PUBLIC ROUTES: bypass all auth guards, no layout ---
   if (pathname === "/giveaway" || pathname === "/giveaway/") return <><Analytics /><ErrorBoundary><GiveawayPage /></ErrorBoundary></>;
 
@@ -336,7 +317,7 @@ function StaffAuthApp() {
 
   // --- GUARD 1: Auth still loading - show spinner, NEVER redirect ---
   if (isLoading) {
-    return <><Analytics />{devBanner}<PageLoader /></>;
+    return <><Analytics /><PageLoader /></>;
   }
 
   // --- GUARD 2: Definitely not authenticated - show login routes ---
@@ -346,7 +327,7 @@ function StaffAuthApp() {
         <Analytics />
         <ErrorBoundary>
           <OfflineIndicator />
-          {devBanner}
+
           <Switch>
           <Route path="/"><LandingPage /></Route>
           <Route path="/login" component={LoginPage} />
@@ -387,7 +368,7 @@ function StaffAuthApp() {
 
   // --- GUARD 3: Authenticated but subscription data still loading ---
   if (!subSettled) {
-    return <><Analytics />{devBanner}<PageLoader /></>;
+    return <><Analytics /><PageLoader /></>;
   }
 
   // --- GUARD 4: Fully resolved - render app with access control ---
@@ -395,7 +376,7 @@ function StaffAuthApp() {
     <ErrorBoundary recoverStaffSession>
       <WorkspaceRestrictionProvider value={{ restricted: restrictedWorkspace, refreshKey: subscriptionRefreshKey }}>
       <OfflineIndicator />
-      {devBanner}
+
       <AppLayout subscriptionGuidance={isOwner ? subscription?.ownerGuidance : null}>
         {isOwner && accessOk && <OwnerOnboardingEntry key={user?._id} />}
         {restrictedWorkspace && blocksRestrictedRoute(pathname) ? <RestrictedOperationPage /> : <Switch>

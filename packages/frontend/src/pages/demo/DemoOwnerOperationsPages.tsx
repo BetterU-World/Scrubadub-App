@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import {
@@ -991,6 +992,7 @@ export function DemoOwnerDetailPage({
   presentation: boolean;
   currentPath: string;
 }) {
+  const { t } = useTranslation();
   const [detailTab, setDetailTab] = useState<
     "overview" | "inventory" | "history"
   >("overview");
@@ -1009,7 +1011,7 @@ export function DemoOwnerDetailPage({
       <DemoShell presentation={presentation} currentPath={currentPath}>
         <Frame
           title="Showcase record not found"
-          description="This record is not part of the BrightSide fixture story."
+          description={t("applicationErrors.tourUnavailable")}
         >
           <DetailLink href="/" presentation={presentation}>
             Return to Owner home
