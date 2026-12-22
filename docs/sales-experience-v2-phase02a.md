@@ -1,5 +1,15 @@
 # Sales Experience V2 — Phase 02A implementation
 
+## Focused Sharp deployment correction
+
+The first QA push failed before activation because this isolated worktree borrowed the parent checkout's `node_modules`. Convex 1.31.7's external-package resolver only registers packages under the project-local `node_modules`; it therefore bundled Sharp's JavaScript loader instead of declaring a server-installed native dependency. Windows could load the parent-installed Sharp, but that bundle could not load a Linux ARM64 binding. Sharp 0.35.5, its default import, `externalPackages: ["sharp"]`, and the lockfile's Linux ARM64 Sharp/libvips optional packages were already correct.
+
+Correction: install the unchanged lockfile with `npm ci --include=optional` inside the worktree. A small `check:convex-native` preflight now guards the standard backend build/dev scripts against a missing project-local Sharp installation or a lockfile version mismatch. No dependency version, image validation, permission, runtime variable or image-processing implementation changed. Direct CLI invocations must also run this preflight.
+
+Focused verification: the guard rejected the original borrowed-installation layout, then passed after the local install. Convex's actual `--debug-bundle-path` build explicitly skipped pushing and produced `nodeDependencies: [{name: "sharp", version: "0.35.5"}]`, retained the bare Sharp import and excluded its bundled loader. A real Windows-native module-load/encode check and all six existing image normalization tests passed. Final-head CI and the single controlled QA attempt are recorded in the PR verification summary; local checks do not claim Linux ARM64 runtime execution.
+
+This follows [Convex's external-package guidance](https://docs.convex.dev/functions/bundling#external-packages): native packages are installed on the server at the locally installed version. [Sharp's installation guidance](https://sharp.pixelplumbing.com/install/) explains platform-specific optional binaries. The full lockfile was retained; no foreign-platform binary was copied from Windows into a deployment bundle.
+
 ## Review status and boundaries
 
 Implemented on `codex/sales-experience-v2-phase02a`, isolated from the founder checkout, based on freshly fetched main `62bce24bde70c6e2e4c4a50116310a59fd1c740e` (Phase 01B merged). This is a **draft implementation for founder review and authenticated QA authorization**. It is not a production release or a claim that the full Phase 02 sprint is complete.
