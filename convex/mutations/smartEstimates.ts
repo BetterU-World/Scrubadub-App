@@ -768,6 +768,12 @@ async function persistWork(
     throw Error("Open active sales work");
   if (!args.estimate && !args.observations && !args.attach)
     throw Error("No work to save");
+  // Supplying a request selector must never implicitly reparent private work.
+  // A private walkthrough can join request-bound work through explicit attach;
+  // a private estimate must use associateWork first so its identity is linked too.
+  if (rows.request && ((rows.estimate && rows.estimate.clientRequestId !== rows.request._id) ||
+    (rows.walkthrough && rows.walkthrough.clientRequestId !== rows.request._id && !args.attach)))
+    throw Error("Associate saved work with the request explicitly before attachment");
   if (args.attach && (!rows.estimate || !rows.walkthrough))
     throw Error("Select saved estimate and walkthrough");
   if (

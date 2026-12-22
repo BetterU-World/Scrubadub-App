@@ -209,6 +209,57 @@ function op(
   };
 }
 describe("connected estimating workspace", () => {
+  it("rejects implicit request reparenting and safely attaches after explicit association", async () => {
+    const s = await setup();
+    const e = await s.t.mutation(work.saveWork, { ...op(s), estimate });
+    const w = await s.t.mutation(work.saveWork, {
+      ...op(s, {}, "separate_walk_001"),
+      observations,
+    });
+    const boundWalk = await s.t.mutation(work.associateWork, {
+      ...op(s, w, "bind_walk_request_001"),
+      target: newTarget,
+    });
+    const before = await counts(s);
+    await expect(
+      s.t.mutation(work.saveWork, {
+        ...op(s, e, "implicit_request_001"),
+        requestId: boundWalk.requestId,
+        estimate,
+      }),
+    ).rejects.toThrow("explicitly");
+    await expect(
+      s.t.mutation(work.saveWork, {
+        ...op(s, e, "implicit_request_002"),
+        walkthroughId: w.walkthroughId,
+        expectedWalkthroughRevision: boundWalk.walkthroughRevision,
+        attach: true,
+      }),
+    ).rejects.toThrow("explicitly");
+    expect(await counts(s)).toEqual(before);
+    const boundEstimate = await s.t.mutation(work.associateWork, {
+      ...op(s, e, "bind_est_request_001"),
+      target: { kind: "existing", requestId: boundWalk.requestId! },
+    });
+    const attached = await s.t.mutation(work.saveWork, {
+      ...op(s, boundEstimate, "attach_bound_pair_001"),
+      walkthroughId: w.walkthroughId,
+      expectedWalkthroughRevision: boundWalk.walkthroughRevision,
+      attach: true,
+    });
+    const reloaded = await s.t.query(work.getWork, {
+      ...s.owner,
+      estimateId: e.estimateId,
+    });
+    expect(reloaded).toMatchObject({
+      estimateId: e.estimateId,
+      walkthroughId: w.walkthroughId,
+      requestId: boundWalk.requestId,
+      attachmentRequired: false,
+    });
+    expect(attached.status).toBe("saved");
+    expect(await counts(s)).toEqual(before);
+  });
   it("serializes concurrent creation to one estimate/walkthrough pair", async () => {
     const s = await setup(),
       args = { ...op(s), estimate, observations };
