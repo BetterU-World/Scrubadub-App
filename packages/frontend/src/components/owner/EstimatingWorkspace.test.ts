@@ -33,6 +33,7 @@ vi.mock("wouter", () => ({
   useLocation: () => ["/estimates/quick", vi.fn()],
 }));
 vi.mock("convex/react", () => ({
+  useAction: () => vi.fn(async () => null),
   usePaginatedQuery: () => ({
     results: [],
     status: "Exhausted",
