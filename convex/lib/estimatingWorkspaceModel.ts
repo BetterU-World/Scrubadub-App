@@ -1,3 +1,4 @@
+import { privatePhoto } from "./walkthroughMediaModel";
 import { estimateAddOnSelection } from "./estimateAddOns";
 import { v, type Infer } from "convex/values";
 import {
@@ -52,6 +53,7 @@ export const workEstimate = v.object({
   clientRelationshipId: v.optional(v.id("clientRelationships")),
 });
 export const observation = v.object({
+  privatePhotos: v.optional(v.array(privatePhoto)),
   walkthroughType: v.optional(serviceType),
   contactName: v.optional(v.string()),
   contactEmail: v.optional(v.string()),
@@ -132,6 +134,7 @@ export function meaningfulObservation(value: Observations) {
     value.rooms?.some(
       (r) => r.name.trim() || r.notes?.trim() || r.condition?.trim(),
     ) ||
+    !!value.privatePhotos?.length ||
     value.photos?.some((p) => p.url.trim()) ||
     (value.estimatedHours ?? 0) > 0 ||
     (value.recommendedCleanerCount ?? 0) > 0 ||
@@ -185,6 +188,9 @@ export function cleanObservations(
     )
       throw Error("Invalid room");
   }
+  if ((value.privatePhotos?.length ?? 0) > 30 ||
+      value.privatePhotos?.some(p => (p.caption?.length ?? 0) > 1000 || (p.area?.length ?? 0) > 120))
+    throw Error("Invalid photo descriptions");
   for (const photo of value.photos ?? []) {
     // Keep historical references editable without endorsing their URL scheme.
     // The UI only links new HTTPS references, never executes stored strings.
