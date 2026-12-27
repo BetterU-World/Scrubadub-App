@@ -6731,5 +6731,26 @@
     "tourUnavailable": "This item is not available in this tour.",
     "title": "SCRUB is temporarily unavailable",
     "help": "Please try again later."
-  }
+  },
+  "walkthroughPhotos": {
+  "title": "Photos",
+  "help": "Photos stay private to your sales team. Uploads are prepared first; Save work attaches them to this walkthrough. Up to 30 photos, 15 MB each before preparation. Camera and HEIC support depend on your device.",
+  "camera": "Take photo",
+  "gallery": "Choose photos",
+  "photo": "Walkthrough photo",
+  "previewRetry": "Load preview again",
+  "preparing": "Preparing photo…",
+  "uploading": "Uploading and checking photo…",
+  "failed": "This photo could not finish. Your other entries are unchanged. Retry, or choose a smaller JPEG, PNG or WebP photo.",
+  "retry": "Retry photo",
+  "ready": "Ready — save work to keep this photo",
+  "saved": "Saved with this walkthrough",
+  "area": "Room or area (optional)",
+  "removeConfirm": "Remove this photo from your work? Saved changes take effect when you save.",
+  "operationFailed": "The photo operation could not finish, or the photo limit was reached. Keep your entries and try again. Pending uploads can be recovered here before they expire in 24 hours.",
+  "pending": "Pending uploads from this account. Recover a ready photo, or discard an interrupted upload and choose it again.",
+  "recover": "Recover ready photo",
+  "discard": "Discard pending upload",
+  "historicalHelp": "Previously saved photo links are retained separately. These links keep their original access settings."
+}
 }

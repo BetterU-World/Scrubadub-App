@@ -425,7 +425,11 @@ import type * as workerDeclineReviews from "../workerDeclineReviews.js";
  * const myFunctionReference = api.myModule.myFunction;
  * ```
  */
+import type * as walkthroughMedia from "../walkthroughMedia.js";
+import type * as walkthroughMediaFiles from "../walkthroughMediaFiles.js";
 declare const fullApi: ApiFromModules<{
+  walkthroughMedia: typeof walkthroughMedia;
+  walkthroughMediaFiles: typeof walkthroughMediaFiles;
   "actions/affiliateStripeConnect": typeof actions_affiliateStripeConnect;
   "actions/billing": typeof actions_billing;
   "actions/calendarSync": typeof actions_calendarSync;

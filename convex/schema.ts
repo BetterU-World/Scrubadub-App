@@ -1,3 +1,4 @@
+import { privateMediaTables, privatePhoto } from "./lib/walkthroughMediaModel";
 import { estimateManagedLine, transferReceipt } from "./lib/estimateProposalTransfer";
 import { estimateAddOnSelection, quoteBreakdown } from "./lib/estimateAddOns";
 import { qualityTables, formalInspection, qualitySummary } from "./lib/qualityInspectionModel";
@@ -54,6 +55,7 @@ import {
 } from "./lib/securityEvents";
 
 export default defineSchema({
+  ...privateMediaTables,
   ...collaborationTables,
   ...exceptionTables,
   ...periodicTables,
@@ -1919,6 +1921,7 @@ export default defineSchema({
     .index("by_document_request", ["documentKind", "documentId", "requestKey"]),
 
   walkthroughs: defineTable({
+    privatePhotos: v.optional(v.array(privatePhoto)),
     editRevision: v.optional(v.number()),
     creationReceipt: v.optional(v.string()),
     lastOperationReceipt: v.optional(v.string()),

@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { convexTest } from "convex-test";
 import schema from "../../schema";
-import { api } from "../../_generated/api";
+import { api, internal } from "../../_generated/api";
+import sharp from "sharp";
+import { photoTag } from "../walkthroughMediaModel";
 import { hashTokenForLookup } from "../tokenHash";
 import type { FunctionArgs } from "convex/server";
 
@@ -1262,5 +1264,543 @@ describe("versioned estimate proposal boundaries", () => {
       }),
     ).rejects.toThrow("draft");
     expect(await s.t.run((ctx) => ctx.db.get(proposalId))).toEqual(issued);
+  });
+});
+
+describe("private walkthrough photo lifecycle", () => {
+  const media = api.walkthroughMedia,
+    files = api.walkthroughMediaFiles;
+  async function bytes(color = "red") {
+    const b = await sharp({
+      create: { width: 24, height: 16, channels: 3, background: color },
+    })
+      .jpeg()
+      .withExif({ IFD0: { Copyright: "private location metadata" } })
+      .toBuffer();
+    return b.buffer.slice(
+      b.byteOffset,
+      b.byteOffset + b.byteLength,
+    ) as ArrayBuffer;
+  }
+  async function upload(
+    s: Setup,
+    key = "photo_upload_operation_001",
+    auth = s.owner,
+  ) {
+    const mediaId = await s.t.mutation(media.begin, {
+      ...auth,
+      operationKey: key,
+      mime: "image/jpeg",
+    }); // convex-test 0.0.40 omits Blob.type in _storage; emulate the real metadata at this boundary only.
+    const runtime = (globalThis as any).Convex,
+      original = runtime.jsSyscall;
+    const spy = vi
+      .spyOn(runtime, "jsSyscall")
+      .mockImplementation(async (op: any, args: any) => {
+        const result = await original(op, args);
+        if (op === "storage/storeBlob")
+          await s.t.run((ctx) =>
+            ctx.db.patch(result, { contentType: args.blob.type }),
+          );
+        return result;
+      });
+    try {
+      await s.t.action(files.upload, { ...auth, mediaId, data: await bytes() });
+    } finally {
+      spy.mockRestore();
+    }
+    return mediaId;
+  }
+  it("uploads with server validation before photo-only Save, preserves same IDs through reload, pricing, archive and association", async () => {
+    const s = await setup(),
+      before = await counts(s),
+      id = await upload(s, undefined, s.sales);
+    expect(await counts(s)).toEqual(before);
+    expect(
+      await s.t.action(files.read, { ...s.owner, mediaId: id }),
+    ).toBeNull();
+    const ready = await s.t.action(files.read, { ...s.sales, mediaId: id });
+    expect(ready?.data.byteLength).toBeGreaterThan(0);
+    const metadata = await sharp(Buffer.from(ready!.data)).metadata();
+    expect(metadata.exif).toBeUndefined();
+    const photos = [
+      { mediaId: id, caption: "Kitchen grease", area: "Kitchen" },
+    ];
+    const a = await s.t.mutation(work.saveWork, {
+      ...op(s),
+      ...s.sales,
+      observations: { title: "Site", privatePhotos: photos },
+    });
+    expect(a.estimateId).toBeUndefined();
+    expect(await counts(s)).toMatchObject({ ...before, walkthroughs: 1 });
+    expect(
+      (
+        await s.t.query(work.getWork, {
+          ...s.owner,
+          walkthroughId: a.walkthroughId,
+        })
+      ).observations?.privatePhotos,
+    ).toEqual(photos);
+    expect(
+      await s.t.action(files.read, { ...s.owner, mediaId: id }),
+    ).not.toBeNull();
+    const b = await s.t.mutation(work.saveWork, {
+      ...op(s, a, "photo_add_price_001"),
+      estimate,
+    });
+    expect(b.walkthroughId).toBe(a.walkthroughId);
+    const c = await s.t.mutation(work.archiveWork, {
+      ...op(s, b, "photo_archive_001"),
+      archived: true,
+    });
+    expect(
+      await s.t.action(files.read, { ...s.owner, mediaId: id }),
+    ).not.toBeNull();
+    const d = await s.t.mutation(work.archiveWork, {
+      ...op(s, c, "photo_restore_001"),
+      archived: false,
+    });
+    const e = await s.t.mutation(work.associateWork, {
+      ...op(s, d, "photo_associate_001"),
+      target: newTarget,
+    });
+    expect(e.estimateId).toBe(b.estimateId);
+    expect(e.walkthroughId).toBe(a.walkthroughId);
+    expect((await s.t.run((ctx) => ctx.db.get(id)))?.walkthroughId).toBe(
+      a.walkthroughId,
+    );
+    expect(await counts(s)).toMatchObject({
+      walkthroughs: 1,
+      smartEstimates: 1,
+      clientRequests: 1,
+      proposals: 0,
+      jobs: 0,
+      invoices: 0,
+    });
+  });
+  it("rejects unauthorized, foreign, arbitrary and wrong-walkthrough attachment without partial records", async () => {
+    const s = await setup();
+    await expect(
+      s.t.mutation(media.begin, {
+        ...s.viewer,
+        operationKey: "denied_photo_upload_001",
+        mime: "image/jpeg",
+      }),
+    ).rejects.toThrow();
+    const id = await upload(s),
+      before = await counts(s);
+    const foreign = (await s.t.run((ctx) => ctx.db.get(s.foreignRelationship)))!
+      .companyId;
+    await s.t.run((ctx) =>
+      ctx.db.patch(s.sales.userId, { companyId: foreign }),
+    );
+    await expect(
+      s.t.action(files.read, { ...s.sales, mediaId: id }),
+    ).rejects.toThrow();
+    await expect(
+      s.t.mutation(media.cancel, { ...s.sales, mediaId: id }),
+    ).rejects.toThrow();
+    await expect(
+      s.t.mutation(work.saveWork, {
+        ...op(s),
+        ...s.sales,
+        estimate,
+        observations: { title: "Other", privatePhotos: [{ mediaId: id }] },
+      }),
+    ).rejects.toThrow();
+    expect(await counts(s)).toEqual(before);
+    const raw = await s.t.run((ctx) =>
+      ctx.storage.store(new Blob(["raw"], { type: "image/jpeg" })),
+    );
+    await expect(
+      s.t.mutation(work.saveWork, {
+        ...op(s, {}, "arbitrary_attachment_001"),
+        estimate,
+        observations: {
+          title: "Invalid",
+          privatePhotos: [{ mediaId: raw as any }],
+        },
+      }),
+    ).rejects.toThrow();
+    const pending = await s.t.mutation(media.begin, {
+      ...s.owner,
+      operationKey: "unvalidated_photo_001",
+      mime: "image/jpeg",
+    });
+    await expect(
+      s.t.mutation(work.saveWork, {
+        ...op(s),
+        estimate,
+        observations: {
+          title: "Pending",
+          privatePhotos: [{ mediaId: pending }],
+        },
+      }),
+    ).rejects.toThrow("ready");
+    expect(await counts(s)).toEqual(before);
+    const a = await s.t.mutation(work.saveWork, {
+      ...op(s),
+      observations: { title: "First", privatePhotos: [{ mediaId: id }] },
+    });
+    await expect(
+      s.t.mutation(work.saveWork, {
+        ...op(s, {}, "wrong_walk_photo_001"),
+        observations: { title: "Second", privatePhotos: [{ mediaId: id }] },
+      }),
+    ).rejects.toThrow("ready");
+    expect(await counts(s)).toMatchObject({ ...before, walkthroughs: 1 });
+    expect((await s.t.run((ctx) => ctx.db.get(id)))?.walkthroughId).toBe(
+      a.walkthroughId,
+    );
+  });
+  it("makes finalization and lost-response Save retries idempotent while retaining original canonical bytes and captions", async () => {
+    const s = await setup(),
+      id = await upload(s);
+    const first = await s.t.run((ctx) => ctx.db.get(id));
+    await s.t.action(files.upload, {
+      ...s.owner,
+      mediaId: id,
+      data: await bytes("blue"),
+    });
+    expect(await s.t.run((ctx) => ctx.db.get(id))).toEqual(first);
+    const key = {
+      ...op(s),
+      observations: {
+        title: "Photos",
+        privatePhotos: [{ mediaId: id, caption: "Original" }],
+      },
+    };
+    const a = await s.t.mutation(work.saveWork, key);
+    const recovery = await s.t.mutation(work.saveWork, {
+      ...key,
+      observations: {
+        ...key.observations,
+        privatePhotos: [{ mediaId: id, caption: "Revised local" }],
+      },
+    });
+    expect(recovery.status).toBe("recovered");
+    expect(recovery.walkthroughId).toBe(a.walkthroughId);
+    expect(
+      (
+        await s.t.query(work.getWork, {
+          ...s.owner,
+          walkthroughId: a.walkthroughId,
+        })
+      ).observations?.privatePhotos?.[0].caption,
+    ).toBe("Original");
+    const b = await s.t.mutation(work.saveWork, {
+      ...op(s, a, "fresh_photo_edits_001"),
+      observations: {
+        title: "Photos",
+        privatePhotos: [{ mediaId: id, caption: "Revised local" }],
+      },
+    });
+    expect(b.walkthroughId).toBe(a.walkthroughId);
+    expect(
+      (
+        await s.t.query(work.getWork, {
+          ...s.owner,
+          walkthroughId: a.walkthroughId,
+        })
+      ).observations?.privatePhotos?.[0].caption,
+    ).toBe("Revised local");
+    expect(await counts(s)).toMatchObject({
+      walkthroughs: 1,
+      smartEstimates: 0,
+    });
+  });
+  it("rejects malformed, oversized, misleading and arbitrary-storage finalizations; cancellation wins an in-flight finalizer", async () => {
+    const s = await setup(),
+      id = await s.t.mutation(media.begin, {
+        ...s.owner,
+        operationKey: "invalid_photo_operation",
+        mime: "image/png",
+      });
+    await expect(
+      s.t.action(files.upload, {
+        ...s.owner,
+        mediaId: id,
+        data: await bytes(),
+      }),
+    ).rejects.toThrow();
+    await expect(
+      s.t.action(files.upload, {
+        ...s.owner,
+        mediaId: id,
+        data: new ArrayBuffer(600001),
+      }),
+    ).rejects.toThrow();
+    await expect(
+      s.t.action(files.upload, {
+        ...s.owner,
+        mediaId: id,
+        data: new TextEncoder().encode("not a photo").buffer,
+      }),
+    ).rejects.toThrow();
+    const claim = await s.t.mutation(internal.walkthroughMedia.claim, {
+      ...s.owner,
+      mediaId: id,
+    });
+    const raw = await s.t.run((ctx) =>
+      ctx.storage.store(new Blob(["raw"], { type: "image/png" })),
+    );
+    const finish = {
+      ...s.owner,
+      mediaId: id,
+      lease: claim.lease,
+      storageId: raw,
+      mime: "image/png" as const,
+      bytes: 3,
+      width: 1,
+      height: 1,
+    };
+    await expect(
+      s.t.mutation(internal.walkthroughMedia.finish, finish),
+    ).rejects.toThrow("finalization");
+    await s.t.mutation(media.cancel, { ...s.owner, mediaId: id });
+    await expect(
+      s.t.mutation(internal.walkthroughMedia.finish, finish),
+    ).rejects.toThrow();
+    expect(
+      await s.t.action(files.read, { ...s.owner, mediaId: id }),
+    ).toBeNull();
+    expect(await counts(s)).toMatchObject({
+      walkthroughs: 0,
+      smartEstimates: 0,
+    });
+  });
+  it("rolls a stale combined Save back without attaching ready media or rewriting pricing", async () => {
+    const s = await setup(),
+      a = await s.t.mutation(work.saveWork, {
+        ...op(s),
+        estimate,
+        observations: { title: "Original", scopeNotes: "Inspection" },
+      }),
+      id = await upload(s);
+    const b = await s.t.mutation(work.saveWork, {
+      ...op(s, a, "newer_photo_revision_001"),
+      observations: { title: "Newer", scopeNotes: "Revised inspection" },
+    });
+    const before = await s.t.run(async (ctx) => ({
+      e: await ctx.db.get(a.estimateId!),
+      w: await ctx.db.get(a.walkthroughId!),
+      m: await ctx.db.get(id),
+    }));
+    const result = await s.t.mutation(work.saveWork, {
+      ...op(s, a, "stale_photos_001"),
+      estimate: { ...estimate, input: { ...estimate.input, baseCents: 25000 } },
+      observations: { title: "Stale", privatePhotos: [{ mediaId: id }] },
+    });
+    expect(result.status).toBe("conflict");
+    expect(
+      await s.t.run(async (ctx) => ({
+        e: await ctx.db.get(a.estimateId!),
+        w: await ctx.db.get(a.walkthroughId!),
+        m: await ctx.db.get(id),
+      })),
+    ).toEqual(before);
+    const valid = await s.t.mutation(work.saveWork, {
+      ...op(s, b, "fresh_photos_001"),
+      observations: { title: "Newer", privatePhotos: [{ mediaId: id }] },
+    });
+    expect(valid.walkthroughId).toBe(a.walkthroughId);
+  });
+  it("preserves historical links and legacy edits without converting or deleting private attachments", async () => {
+    const s = await setup(),
+      id = await upload(s);
+    const a = await s.t.mutation(work.saveWork, {
+      ...op(s),
+      observations: {
+        title: "Mixed",
+        privatePhotos: [{ mediaId: id }],
+        photos: [
+          {
+            url: "https://historical.example/image.jpg",
+            caption: "Historical",
+          },
+        ],
+      },
+    });
+    await s.t.mutation(api.mutations.walkthroughs.update, {
+      ...s.owner,
+      walkthroughId: a.walkthroughId!,
+      expectedRevision: a.walkthroughRevision,
+      title: "Legacy edit",
+      walkthroughType: "custom",
+      photos: [
+        { url: "https://historical.example/image.jpg", caption: "Updated" },
+      ],
+    });
+    expect(
+      (await s.t.run((ctx) => ctx.db.get(a.walkthroughId!)))?.privatePhotos,
+    ).toEqual([{ mediaId: id }]);
+    expect(
+      await s.t.action(files.read, { ...s.owner, mediaId: id }),
+    ).not.toBeNull();
+  });
+  it("cleans cancelled, detached and crash-orphan media in bounded batches, protects referenced and unrelated storage", async () => {
+    const s = await setup(),
+      id = await upload(s),
+      a = await s.t.mutation(work.saveWork, {
+        ...op(s),
+        observations: { title: "Keep", privatePhotos: [{ mediaId: id }] },
+      });
+    const cancelled = await upload(s, "cancelled_photo_operation_001");
+    await s.t.mutation(media.cancel, { ...s.owner, mediaId: cancelled });
+    const raw = await s.t.run((ctx) =>
+      ctx.storage.store(new Blob(["unrelated"], { type: "image/jpeg" })),
+    );
+    const orphan = await s.t.run(async (ctx) => {
+      const contentType =
+        "image/jpeg" +
+        photoTag(cancelled, (await ctx.db.get(cancelled))!.leases[0]);
+      const id = await ctx.storage.store(
+        new Blob(["crash orphan"], { type: contentType }),
+      );
+      await ctx.db.patch(id, { contentType });
+      return id;
+    });
+    const kept = (await s.t.run((ctx) => ctx.db.get(id)))!.storageId!;
+    await s.t.run((ctx) =>
+      ctx.db.patch(id, { state: "retired", expiresAt: Date.now() - 1 }),
+    );
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.now() + 25 * 3600000);
+    try {
+      await s.t.mutation(internal.walkthroughMedia.cleanup, {});
+      expect(
+        await s.t.run(async (ctx) => !!(await ctx.storage.get(kept))),
+      ).toBe(true);
+      expect(await s.t.run(async (ctx) => !!(await ctx.storage.get(raw)))).toBe(
+        true,
+      );
+      expect(
+        await s.t.run(async (ctx) => !!(await ctx.storage.get(orphan))),
+      ).toBe(false);
+      expect((await s.t.run((ctx) => ctx.db.get(cancelled)))?.state).toBe(
+        "deleted",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+    await s.t.run((ctx) => ctx.db.patch(id, { state: "attached" }));
+    await s.t.mutation(work.saveWork, {
+      ...op(s, a, "remove_photo_save_001"),
+      observations: {
+        title: "Keep",
+        scopeNotes: "Photo removed",
+        privatePhotos: [],
+      },
+    });
+    expect(
+      await s.t.action(files.read, { ...s.owner, mediaId: id }),
+    ).toBeNull();
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.now() + 25 * 3600000);
+    try {
+      await s.t.mutation(internal.walkthroughMedia.cleanup, {});
+      expect(
+        await s.t.run(async (ctx) => !!(await ctx.storage.get(kept))),
+      ).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("never publishes private attachments, captions or notes during explicit request and proposal association", async () => {
+    const s = await setup(),
+      id = await upload(s),
+      a = await s.t.mutation(work.saveWork, {
+        ...op(s),
+        estimate,
+        observations: {
+          title: "Internal",
+          privatePhotos: [
+            { mediaId: id, caption: "Private lock code", area: "Safe" },
+          ],
+          accessNotes: "Secret entry",
+          scopeNotes: "Private assessment",
+        },
+      });
+    const b = await s.t.mutation(work.associateWork, {
+      ...op(s, a, "privacy_request_001"),
+      target: newTarget,
+    });
+    const proposalId = await s.t.mutation(
+      api.mutations.proposals.createProposalFromLead,
+      { ...s.owner, clientRequestId: b.requestId! },
+    );
+    const proposal = await s.t.run((ctx) => ctx.db.get(proposalId)),
+      request = await s.t.run((ctx) => ctx.db.get(b.requestId!));
+    expect(JSON.stringify({ proposal, request })).not.toMatch(
+      /Private lock code|Secret entry|Private assessment|privatePhotos|walkthroughMedia/,
+    );
+    expect(JSON.stringify(proposal)).not.toContain(id);
+    expect(
+      await s.t.action(files.read, { ...s.owner, mediaId: id }),
+    ).not.toBeNull();
+  });
+  it("rechecks current permission after reading bytes and never returns data to a revoked sales actor", async () => {
+    const s = await setup(),
+      id = await upload(s);
+    const runtime = (globalThis as any).Convex,
+      original = runtime.jsSyscall;
+    const spy = vi
+      .spyOn(runtime, "jsSyscall")
+      .mockImplementation(async (op: any, args: any) => {
+        const result = await original(op, args);
+        if (op === "storage/getBlob")
+          await s.t.run((ctx) =>
+            ctx.db.patch(s.owner.userId, {
+              role: "manager",
+              canManageSalesAndCommercial: false,
+            }),
+          );
+        return result;
+      });
+    try {
+      await expect(
+        s.t.action(files.read, { ...s.owner, mediaId: id }),
+      ).rejects.toThrow();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe("photo initiation bounds", () => {
+  it("deduplicates concurrent initiation, enforces uploader ownership and bounds pending sessions", async () => {
+    const s = await setup();
+    const args = {
+      ...s.owner,
+      operationKey: "concurrent_photo_begin",
+      mime: "image/jpeg" as const,
+    };
+    const [a, b] = await Promise.all([
+      s.t.mutation(api.walkthroughMedia.begin, args),
+      s.t.mutation(api.walkthroughMedia.begin, args),
+    ]);
+    expect(a).toBe(b);
+    await expect(
+      s.t.mutation(internal.walkthroughMedia.claim, { ...s.sales, mediaId: a }),
+    ).rejects.toThrow("uploader");
+    for (let n = 0; n < 29; n++)
+      await s.t.mutation(api.walkthroughMedia.begin, {
+        ...args,
+        operationKey: "bounded_photo_session_" + n,
+      });
+    await expect(
+      s.t.mutation(api.walkthroughMedia.begin, {
+        ...args,
+        operationKey: "over_limit_photo_session",
+      }),
+    ).rejects.toThrow("limit");
+    expect(await counts(s)).toMatchObject({
+      walkthroughs: 0,
+      smartEstimates: 0,
+    });
+    vi.stubEnv("SCRUB_SMART_ESTIMATES_RELEASE_ENABLED", "false");
+    await expect(
+      s.t.query(api.walkthroughMedia.pending, s.owner),
+    ).rejects.toThrow();
   });
 });

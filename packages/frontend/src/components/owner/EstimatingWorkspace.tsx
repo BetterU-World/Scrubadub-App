@@ -1,3 +1,4 @@
+import { WalkthroughPhotos } from "./WalkthroughPhotos";
 import { EstimateAddOnEditor } from "./EstimateAddOnEditor";
 import { EstimateQuoteBreakdown } from "./EstimateQuoteBreakdown";
 import { EstimateHandoffActions } from "./EstimateHandoffActions";
@@ -184,6 +185,7 @@ export function WorkspaceEditor({
   const [enabled, setEnabled] = useState(
     !!row.estimate || (!startWalkthrough && !row.walkthroughId),
   );
+  const [mediaBusy, setMediaBusy] = useState(false);
   const [observations, setObservations] = useState<Observations>(
     row.observations ?? { title: "" },
   );
@@ -354,7 +356,7 @@ export function WorkspaceEditor({
     setError(undefined);
   }
   async function persist(action: "save" | "archive" | "associate" | "attach") {
-    if (inFlight.current || restricted || blocked) return;
+    if (inFlight.current || restricted || blocked || mediaBusy) return;
     inFlight.current = true;
     setBusy(true);
     setError(undefined);
@@ -1112,25 +1114,23 @@ export function WorkspaceEditor({
                   </button>
                 </div>
               ))}
-              <details>
+              <WalkthroughPhotos
+                auth={auth}
+                walkthroughId={identity.current.walkthroughId}
+                value={observations.privatePhotos ?? []}
+                savedIds={row.observations?.privatePhotos?.map(p => p.mediaId)}
+                disabled={!!disabled}
+                onBusyChange={setMediaBusy}
+                onChange={privatePhotos => setObservations(current => ({ ...current, privatePhotos }))}
+              />
+              {!!observations.photos?.length && (<details>
                 <summary className="min-h-11 cursor-pointer py-3 font-medium">
                   {t("walkthroughs.photos")} ·{" "}
                   {observations.photos?.length ?? 0}
                 </summary>
                 <p className="text-xs text-gray-600 mb-3">
-                  {t("workspace.photoHelp")}
+                  {t("walkthroughPhotos.historicalHelp")}
                 </p>
-                <button
-                  className="btn-secondary min-h-11"
-                  onClick={() =>
-                    setObservations({
-                      ...observations,
-                      photos: [...(observations.photos ?? []), { url: "" }],
-                    })
-                  }
-                >
-                  {t("walkthroughs.addPhoto")}
-                </button>
                 {observations.photos?.map((photo, index) => (
                   <div
                     key={index}
@@ -1184,7 +1184,7 @@ export function WorkspaceEditor({
                     </button>
                   </div>
                 ))}
-              </details>
+              </details>)}
             </fieldset>
           </details>
           <details className="card">
@@ -1542,7 +1542,7 @@ export function WorkspaceEditor({
           {summary}
           <button
             className="btn-primary min-h-11 w-full"
-            disabled={disabled || (!dirty && saved)}
+            disabled={disabled || mediaBusy || (!dirty && saved)}
             onClick={() => void persist("save")}
           >
             {t(busy ? "common.saving" : "workspace.save")}
@@ -1571,7 +1571,7 @@ export function WorkspaceEditor({
         </div>
         <button
           className="btn-primary min-h-11"
-          disabled={disabled || (!dirty && saved)}
+          disabled={disabled || mediaBusy || (!dirty && saved)}
           onClick={() => void persist("save")}
         >
           {t(busy ? "common.saving" : "workspace.save")}

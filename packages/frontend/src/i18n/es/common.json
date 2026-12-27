@@ -6746,5 +6746,26 @@
     "tourUnavailable": "Este elemento no está disponible en este recorrido.",
     "title": "SCRUB no está disponible temporalmente",
     "help": "Inténtalo de nuevo más tarde."
-  }
+  },
+  "walkthroughPhotos": {
+  "title": "Fotos",
+  "help": "Las fotos son privadas para tu equipo de ventas. Las cargas se preparan primero; Guardar trabajo las adjunta al recorrido. Hasta 30 fotos, de 15 MB cada una antes de prepararlas. La cámara y HEIC dependen del dispositivo.",
+  "camera": "Tomar foto",
+  "gallery": "Elegir fotos",
+  "photo": "Foto del recorrido",
+  "previewRetry": "Volver a cargar vista previa",
+  "preparing": "Preparando foto…",
+  "uploading": "Cargando y comprobando foto…",
+  "failed": "No se pudo completar esta foto. Tus otros datos se conservan. Reintenta o elige una foto JPEG, PNG o WebP más pequeña.",
+  "retry": "Reintentar foto",
+  "ready": "Lista: guarda el trabajo para conservarla",
+  "saved": "Guardada con este recorrido",
+  "area": "Habitación o zona (opcional)",
+  "removeConfirm": "¿Quitar esta foto del trabajo? Los cambios guardados se aplican al guardar.",
+  "operationFailed": "No se pudo completar la operación o se alcanzó el límite de fotos. Conserva tus datos y vuelve a intentarlo. Las cargas pendientes se pueden recuperar aquí durante 24 horas.",
+  "pending": "Cargas pendientes de esta cuenta. Recupera una foto lista, o descarta una carga interrumpida y vuelve a elegirla.",
+  "recover": "Recuperar foto lista",
+  "discard": "Descartar carga pendiente",
+  "historicalHelp": "Los enlaces de fotos guardados anteriormente se conservan por separado, con sus condiciones de acceso originales."
+}
 }

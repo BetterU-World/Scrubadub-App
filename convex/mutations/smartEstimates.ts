@@ -1,3 +1,4 @@
+import { commitPrivatePhotos } from "../lib/walkthroughMediaAccess";
 import { planEstimateTransfer, stablePricingFingerprint, transferResolution, transferView } from "../lib/estimateProposalTransfer";
 import { estimateAddOnSelection, validateEstimateSelections } from "../lib/estimateAddOns";
 import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
@@ -935,6 +936,9 @@ async function persistWork(
       lastOperationReceipt: receipt,
       updatedAt: now,
     });
+  }
+  if (walkthroughId && observations?.privatePhotos !== undefined) {
+    await commitPrivatePhotos(ctx, actor, walkthroughId, observations.privatePhotos, rows.walkthrough?.privatePhotos);
   }
   let estimateId = rows.estimate?._id;
   const values = args.estimate;
