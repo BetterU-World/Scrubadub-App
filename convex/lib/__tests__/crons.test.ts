@@ -5,6 +5,7 @@ const expectedSchedules = {
   "hub-presence-retention": ["adminPresence:prune", { type: "interval", minutes: 15 }],
   "calendar-sync-tick": ["mutations/calendarSync:cronTick", { type: "interval", minutes: 15 }],
   "expired-resource-upload-intents": ["mutations/resourceUploadIntents:cleanupExpired", { type: "interval", minutes: 15 }],
+  "expired-walkthrough-media": ["walkthroughMedia:cleanup", { type: "interval", minutes: 15 }],
   "expired-microsite-media": ["micrositeMedia:cleanup", { type: "interval", minutes: 15 }],
   "operational-email-recovery": ["operationalEmailDelivery:recover", { type: "interval", minutes: 5 }],
   "subscription-notice-reconciliation": ["actions/subscriptionNotices:scan", { type: "interval", hours: 4 }],

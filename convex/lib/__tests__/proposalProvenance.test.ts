@@ -140,7 +140,7 @@ describe("explicit proposal provenance", () => {
     await expect(s.t.mutation(api.mutations.walkthroughs.update, { ...base, scopeNotes: "New scope", proposalReadyScopeText: "Old scope" })).rejects.toThrow("must match");
     await s.t.mutation(api.mutations.walkthroughs.update, { ...base, scopeNotes: "Confirmed scope", proposalReadyScopeText: "Confirmed scope" });
     expect((await s.t.run((ctx) => ctx.db.get(s.sourceId)))?.proposalReadyScopeText).toBe("Confirmed scope");
-    await s.t.mutation(api.mutations.walkthroughs.update, { ...base, scopeNotes: "Edited scope" });
+    await s.t.mutation(api.mutations.walkthroughs.update, { ...base, expectedRevision: (await s.t.run(ctx=>ctx.db.get(s.sourceId)))?.editRevision ?? 0, scopeNotes: "Edited scope" });
     expect((await s.t.run((ctx) => ctx.db.get(s.sourceId)))?.proposalReadyScopeText).toBeUndefined();
     const proposalId = await s.t.mutation(api.mutations.proposals.createProposalFromLead, { ...s.ownerAuth, clientRequestId: s.requestId, sourceWalkthroughId: s.sourceId });
     expect((await s.t.run((ctx) => ctx.db.get(proposalId)))?.scopeOfWork).toBe("Lead scope");

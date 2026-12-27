@@ -160,7 +160,7 @@ export const workspace = query({
         linked.walkthrough?.status === "archived" || approval.draftRevision !== draft?.draftRevision || approval.propertyId !== linked.propertyId ||
         (approval.clientRelationshipId !== undefined && approval.clientRelationshipId !== linked.relationshipId) ||
         (approval.proposalId !== undefined && approval.proposalId !== proposal?._id) ||
-        fingerprintAddOns(approval.addOnSnapshot) !== fingerprintAddOns(lines) } : null,
+        (approval.approvalVersion !== 2 && fingerprintAddOns(approval.addOnSnapshot) !== fingerprintAddOns(lines)) } : null,
       proposal: proposal ? { id: proposal._id, updatedAt: proposal.updatedAt,
         oneTimePriceCents: proposal.oneTimePriceCents, monthlyPriceCents: proposal.monthlyPriceCents,
         editable: proposal.status === "draft" && !proposal.pendingDeliveryAttemptId, lines } : null,

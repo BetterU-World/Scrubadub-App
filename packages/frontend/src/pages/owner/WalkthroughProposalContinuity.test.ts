@@ -51,6 +51,25 @@ afterEach(() => {
 });
 
 describe("walkthrough to proposal continuity", () => {
+  it("keeps the reviewed legacy form revision when a query publishes concurrent changes", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    mocks.walkthroughs = [{_id:"walkthrough", title:"Site visit", walkthroughType:"commercial",status:"draft",appointmentStatus:"draft",editRevision:3,scopeNotes:"Original observations"}];
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    const view = () => createElement(WalkthroughCard,{clientRequestId:"request" as any,allowCreate:true});
+    const button = (label:string) => [...container.querySelectorAll("button")].find(item=>item.textContent?.trim()===label)!;
+    try {
+      await act(async()=>root.render(view()));
+      await act(async()=>button(en.walkthroughs.resume).click());
+      const scope = [...container.querySelectorAll("label")].find(field=>field.textContent?.includes(en.walkthroughs.fields.scopeNotes))!.querySelector("textarea")!;
+      await act(async()=>{scope.value="My local observations";Simulate.change(scope);});
+      mocks.walkthroughs = [{...mocks.walkthroughs[0],editRevision:4,scopeNotes:"Another editor saved"}];
+      await act(async()=>root.render(view()));
+      await act(async()=>button(en.common.save).click());
+      expect(mocks.createProposal).toHaveBeenCalledWith(expect.objectContaining({expectedRevision:3,scopeNotes:"My local observations"}));
+    } finally { await act(async()=>root.unmount()); container.remove(); }
+  });
   it.each([["en", en], ["es", es]] as const)("creates or opens a request proposal using the same %s mobile action", async (locale, labels) => {
     mocks.language = locale;
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

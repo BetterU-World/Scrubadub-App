@@ -32,6 +32,7 @@ describe("Showcase Expansion V1", () => {
     expect(client).toContain("Open primary location");
     expect(client).toContain("Open request");
     expect(missing).toContain("Showcase record not found");
+    expect(missing).not.toMatch(/fixture|mock|staging|Phase 02/);
   });
 
   it("renders all expanded Worker destinations without production links or writes", () => {

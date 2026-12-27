@@ -1,3 +1,5 @@
+import { EstimatingWorkspace } from "@/components/owner/EstimatingWorkspace";
+import { SavedWorkList } from "@/components/owner/SavedWorkList";
 import { useEffect, useRef, useState } from "react";
 import { Link, useRoute } from "wouter";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
@@ -30,6 +32,10 @@ export function SavedEstimatesPage() {
   return <SavedEstimateRoutes auth={auth} />;
 }
 function SavedEstimateRoutes({ auth }: { auth: EstimateAuth }) {
+  const [, params] = useRoute("/estimates/saved/:estimateId");
+  return params ? <EstimatingWorkspace estimateId={params.estimateId as Id<"smartEstimates">} /> : <SavedWorkList auth={auth} />;
+}
+function LegacySavedEstimateRoutes({ auth }: { auth: EstimateAuth }) {
   const [, params] = useRoute("/estimates/saved/:estimateId");
   return params ? <SavedEstimateDetail auth={auth} estimateId={params.estimateId as Id<"smartEstimates">} /> : <SavedEstimateList auth={auth} />;
 }

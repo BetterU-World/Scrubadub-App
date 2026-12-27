@@ -586,7 +586,7 @@ describe("Smart Estimates Phase 1", () => {
     await s.t.mutation(proposals.markProposalSent, { ...s.owner, proposalId });
     const issued = (await s.t.run(ctx => ctx.db.get(proposalId)))!;
     const issue = await s.t.run(ctx => ctx.db.get(issued.currentIssueId!));
-    await s.t.mutation(walk.archive, { ...s.owner, walkthroughId: b });
+    await s.t.mutation(walk.archive, { ...s.owner, walkthroughId: b, expectedRevision: (await s.t.run(ctx=>ctx.db.get(b)))?.editRevision ?? 0 });
     const c = await s.t.mutation(walk.createFromClientRequest, { ...schedule, scheduledDate: "2030-01-12" });
     await s.t.mutation(browserEstimates.previewReplaceWalkthrough, { ...replace, expectedDraftRevision: 2, replacementId: c });
     expect(await s.t.run(ctx => ctx.db.get(proposalId))).toEqual(issued);

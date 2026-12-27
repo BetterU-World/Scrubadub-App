@@ -172,6 +172,7 @@ export const createProposalFromLead = mutation({
         proposalId,
         clientRelationshipId: sourceWalkthrough.clientRelationshipId ?? clientRelationshipId,
         status: "proposal_created",
+        editRevision: (sourceWalkthrough.editRevision ?? 0) + 1,
         updatedAt: now,
       });
     }

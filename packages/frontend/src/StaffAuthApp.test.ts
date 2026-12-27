@@ -11,6 +11,7 @@ import es from "./i18n/es/common.json";
 let failure: Error | null;
 let onboardingFailure: { query: "preferences" | "progress"; error: Error } | undefined;
 let role: "owner" | "manager" | "cleaner" | "maintenance" = "owner";
+let salesCapability = false;
 let language: "en" | "es" = "en";
 let preferences: Record<string, unknown> | undefined;
 let sessionState: "pending" | "invalid" | "valid";
@@ -25,7 +26,7 @@ vi.mock("convex/react", () => ({
     if (name === "authQueries:getCurrentUser") {
       if (sessionState === "pending") return undefined;
       if (sessionState === "invalid") return null;
-      return { _id: "staff", companyId: "company", name: "Test Staff", companyName: "Test Company", role, status: "active", isSuperadmin: false };
+      return { _id: "staff", companyId: "company", name: "Test Staff", companyName: "Test Company", role, status: "active", isSuperadmin: false, canManageSalesAndCommercial: salesCapability };
     }
     if (name === "queries/dashboard:getStats") return undefined;
     // This auth fixture does not enable the optional estimate entry point.
@@ -55,6 +56,7 @@ vi.mock("@/components/layout/AppLayout", () => ({ AppLayout: ({ children, subscr
 vi.mock("@/components/shared/OfflineIndicator", () => ({ OfflineIndicator: () => null }));
 vi.mock("@/pages/auth/LoginPage", () => ({ LoginPage: () => createElement("form", { "data-testid": "staff-sign-in" }, "Sign In") }));
 vi.mock("@/pages/auth/LandingPage", () => ({ LandingPage: () => createElement("p", null, "Public landing") }));
+vi.mock("@/components/owner/WalkthroughWorkspacePage", () => ({ WalkthroughWorkspacePage: () => createElement("main", {"data-testid":"walkthrough-workspace"}, "Walkthrough workspace") }));
 
 import App from "./App";
 import { StaffSessionRecovery } from "./components/shared/StaffSessionRecovery";
@@ -71,7 +73,7 @@ function suppressExpectedError(event: ErrorEvent) {
 beforeEach(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   localStorage.clear(); setStaffSessionToken(""); failure = null; calls.length = 0; layoutGuidance.length = 0;
-  role = "owner"; language = "en"; billing = { subscriptionStatus: "active" }; recovery.get.mockReset().mockResolvedValue({ kind: "support", companyName: "Existing company", trial: "unknown", trialDays: 0, graceExpiresAt: null, endsAt: null, restored: false, canManage: true, canResume: false, canCheckout: false, canCloseCheckout: false, pendingPlan: null, plans: [] });
+  role = "owner"; salesCapability = false; language = "en"; billing = { subscriptionStatus: "active" }; recovery.get.mockReset().mockResolvedValue({ kind: "support", companyName: "Existing company", trial: "unknown", trialDays: 0, graceExpiresAt: null, endsAt: null, restored: false, canManage: true, canResume: false, canCheckout: false, canCloseCheckout: false, pendingPlan: null, plans: [] });
   sessionState = "valid";
   onboardingFailure = undefined;
   preferences = { companyId: "company", cohort: "existing" };
@@ -92,6 +94,17 @@ async function mount(path: string) {
 }
 
 describe("real App staff-auth boundary wiring", () => {
+  it.each([
+    ["owner", "/walkthroughs/start"], ["owner", "/walkthroughs/saved-id"],
+    ["manager", "/walkthroughs/start"], ["manager", "/walkthroughs/saved-id"],
+  ] as const)("routes the authorized %s's %s into the staff shell rather than public-site routing", async (currentRole, path) => {
+    role = currentRole; salesCapability = true; setStaffSessionToken("synthetic-session");
+    const location = await mount(path);
+    expect(host.querySelector('[data-testid="walkthrough-workspace"]')).not.toBeNull();
+    expect(location.history?.at(-1)).toBe(path);
+    expect(host.querySelector('[data-testid="staff-sign-in"]')).toBeNull();
+    expect(calls).toContain("authQueries:getCurrentUser");
+  });
   it.each([
     ["manager", "queries/jobs:getForManager"],
     ["cleaner", "queries/jobs:getForCleaner"],

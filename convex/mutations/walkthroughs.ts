@@ -1,3 +1,4 @@
+import { checkWalkthroughRevision, guardWalkthroughContext } from "../lib/workspaceGuards";
 import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation, type MutationCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -7,95 +8,9 @@ import { ensureClientRelationshipForLead } from "../lib/clientRelationships";
 import { logAudit } from "../lib/helpers";
 import { selectRequestWalkthrough } from "../lib/walkthroughSelection";
 
-const walkthroughTypeValidator = v.union(
-  v.literal("commercial"),
-  v.literal("residential"),
-  v.literal("str"),
-  v.literal("move_in_out"),
-  v.literal("post_construction"),
-  v.literal("inspection"),
-  v.literal("custom")
-);
+import { serviceType as walkthroughTypeValidator } from "../lib/walkthroughTypes";
 
-const roomValidator = v.object({
-  name: v.string(),
-  roomType: v.string(),
-  notes: v.optional(v.string()),
-  condition: v.optional(v.string()),
-  estimatedMinutes: v.optional(v.number()),
-});
-
-const photoValidator = v.object({
-  url: v.string(),
-  caption: v.optional(v.string()),
-  uploadedAt: v.optional(v.number()),
-});
-
-const structuredResponseValidator = v.object({
-  key: v.string(),
-  groupKey: v.string(),
-  valueType: v.union(
-    v.literal("text"),
-    v.literal("number"),
-    v.literal("boolean"),
-    v.literal("select"),
-    v.literal("multi_select")
-  ),
-  textValue: v.optional(v.string()),
-  numberValue: v.optional(v.number()),
-  booleanValue: v.optional(v.boolean()),
-  stringValues: v.optional(v.array(v.string())),
-});
-
-const walkthroughFields = {
-  propertyId: v.optional(v.id("properties")),
-  commercialAccountId: v.optional(v.id("commercialAccounts")),
-  proposalId: v.optional(v.id("proposals")),
-  title: v.string(),
-  walkthroughType: walkthroughTypeValidator,
-  scheduledDate: v.optional(v.string()),
-  scheduledStartTime: v.optional(v.string()),
-  scheduledEndTime: v.optional(v.string()),
-  assignedManagerId: v.optional(v.id("users")),
-  appointmentStatus: v.optional(v.union(v.literal("draft"), v.literal("scheduled"), v.literal("completed"), v.literal("cancelled"))),
-  schedulingNotes: v.optional(v.string()),
-  contactName: v.optional(v.string()),
-  contactEmail: v.optional(v.string()),
-  contactPhone: v.optional(v.string()),
-  address: v.optional(v.string()),
-  squareFootage: v.optional(v.number()),
-  bedrooms: v.optional(v.number()),
-  bathrooms: v.optional(v.number()),
-  serviceFrequencyRecommendation: v.optional(v.string()),
-  estimatedHours: v.optional(v.number()),
-  recommendedCleanerCount: v.optional(v.number()),
-  estimatedMonthlyValueCents: v.optional(v.number()),
-  rooms: v.optional(v.array(roomValidator)),
-  scopeNotes: v.optional(v.string()),
-  proposalReadyScopeText: v.optional(v.string()),
-  supplyNotes: v.optional(v.string()),
-  accessNotes: v.optional(v.string()),
-  riskNotes: v.optional(v.string()),
-  staffingNotes: v.optional(v.string()),
-  proposalNotes: v.optional(v.string()),
-  photos: v.optional(v.array(photoValidator)),
-  fieldSetVersion: v.optional(v.string()),
-  structuredResponses: v.optional(v.array(structuredResponseValidator)),
-};
-
-const linkedPropertyFactsValidator = v.object({
-  address: v.string(),
-  squareFootage: v.optional(v.number()),
-  beds: v.optional(v.number()),
-  baths: v.optional(v.number()),
-  amenities: v.array(v.string()),
-  accessInstructions: v.optional(v.string()),
-  pillowCount: v.optional(v.number()),
-  sheetSets: v.optional(v.number()),
-  towelCount: v.optional(v.number()),
-  restroomCount: v.optional(v.number()),
-  trashCanCount: v.optional(v.number()),
-});
+import { walkthroughFields, linkedPropertyFactsValidator } from "../lib/walkthroughFields";
 
 type StructuredResponseValueType =
   | "text"
@@ -492,19 +407,28 @@ export const update = mutation({
     userId: v.id("users"),
     sessionToken: v.string(),
     walkthroughId: v.id("walkthroughs"),
+    expectedRevision: v.optional(v.number()),
     clientRequestId: v.optional(v.id("clientRequests")),
     linkedPropertyFacts: v.optional(linkedPropertyFactsValidator),
+    expectedPropertyFacts: v.optional(linkedPropertyFactsValidator),
     ...walkthroughFields,
   },
   handler: async (ctx, args) => {
     const { owner, walkthrough } = await getOwnedWalkthrough(ctx, args.sessionToken, args.userId, args.walkthroughId);
+    checkWalkthroughRevision(walkthrough, args.expectedRevision);
     await requireSubscriptionOperation(ctx, owner.companyId, "operational_configuration");
     if (walkthrough.status === "archived") throw new Error("Archived walkthroughs cannot be edited");
     await assertLinkedRecords(ctx, owner.companyId, args);
+    await guardWalkthroughContext(ctx, walkthrough, args);
     assertScheduledFields(args);
     if (args.linkedPropertyFacts) {
       if (!walkthrough.propertyId || args.propertyId !== walkthrough.propertyId) {
         throw new Error("Linked property does not match this walkthrough");
+      }
+      const prior = await ctx.db.get(walkthrough.propertyId as Id<"properties">);
+      if (walkthrough.editRevision !== undefined && !args.expectedPropertyFacts) throw Error("Property baseline required");
+      if (args.expectedPropertyFacts) for (const key of Object.keys(linkedPropertyFactsValidator.fields) as Array<keyof typeof args.expectedPropertyFacts>) {
+        if (JSON.stringify(prior?.[key]) !== JSON.stringify(args.expectedPropertyFacts[key])) throw Error("Property facts changed");
       }
       await updateLinkedPropertyFacts(ctx, owner, walkthrough.propertyId, args.linkedPropertyFacts);
     }
@@ -516,6 +440,7 @@ export const update = mutation({
       walkthrough.scheduledEndTime !== patch.scheduledEndTime;
     await ctx.db.patch(args.walkthroughId, {
       clientRequestId: args.clientRequestId,
+      editRevision: (walkthrough.editRevision ?? 0) + 1,
       ...patch,
       scheduledAt: !wasScheduled && args.appointmentStatus === "scheduled" ? Date.now() : walkthrough.scheduledAt,
       rescheduledAt: wasScheduled && args.appointmentStatus === "scheduled" && scheduleChanged ? Date.now() : walkthrough.rescheduledAt,
@@ -530,6 +455,7 @@ export const complete = mutation({
     userId: v.id("users"),
     sessionToken: v.string(),
     walkthroughId: v.id("walkthroughs"),
+    expectedRevision: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const { owner, walkthrough } = await getOwnedWalkthrough(ctx, args.sessionToken, args.userId, args.walkthroughId);
@@ -537,12 +463,14 @@ export const complete = mutation({
     if (walkthrough.status === "archived" || walkthrough.appointmentStatus === "cancelled") {
       throw new Error("Archived or cancelled walkthroughs cannot be completed");
     }
+    checkWalkthroughRevision(walkthrough, args.expectedRevision);
     await requireSubscriptionOperation(ctx, owner.companyId, "operational_configuration");
     const now = Date.now();
     await ctx.db.patch(args.walkthroughId, {
       status: "completed",
       appointmentStatus: "completed",
       completedAt: now,
+      editRevision: (walkthrough.editRevision ?? 0) + 1,
       updatedAt: now,
     });
   },
@@ -553,12 +481,16 @@ export const archive = mutation({
     userId: v.id("users"),
     sessionToken: v.string(),
     walkthroughId: v.id("walkthroughs"),
+    expectedRevision: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    const { walkthrough } = await getOwnedWalkthrough(ctx, args.sessionToken, args.userId, args.walkthroughId);
+    const { owner, walkthrough } = await getOwnedWalkthrough(ctx, args.sessionToken, args.userId, args.walkthroughId);
+    await requireSubscriptionOperation(ctx, owner.companyId, "operational_configuration");
     if (walkthrough.status === "archived") return;
+    checkWalkthroughRevision(walkthrough, args.expectedRevision);
     await ctx.db.patch(args.walkthroughId, {
       status: "archived",
+      editRevision: (walkthrough.editRevision ?? 0) + 1,
       updatedAt: Date.now(),
     });
   },
