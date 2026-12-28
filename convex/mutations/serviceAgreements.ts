@@ -224,6 +224,7 @@ export const createDraftFromAcceptedProposal = mutation({
     await requireSubscriptionOperation(ctx, owner.companyId, "new_operational_work");
     const companyId = owner.companyId!;
     const { proposal, snapshots } = await copyAcceptedProposalAddOnSnapshots(ctx, args.proposalId, companyId);
+    if (proposal.sourceKind === "independent" && proposal.serviceType !== "commercial") throw new Error("Continue residential service through the associated service request");
 
     const existing = await ctx.db
       .query("serviceAgreements")
@@ -320,7 +321,7 @@ export const createDraftFromAcceptedProposal = mutation({
       templateVersionAtGeneration: template?.version,
       templateBody,
       contentMode: "structured",
-      title: `${proposal.businessName || proposal.clientName} Service Agreement`,
+      title: `${proposal.businessName || proposal.clientName || clientName} Service Agreement`,
       status: "draft",
       agreementType: "commercial_cleaning",
       clientName,

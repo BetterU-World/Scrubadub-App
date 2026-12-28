@@ -1,5 +1,6 @@
 "use node";
 
+import type { Id } from "./_generated/dataModel";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { v } from "convex/values";
@@ -20,6 +21,19 @@ function cleanToken(token: string) {
   return trimmed;
 }
 
+export const publishProposal = action({
+  args: { userId: v.id("users"), sessionToken: v.string(), proposalId: v.id("proposals"), expectedRevision: v.number(),
+    reviewDigest: v.string(), operationKey: v.string(), reviewed: v.literal(true), method: v.union(v.literal("link"), v.literal("portal")), renew: v.boolean() },
+  returns: v.object({ issueId: v.id("proposalIssues"), revision: v.number(), url: v.optional(v.string()) }),
+  handler: async (ctx, args): Promise<{ issueId: Id<"proposalIssues">; revision: number; url?: string }> => {
+    const baseUrl = args.method === "link" ? appUrl() : undefined;
+    const nonce = args.method === "link" ? generateSecureToken() : undefined;
+    const result = await ctx.runMutation(internal.proposalPublishing.issue, { ...args, tokenNonce: nonce, tokenHash: nonce ? hashToken(proposalIssueToken(nonce)) : undefined });
+    return { issueId: result.issueId, revision: result.revision,
+      url: args.method === "link" && result.tokenNonce ? `${baseUrl}/proposal/${proposalIssueToken(result.tokenNonce)}` : undefined };
+  },
+});
+
 export const sendProposal = action({
   args: {
     userId: v.id("users"),
@@ -27,6 +41,7 @@ export const sendProposal = action({
     proposalId: v.id("proposals"),
     expectedRecipientEmail: v.optional(v.string()),
     expectedProposalRevision: v.optional(v.number()),
+    expectedReviewDigest: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<{ success: true; sentAt: number }> => {
     const owner = await requireOwnerOrManagerCapability(
@@ -38,7 +53,7 @@ export const sendProposal = action({
     const prepared = await ctx.runMutation(
       (internal as any).proposalDeliveryInternal.prepareProposalEmail,
       { ...ownerArgs, tokenNonce, tokenHash: hashToken(proposalIssueToken(tokenNonce)),
-        expectedRecipientEmail: args.expectedRecipientEmail, expectedProposalRevision: args.expectedProposalRevision }
+        expectedRecipientEmail: args.expectedRecipientEmail, expectedProposalRevision: args.expectedProposalRevision, expectedReviewDigest: args.expectedReviewDigest, userId: args.userId, sessionToken: args.sessionToken }
     );
     const viewUrl = `${baseUrl}/proposal/${proposalIssueToken(prepared.tokenNonce)}`;
     let sent = false;

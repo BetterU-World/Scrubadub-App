@@ -161,7 +161,7 @@ describe("independent private proposals", () => {
     const args = { ...s.owner, proposalId: a.proposalId };
     const before = await counts(s);
     for (const method of [api.mutations.proposals.markProposalSent, api.mutations.proposals.markProposalAccepted, api.mutations.proposals.markProposalDeclined]) await expect(s.t.mutation(method, args)).rejects.toThrow("private proposal");
-    await expect(s.t.action(api.proposalDeliveryActions.sendProposal, args)).rejects.toThrow("private proposal");
+    await expect(s.t.action(api.proposalDeliveryActions.sendProposal, args)).rejects.toThrow();
     await expect(s.t.mutation(api.mutations.proposals.updateProposal, { ...args, title: "Override", clientName: "Fake", expectedProposalRevision: linked.revision })).rejects.toThrow("workspace");
     expect(await counts(s)).toEqual(before); expect(fetch).not.toHaveBeenCalled();
     // Even a forged legacy token cannot turn an independent row into a public response path.

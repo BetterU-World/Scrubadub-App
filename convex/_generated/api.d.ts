@@ -322,6 +322,8 @@ import type * as partnerCompensation from "../partnerCompensation.js";
 import type * as periodicRules from "../periodicRules.js";
 import type * as platformProvisioning from "../platformProvisioning.js";
 import type * as propertyStandards from "../propertyStandards.js";
+import type * as clientProposals from "../clientProposals.js";
+import type * as proposalPublishing from "../proposalPublishing.js";
 import type * as proposalWorkspace from "../proposalWorkspace.js";
 import type * as proposalDeliveryActions from "../proposalDeliveryActions.js";
 import type * as proposalDeliveryInternal from "../proposalDeliveryInternal.js";
@@ -740,6 +742,8 @@ declare const fullApi: ApiFromModules<{
   periodicRules: typeof periodicRules;
   platformProvisioning: typeof platformProvisioning;
   propertyStandards: typeof propertyStandards;
+  clientProposals: typeof clientProposals;
+  proposalPublishing: typeof proposalPublishing;
   proposalWorkspace: typeof proposalWorkspace;
   proposalDeliveryActions: typeof proposalDeliveryActions;
   proposalDeliveryInternal: typeof proposalDeliveryInternal;

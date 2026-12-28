@@ -1,4 +1,4 @@
-import { assertSupportedProposalLifecycle } from "../lib/proposalLifecycle";
+import { assertOperationalProposal } from "../lib/proposalLifecycle";
 import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
@@ -166,7 +166,7 @@ export const create = mutation({
       throw new Error("Commercial accounts can only be created from accepted proposals");
     }
 
-    assertSupportedProposalLifecycle(proposal);
+    assertOperationalProposal(proposal);
     const sourceProposalId = args.sourceProposalId;
     const agreement = args.serviceAgreementId
       ? await ctx.db.get(args.serviceAgreementId)

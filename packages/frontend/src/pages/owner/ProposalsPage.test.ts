@@ -41,12 +41,14 @@ vi.mock("convex/react", () => ({
     return { proposalId: "proposal", revision: 11, status: "saved" };
   },
 }));
+vi.mock("@/components/owner/ProposalDeliveryPanel", () => ({ ProposalDeliveryPanel: () => null }));
+vi.mock("@/components/owner/ProposalSalesWork", () => ({ ProposalSalesWork: () => null }));
 import { ProposalWorkspace } from "./ProposalsPage";
 
 let root: Root; let host: HTMLDivElement;
 beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); state.locale = "en"; state.row = undefined; state.calls = []; state.lost = false; state.occupied = false; state.navigate.mockClear(); host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
-async function mount(initial: any = null) { await act(async () => root.render(createElement(ProposalWorkspace, { auth: { userId: "owner" as any, sessionToken: "owner" }, initial, access: { canManageClients: true, branded: true } }))); }
+async function mount(initial: any = null) { await act(async () => root.render(createElement(ProposalWorkspace, { auth: { userId: "owner" as any, sessionToken: "owner" }, initial, access: { canManageClients: true, branded: true, salesWorkEnabled: true } }))); }
 function button(text: string) { return Array.from(host.querySelectorAll("button")).find(element => element.textContent?.trim() === text)!; }
 async function enter(input: HTMLInputElement, value: string) { await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); }); }
 

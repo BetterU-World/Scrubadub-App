@@ -1,3 +1,6 @@
+import { recordIssuedProposalDecision } from "./lib/issuedProposalDecision";
+import { assertIndependentReady } from "./lib/proposalReadiness";
+import { requireOwnerOrManagerCapability } from "./lib/sessionAuth";
 import { assertSupportedProposalLifecycle } from "./lib/proposalLifecycle";
 import { requireSubscriptionOperation } from "./lib/subscriptionOperations";
 import { internalMutation, internalQuery } from "./_generated/server";
@@ -83,10 +86,11 @@ export async function safeProposalPayload(ctx: any, proposal: any, { forNewIssue
   }
   const presentation = branded ? proposal.presentation ?? { locale: "en" } : undefined;
   const money = (cents: number | undefined) => formatCents(cents, presentation?.locale ?? "en");
-  const [request, relationship, branding] = await Promise.all([
+  const [request, relationship, branding, property] = await Promise.all([
     proposal.clientRequestId ? ctx.db.get(proposal.clientRequestId) : null,
     proposal.clientRelationshipId ? ctx.db.get(proposal.clientRelationshipId) : null,
     companyBranding(ctx, proposal.companyId, branded),
+    proposal.propertyId ? ctx.db.get(proposal.propertyId) : null,
   ]);
 
   const totals = calculateProposalTotals(proposal);
@@ -107,11 +111,11 @@ export async function safeProposalPayload(ctx: any, proposal: any, { forNewIssue
     presentation,
     company: branding,
     recipientEmail: proposalEmailRecipient(proposal, request, relationship).email,
-    clientName: proposal.clientName ?? "",
+    clientName: proposal.clientName || (relationship?.companyId === proposal.companyId ? relationship.displayName : ""),
     proposal: {
       title: proposal.title,
       businessName: proposal.businessName ?? null,
-      propertyAddress: proposal.propertyAddress ?? null,
+      propertyAddress: proposal.propertyAddress ?? (property?.companyId === proposal.companyId && (!property.clientRelationshipId || property.clientRelationshipId === proposal.clientRelationshipId) ? property.address : null),
       serviceFrequency: proposal.serviceFrequency ?? null,
       serviceFrequencyLabel: formatFrequency(proposal.serviceFrequency),
       serviceFrequencyNotes: proposal.serviceFrequencyNotes ?? null,
@@ -136,13 +140,13 @@ export async function safeProposalPayload(ctx: any, proposal: any, { forNewIssue
   };
 }
 
-export function proposalEmailRecipient(proposal: { companyId: string; clientRelationshipId?: string },
+export function proposalEmailRecipient(proposal: { companyId: string; clientRelationshipId?: string; sourceKind?: string; preliminaryEmail?: string },
   request: { companyId: string; requesterEmail: string } | null,
   relationship: { companyId: string; email?: string; displayName: string } | null) {
   const scoped = relationship?.companyId === proposal.companyId ? relationship : null;
   const requestEmail = request?.companyId === proposal.companyId ? request.requesterEmail.trim().toLowerCase() : null;
   const relationshipEmail = scoped?.email?.trim().toLowerCase();
-  const email = relationshipEmail ?? requestEmail;
+  const email = proposal.sourceKind === "independent" ? proposal.preliminaryEmail?.trim().toLowerCase() || relationshipEmail : relationshipEmail ?? requestEmail;
   return {
     email: email || null,
     canSend: !!email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),
@@ -184,6 +188,7 @@ export const prepareProposalEmail = internalMutation({
     companyId: v.id("companies"), proposalId: v.id("proposals"),
     tokenNonce: v.string(), tokenHash: v.string(),
     expectedRecipientEmail: v.optional(v.string()), expectedProposalRevision: v.optional(v.number()),
+    expectedReviewDigest: v.optional(v.string()), userId: v.optional(v.id("users")), sessionToken: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const proposal = await ctx.db.get(args.proposalId);
@@ -192,7 +197,7 @@ export const prepareProposalEmail = internalMutation({
       throw new Error("Proposal draft changed. Review the current offer before sending.");
     }
     if (proposal.status === "accepted" || proposal.status === "declined") throw new Error("Accepted or declined proposals cannot be sent");
-    const now = Date.now();
+    const now = proposal.sourceKind === "independent" || proposal.publicationVersion === 1 ? Math.max(Date.now(), proposal.updatedAt + 1) : Date.now();
     const previousAttempt = proposal.pendingDeliveryAttemptId
       ? await ctx.db.get(proposal.pendingDeliveryAttemptId) : null;
     const stalePending = previousAttempt?.result === "pending" && now - previousAttempt.attemptedAt >= PENDING_DELIVERY_RECOVERY_MS;
@@ -202,7 +207,13 @@ export const prepareProposalEmail = internalMutation({
       throw new Error("A proposal delivery attempt is still pending");
     }
     await requireSubscriptionOperation(ctx, proposal.companyId, "new_operational_work");
-    assertProposalReadyForDelivery(proposal);
+    if (proposal.sourceKind === "independent" || args.expectedReviewDigest !== undefined) {
+      if (!args.userId || !args.sessionToken || args.expectedProposalRevision === undefined) throw new Error("Review this proposal before delivery");
+      const actor = await requireOwnerOrManagerCapability(ctx, args.sessionToken, args.userId, "canManageSalesAndCommercial");
+      if (actor.companyId !== proposal.companyId) throw new Error("Access denied");
+      await assertIndependentReady(ctx, proposal, "email", args.expectedReviewDigest);
+    }
+    assertProposalReadyForDelivery(proposal.sourceKind === "independent" ? { ...proposal, publicationVersion: 1 } : proposal);
     let issue = previousAttempt
       ? await ctx.db.get(previousAttempt.issueId as any) as any
       : proposal.currentIssueId ? await ctx.db.get(proposal.currentIssueId) : null;
@@ -226,6 +237,7 @@ export const prepareProposalEmail = internalMutation({
         issueNumber: await nextIssueNumber(ctx, proposal._id),
         appliedEstimateRevisionId: proposal.appliedEstimateRevisionId,
         content: proposalIssueContent(currentPayload),
+        publicationVersion: proposal.sourceKind === "independent" || args.expectedReviewDigest !== undefined ? 1 : undefined,
         preparedAt: now, tokenNonce: args.tokenNonce, tokenHash: args.tokenHash,
         tokenCreatedAt: now,
       });
@@ -263,7 +275,7 @@ export const finishProposalEmail = internalMutation({
       proposal.pendingDeliveryAttemptId !== attempt._id || attempt.result !== "pending") throw new Error("Delivery attempt is no longer current");
     const issue = await ctx.db.get(attempt.issueId as any) as any;
     if (!issue || issue.proposalId !== proposal._id || issue.companyId !== args.companyId || issue.withdrawnAt) throw new Error("Proposal issue is no longer current");
-    const now = Date.now();
+    const now = proposal.sourceKind === "independent" || proposal.publicationVersion === 1 ? Math.max(Date.now(), proposal.updatedAt + 1) : Date.now();
     await ctx.db.patch(attempt._id, { result: args.result, resultAt: now });
     if (args.result === "unknown") return { sentAt: proposal.sentAt ?? null };
     if (args.result === "failed") {
@@ -272,9 +284,10 @@ export const finishProposalEmail = internalMutation({
       return { sentAt: proposal.sentAt ?? null };
     }
     if (!issue.issuedAt) await ctx.db.patch(issue._id, { issuedAt: now });
-    assertSupportedProposalLifecycle(proposal);
+    assertSupportedProposalLifecycle(proposal.sourceKind === "independent" ? { ...proposal, publicationVersion: 1 } : proposal);
     const wasDraft = proposal.status === "draft";
     await ctx.db.patch(proposal._id, {
+      publicationVersion: proposal.sourceKind === "independent" || issue.publicationVersion === 1 ? 1 : proposal.publicationVersion,
       status: wasDraft ? "sent" : proposal.status,
       sentAt: proposal.sentAt ?? now,
       currentIssueId: issue._id,
@@ -283,7 +296,7 @@ export const finishProposalEmail = internalMutation({
       proposalTokenCreatedAt: undefined,
       updatedAt: now,
     });
-    if (wasDraft) await ctx.db.patch(proposal.clientRequestId, { leadStage: "proposal_sent", lastStageChangedAt: now });
+    if (wasDraft) if (proposal.clientRequestId) await ctx.db.patch(proposal.clientRequestId, { leadStage: "proposal_sent", lastStageChangedAt: now });
     return { sentAt: proposal.sentAt ?? now };
   },
 });
@@ -324,7 +337,7 @@ export const getClientProposalByTokenHash = internalQuery({
       .first();
     if (issue) {
       const proposal = await ctx.db.get(issue.proposalId);
-      if (!proposal || proposal.sourceKind === "independent" || proposal.companyId !== issue.companyId || proposal.currentIssueId !== issue._id ||
+      if (!proposal || (proposal.sourceKind === "independent" && proposal.publicationVersion !== 1) || proposal.companyId !== issue.companyId || proposal.currentIssueId !== issue._id ||
         issue.withdrawnAt || !issue.issuedAt || issueTokenExpired(issue) || proposal.status === "draft") return null;
       return issuedPayload(issue, proposal);
     }
@@ -352,32 +365,12 @@ export const respondToProposalByTokenHash = internalMutation({
       .first();
     if (issue) {
       const proposal = await ctx.db.get(issue.proposalId);
-      if (!proposal || proposal.sourceKind === "independent" || proposal.companyId !== issue.companyId || proposal.currentIssueId !== issue._id ||
+      if (!proposal || (proposal.sourceKind === "independent" && proposal.publicationVersion !== 1) || proposal.companyId !== issue.companyId || proposal.currentIssueId !== issue._id ||
         issue.withdrawnAt || !issue.issuedAt || issueTokenExpired(issue)) throw new Error(PROPOSAL_LINK_UNAVAILABLE_ERROR);
       if (proposal.status === "accepted" || proposal.status === "declined") return issuedPayload(issue, proposal);
       if (proposal.status !== "sent") throw new Error("This proposal is not ready for response");
       assertSupportedProposalLifecycle(proposal);
-      const now = Date.now();
-      if (args.decision === "accepted") {
-        await requireSubscriptionOperation(ctx, proposal.companyId, "new_operational_work");
-        assertProposalReadyForDelivery(proposal);
-        await ctx.db.patch(proposal._id, {
-          status: "accepted", acceptedAt: now, responseIssueId: issue._id,
-          responseSource: "client_token", proposalResponseNote: cleanNote(args.note), updatedAt: now,
-        });
-        await ctx.db.patch(proposal.clientRequestId, { leadStage: "accepted", lastStageChangedAt: now });
-        await notifyProposalDecision(ctx, proposal, "accepted", "client_token");
-      } else {
-        const request = await ctx.db.get(proposal.clientRequestId);
-        const requestPatch: Record<string, unknown> = { leadStage: "declined", lastStageChangedAt: now };
-        if (request && request.status !== "converted") requestPatch.status = "declined";
-        await ctx.db.patch(proposal._id, {
-          status: "declined", declinedAt: now, responseIssueId: issue._id,
-          responseSource: "client_token", proposalResponseNote: cleanNote(args.note), updatedAt: now,
-        });
-        await ctx.db.patch(proposal.clientRequestId, requestPatch);
-        await notifyProposalDecision(ctx, proposal, "declined", "client_token");
-      }
+      await recordIssuedProposalDecision(ctx, proposal, issue, args.decision, "client_token", args.note);
       return issuedPayload(issue, await ctx.db.get(proposal._id));
     }
     const proposal = await ctx.db
@@ -398,7 +391,7 @@ export const respondToProposalByTokenHash = internalMutation({
       throw new Error("This proposal is not ready for response");
     }
 
-    const now = Date.now();
+    const now = proposal.publicationVersion === 1 ? Math.max(Date.now(), proposal.updatedAt + 1) : Date.now();
     if (args.decision === "accepted") {
         await requireSubscriptionOperation(ctx, proposal.companyId, "new_operational_work");
       assertProposalReadyForDelivery(proposal);
@@ -409,13 +402,13 @@ export const respondToProposalByTokenHash = internalMutation({
         responseSource: "client_token",
         updatedAt: now,
       });
-      await ctx.db.patch(proposal.clientRequestId, {
+      if (proposal.clientRequestId) await ctx.db.patch(proposal.clientRequestId, {
         leadStage: "accepted",
         lastStageChangedAt: now,
       });
       await notifyProposalDecision(ctx, proposal, "accepted", "client_token");
     } else {
-      const request = await ctx.db.get(proposal.clientRequestId);
+      const request = proposal.clientRequestId ? await ctx.db.get(proposal.clientRequestId) : null;
       const requestPatch: Record<string, unknown> = {
         leadStage: "declined",
         lastStageChangedAt: now,
@@ -429,7 +422,7 @@ export const respondToProposalByTokenHash = internalMutation({
         responseSource: "client_token",
         updatedAt: now,
       });
-      await ctx.db.patch(proposal.clientRequestId, requestPatch);
+      if (proposal.clientRequestId) await ctx.db.patch(proposal.clientRequestId, requestPatch);
       await notifyProposalDecision(ctx, proposal, "declined", "client_token");
     }
 

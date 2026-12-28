@@ -1,3 +1,4 @@
+import { recurringProposalQuote } from "./lib/proposalWorkspaceModel";
 import { privateMediaTables, privatePhoto } from "./lib/walkthroughMediaModel";
 import { estimateManagedLine, transferReceipt } from "./lib/estimateProposalTransfer";
 import { estimateAddOnSelection, quoteBreakdown } from "./lib/estimateAddOns";
@@ -1810,6 +1811,10 @@ export default defineSchema({
   }).index("by_estimateId", ["estimateId"]),
 
   proposals: defineTable({
+    publicationVersion: v.optional(v.literal(1)),
+    portalPublishedIssueId: v.optional(v.id("proposalIssues")),
+    recurringQuote: v.optional(recurringProposalQuote),
+    scopeImport: v.optional(v.object({ walkthroughId: v.id("walkthroughs"), sourceRevision: v.number(), resultScope: v.string() })),
     estimateManagedLines: v.optional(v.array(estimateManagedLine)),
     estimateTransfer: v.optional(transferReceipt),
     propertyId: v.optional(v.id("properties")),
@@ -1862,8 +1867,9 @@ export default defineSchema({
     currentIssueId: v.optional(v.id("proposalIssues")),
     pendingDeliveryAttemptId: v.optional(v.id("transactionalDocumentDeliveryAttempts")),
     responseIssueId: v.optional(v.id("proposalIssues")),
-    responseSource: v.optional(v.union(v.literal("client_token"), v.literal("owner_reported"))),
+    responseSource: v.optional(v.union(v.literal("client_token"), v.literal("client_portal"), v.literal("owner_reported"))),
     responseRecordedByUserId: v.optional(v.id("users")),
+    responseClientUserId: v.optional(v.id("clientUsers")),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -1883,9 +1889,12 @@ export default defineSchema({
   proposalWorkspaceOperations: defineTable({
     companyId: v.id("companies"), actorId: v.id("users"), operationKey: v.string(),
     proposalId: v.id("proposals"), resultRevision: v.number(),
+    issueId: v.optional(v.id("proposalIssues")), operationKind: v.optional(v.string()),
   }).index("by_companyId_actorId_operationKey", ["companyId", "actorId", "operationKey"]),
 
   proposalIssues: defineTable({
+    publicationVersion: v.optional(v.literal(1)),
+
     companyId: v.id("companies"),
     proposalId: v.id("proposals"),
     issueNumber: v.number(),
@@ -1916,7 +1925,7 @@ export default defineSchema({
     documentKind: v.union(v.literal("proposal"), v.literal("service_agreement"), v.literal("invoice")),
     documentId: v.string(),
     issueId: v.string(),
-    channel: v.union(v.literal("email"), v.literal("owner_reported_outside_send")),
+    channel: v.union(v.literal("email"), v.literal("owner_reported_outside_send"), v.literal("link"), v.literal("portal")),
     recipientEmail: v.optional(v.string()),
     attemptedAt: v.number(),
     resultAt: v.optional(v.number()),

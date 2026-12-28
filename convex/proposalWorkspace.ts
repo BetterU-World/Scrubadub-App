@@ -1,3 +1,7 @@
+import { requireSmartEstimatePreview } from "./lib/smartEstimateAccess";
+import { assertPricingEdit } from "./mutations/proposals";
+import { stablePricingFingerprint } from "./lib/estimateProposalTransfer";
+import { checkedOwnedTransfer, estimateContext } from "./mutations/smartEstimates";
 import { v, ConvexError, type Infer } from "convex/values";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
@@ -7,7 +11,7 @@ import { requireSubscriptionOperation } from "./lib/subscriptionOperations";
 import { requireActiveSubscription } from "./lib/subscriptionGating";
 import { logAudit } from "./lib/helpers";
 import { hasOwnerOrManagerPermission } from "./lib/auth";
-import { workspaceValues, workspaceResult, workspaceAssociation } from "./lib/proposalWorkspaceModel";
+import { recurringProposalQuote, workspaceValues, workspaceResult, workspaceAssociation } from "./lib/proposalWorkspaceModel";
 import { validateProposalAddOnLines, calculateProposalTotals } from "./lib/proposalAddOnLineItems";
 import { safeProposalPayload } from "./proposalDeliveryInternal";
 import { proposalIssueContent, proposalIssueContentValidator } from "./lib/proposalIssueContent";
@@ -68,8 +72,99 @@ async function record(ctx: MutationCtx, user: Awaited<ReturnType<typeof actor>>,
 }
 const nextRevision = (proposal: Doc<"proposals">) => Math.max(Date.now(), proposal.updatedAt + 1);
 
+export const associateOperationalRequest = mutation({
+  args: { ...auth, proposalId: v.id("proposals"), expectedRevision: v.number(), requestId: v.id("clientRequests"), operationKey: v.string() }, returns: workspaceResult,
+  handler: async (ctx, args) => {
+    const user = await actor(ctx, args, true); const p = await ctx.db.get(args.proposalId);
+    if (!p || p.companyId !== user.companyId || p.sourceKind !== "independent" || p.status !== "accepted" || p.pendingDeliveryAttemptId || !p.responseIssueId) fail("readOnly");
+    const prior = await ctx.db.query("proposalWorkspaceOperations").withIndex("by_companyId_actorId_operationKey", q => q.eq("companyId", user.companyId).eq("actorId", user._id).eq("operationKey", args.operationKey)).unique();
+    if (prior) { if (prior.proposalId !== p._id || prior.operationKind !== "operational") fail("invalidOperation"); return { proposalId: p._id, revision: prior.resultRevision, status: "recovered" as const }; }
+    if (!/^[a-zA-Z0-9_-]{16,100}$/.test(args.operationKey) || p.updatedAt !== args.expectedRevision) fail("invalidOperation");
+    const issue = await ctx.db.get(p.responseIssueId), request = await ctx.db.get(args.requestId);
+    if (!issue || issue.companyId !== user.companyId || issue.proposalId !== p._id || !issue.issuedAt || issue.withdrawnAt || !request || request.companyId !== user.companyId ||
+      request.status === "archived" || request.clientRelationshipId !== p.clientRelationshipId || (p.clientRequestId && p.clientRequestId !== request._id) || (p.propertyId && p.propertyId !== request.propertyId)) fail("associationConflict");
+    const property = request.propertyId ? await ctx.db.get(request.propertyId) : null;
+    if (request.propertyId && (!property || property.companyId !== user.companyId || !property.active || (property.clientRelationshipId && property.clientRelationshipId !== p.clientRelationshipId))) fail("associationConflict");
+    if (p.serviceType === "commercial" ? (property ? !["commercial", "office"].includes(property.type) : request.leadType !== "commercial") : request.leadType === "commercial" || (property && ["commercial", "office"].includes(property.type))) fail("associationConflict");
+    const address = property?.companyId === user.companyId ? property.address : request.propertySnapshot?.address;
+    if (!address || address.trim().toLowerCase() !== issue.content.proposal.propertyAddress?.trim().toLowerCase()) fail("associationConflict");
+    const occupied = await ctx.db.query("proposals").withIndex("by_clientRequestId", q => q.eq("clientRequestId", request._id)).take(2);
+    if (occupied.some(row => row._id !== p._id)) fail("associationConflict");
+    const revision = nextRevision(p);
+    await ctx.db.patch(p._id, { clientRequestId: request._id, propertyId: request.propertyId, updatedAt: revision });
+    await ctx.db.insert("proposalWorkspaceOperations", { companyId: user.companyId, actorId: user._id, operationKey: args.operationKey, proposalId: p._id, resultRevision: revision, operationKind: "operational" });
+    return { proposalId: p._id, revision, status: "saved" as const };
+  },
+});
+
+export const importScope = mutation({
+  args: { ...operation, walkthroughId: v.id("walkthroughs"), sourceRevision: v.number(), mode: v.union(v.literal("append"), v.literal("replace"), v.literal("keep")) }, returns: workspaceResult,
+  handler: async (ctx, args) => {
+    const state = await begin(ctx, args); if (state.recovered) return state.recovered;
+    const p = state.proposal; if (!p || p.archivedAt !== undefined) fail("readOnly");
+    await requireSmartEstimatePreview(ctx, args, "sales");
+    const source = await ctx.db.get(args.walkthroughId);
+    if (!source || source.companyId !== p.companyId || source.appointmentStatus === "cancelled" || !["completed", "proposal_created"].includes(source.status) ||
+      (source.editRevision ?? 0) !== args.sourceRevision || !source.proposalReadyScopeText || source.proposalReadyScopeText !== source.scopeNotes?.trim()) fail("scopeUnavailable");
+    if ((source.clientRequestId && source.clientRequestId !== p.clientRequestId) || (source.clientRelationshipId && source.clientRelationshipId !== p.clientRelationshipId) || (source.propertyId && source.propertyId !== p.propertyId)) fail("associationConflict");
+    if (args.mode === "keep" || (p.scopeImport?.walkthroughId === source._id && p.scopeImport.sourceRevision === args.sourceRevision && p.scopeImport.resultScope === p.scopeOfWork)) return record(ctx, state.user, args.operationKey, p._id, p.updatedAt);
+    const scope = args.mode === "append" && p.scopeOfWork ? `${p.scopeOfWork}\n\n${source.proposalReadyScopeText}` : source.proposalReadyScopeText;
+    if (scope.length > 4000) fail("invalidContent");
+    const revision = nextRevision(p);
+    await ctx.db.patch(p._id, { scopeOfWork: scope, scopeImport: { walkthroughId: source._id, sourceRevision: args.sourceRevision, resultScope: scope }, updatedAt: revision });
+    return record(ctx, state.user, args.operationKey, p._id, revision);
+  },
+});
+
+export const retainRecurringQuote = mutation({
+  args: { ...operation, revisionId: v.id("smartEstimateRevisions") }, returns: workspaceResult,
+  handler: async (ctx, args) => {
+    const state = await begin(ctx, args); if (state.recovered) return state.recovered;
+    const p = state.proposal; if (!p || p.archivedAt !== undefined) fail("readOnly");
+    await requireSmartEstimatePreview(ctx, args, "sales");
+    const approved = await ctx.db.get(args.revisionId);
+    const estimate = approved ? await ctx.db.get(approved.estimateId) : null;
+    if (!approved || !estimate || approved.companyId !== p.companyId || estimate.companyId !== p.companyId || estimate.archivedAt !== undefined || !estimate.clientRequestId ||
+      estimate.clientRequestId !== p.clientRequestId || approved.draftRevision !== estimate.draftRevision ||
+      (approved.clientRelationshipId && approved.clientRelationshipId !== p.clientRelationshipId) || approved.propertyId !== estimate.propertyId ||
+      approved.walkthroughId !== estimate.walkthroughId || (approved.proposalId && approved.proposalId !== p._id) || approved.approvalVersion !== 2 || !approved.selectionSnapshot || !approved.quoteBreakdown) fail("associationConflict");
+    const walkthrough = estimate.walkthroughId ? await ctx.db.get(estimate.walkthroughId) : null;
+    if ((approved.propertyId && approved.propertyId !== p.propertyId) || walkthrough?.status === "archived" || walkthrough?.appointmentStatus === "cancelled") fail("associationConflict");
+    const basis = approved.serviceContext?.quoteBasis ?? approved.input.cadence;
+    const context = { estimate, ...await estimateContext(ctx, p.companyId, estimate.clientRequestId, estimate.walkthroughId) };
+    const { quote } = checkedOwnedTransfer(context, p, approved, true);
+    const recurringQuote = { version: 2 as const, revisionId: approved._id, basis, selections: approved.selectionSnapshot, quote };
+    if (stablePricingFingerprint(recurringQuote) === stablePricingFingerprint(p.recurringQuote)) return record(ctx, state.user, args.operationKey, p._id, p.updatedAt);
+    const revision = nextRevision(p);
+    await ctx.db.patch(p._id, { recurringQuote, updatedAt: revision });
+    return record(ctx, state.user, args.operationKey, p._id, revision);
+  },
+});
+
+const sourceOption = v.object({ id: v.union(v.id("smartEstimates"), v.id("walkthroughs")), title: v.string(), requestId: v.optional(v.id("clientRequests")), revision: v.number(), approvalId: v.optional(v.id("smartEstimateRevisions")), recurring: v.boolean(), quote: v.optional(recurringProposalQuote), scope: v.optional(v.string()) });
+const sourcePage = paginationResultValidator(sourceOption);
+export const salesSources = query({
+  args: { ...auth, kind: v.union(v.literal("estimate"), v.literal("walkthrough")), paginationOpts: paginationOptsValidator }, returns: sourcePage,
+  handler: async (ctx, args): Promise<Infer<typeof sourcePage>> => {
+    const user = await actor(ctx, args); await requireSmartEstimatePreview(ctx, args, "sales"); if (args.paginationOpts.numItems < 1 || args.paginationOpts.numItems > 25) fail("invalidContent");
+    if (args.kind === "estimate") {
+      const page = await ctx.db.query("smartEstimates").withIndex("by_companyId_archivedAt_updatedAt", q => q.eq("companyId", user.companyId).eq("archivedAt", undefined)).order("desc").paginate(args.paginationOpts);
+      return { ...page, page: await Promise.all(page.page.filter(row => row.archivedAt === undefined).map(async row => {
+        const approved = await ctx.db.query("smartEstimateRevisions").withIndex("by_estimateId", q => q.eq("estimateId", row._id)).order("desc").first();
+        return { id: row._id, title: row.serviceContext?.title || row.prospect?.name || "", requestId: row.clientRequestId, revision: row.draftRevision,
+          approvalId: approved?.companyId === user.companyId && approved.draftRevision === row.draftRevision ? approved._id : undefined,
+          quote: approved?.companyId === user.companyId && approved.approvalVersion === 2 && approved.quoteBreakdown && approved.selectionSnapshot ? { version: 2 as const, revisionId: approved._id, basis: approved.serviceContext?.quoteBasis ?? approved.input.cadence, selections: approved.selectionSnapshot, quote: approved.quoteBreakdown } : undefined,
+          recurring: row.serviceContext?.quoteBasis === "per_service" || !!row.addOnSelections?.some(item => item.chargeBasis === "per_service" || item.firstService || (item.chargeBasis === "monthly" && row.input.cadence !== "monthly")) };
+      })) };
+    }
+    const page = await ctx.db.query("walkthroughs").withIndex("by_company", q => q.eq("companyId", user.companyId)).order("desc").paginate(args.paginationOpts);
+    return { ...page, page: page.page.filter(row => ["completed", "proposal_created"].includes(row.status) && row.appointmentStatus !== "cancelled").map(row => ({ id: row._id, title: row.title, requestId: row.clientRequestId,
+      revision: row.editRevision ?? 0, recurring: false, scope: row.proposalReadyScopeText === row.scopeNotes?.trim() ? row.proposalReadyScopeText : undefined })) };
+  },
+});
+
 export const save = mutation({
-  args: { ...operation, values: workspaceValues }, returns: workspaceResult,
+  args: { ...operation, values: workspaceValues, confirmedEstimateRevisionId: v.optional(v.id("smartEstimateRevisions")), clearRecurringQuote: v.optional(v.boolean()) }, returns: workspaceResult,
   handler: async (ctx, args) => {
     const state = await begin(ctx, args);
     if (state.recovered) return state.recovered;
@@ -84,10 +179,15 @@ export const save = mutation({
     }
     const branded = await smartEstimatesAuthoringEnabled(ctx, state.user.companyId, "brandedProposal");
     if (content.presentation && !branded && JSON.stringify(content.presentation) !== JSON.stringify(state.proposal?.presentation)) fail("brandingUnavailable");
-    // This workspace never imports estimates in 03A. Reject forged provenance and catalog IDs.
+    if (state.proposal) {
+      const before = { monthly: state.proposal.monthlyPriceCents, once: state.proposal.oneTimePriceCents, lines: state.proposal.addOnLineItems ?? [], frequency: state.proposal.serviceFrequency };
+      const after = { monthly: content.monthlyPriceCents, once: content.oneTimePriceCents, lines: content.addOnLineItems, frequency: content.serviceFrequency };
+      assertPricingEdit(state.proposal, { expectedProposalRevision: args.expectedRevision, confirmedEstimateRevisionId: args.confirmedEstimateRevisionId }, stablePricingFingerprint(before) !== stablePricingFingerprint(after));
+    }
+    // Only established imported origins may survive workspace edits.
     for (const line of content.addOnLineItems) {
-      if (line.sourceType === "request_snapshot") fail("invalidContent");
       const previous = state.proposal?.addOnLineItems?.find(item => item.lineItemId === line.lineItemId);
+      if (line.sourceType === "request_snapshot" && (!previous || previous.sourceType !== "request_snapshot" || previous.sourceClientRequestId !== line.sourceClientRequestId || previous.sourceCompanyAddOnId !== line.sourceCompanyAddOnId)) fail("invalidContent");
       if (line.sourceType === "catalog" && (!previous || previous.sourceCompanyAddOnId !== line.sourceCompanyAddOnId)) {
         const catalog = line.sourceCompanyAddOnId ? await ctx.db.get("companyAddOns", line.sourceCompanyAddOnId) : null;
         if (!catalog || catalog.companyId !== state.user.companyId || !catalog.isActive || catalog.archivedAt !== undefined) fail("invalidContent");
@@ -98,7 +198,10 @@ export const save = mutation({
       ...content, companyId: state.user.companyId, createdByUserId: state.user._id,
       sourceKind: "independent", status: "draft", createdAt: now, updatedAt: now,
     });
-    if (state.proposal) await ctx.db.patch(id, { ...content, updatedAt: now });
+    if (state.proposal) {
+      const pricingChanged = stablePricingFingerprint([content.monthlyPriceCents, content.oneTimePriceCents, content.addOnLineItems, content.serviceFrequency]) !== stablePricingFingerprint([state.proposal.monthlyPriceCents, state.proposal.oneTimePriceCents, state.proposal.addOnLineItems ?? [], state.proposal.serviceFrequency]);
+      await ctx.db.patch(id, { ...content, ...(pricingChanged ? { appliedEstimateRevisionId: undefined } : {}), ...(args.clearRecurringQuote ? { recurringQuote: undefined } : {}), updatedAt: now });
+    }
     return record(ctx, state.user, args.operationKey, id, now);
   },
 });
@@ -177,8 +280,8 @@ export const associate = mutation({
   },
 });
 
-export const access = query({ args: auth, returns: v.object({ canManageClients: v.boolean(), branded: v.boolean() }),
-  handler: async (ctx, args) => { const user = await actor(ctx, args); return { canManageClients: hasOwnerOrManagerPermission(user, "canManageClients"), branded: await smartEstimatesAuthoringEnabled(ctx, user.companyId, "brandedProposal") }; },
+export const access = query({ args: auth, returns: v.object({ canManageClients: v.boolean(), branded: v.boolean(), salesWorkEnabled: v.boolean() }),
+  handler: async (ctx, args) => { const user = await actor(ctx, args); return { canManageClients: hasOwnerOrManagerPermission(user, "canManageClients"), salesWorkEnabled: await smartEstimatesAuthoringEnabled(ctx, user.companyId, "estimates"), branded: await smartEstimatesAuthoringEnabled(ctx, user.companyId, "brandedProposal") }; },
 });
 export const preview = query({
   args: { ...auth, values: workspaceValues }, returns: proposalIssueContentValidator,
@@ -189,6 +292,7 @@ export const preview = query({
 });
 const detail = v.object({ proposalId: v.id("proposals"), revision: v.number(), status, archived: v.boolean(), independent: v.boolean(),
   values: workspaceValues, association: workspaceAssociation, preview: proposalIssueContentValidator,
+  recurringQuote: v.optional(recurringProposalQuote), appliedEstimateRevisionId: v.optional(v.id("smartEstimateRevisions")), pending: v.boolean(),
   customerLabel: v.optional(v.string()), propertyLabel: v.optional(v.string()) });
 export const get = query({
   args: { ...auth, proposalId: v.id("proposals") }, returns: v.union(detail, v.null()),
@@ -203,7 +307,7 @@ export const get = query({
     const customer = row.clientRelationshipId ? await ctx.db.get(row.clientRelationshipId) : null;
     const property = row.propertyId ? await ctx.db.get(row.propertyId) : null;
     return { proposalId: row._id, revision: row.updatedAt, status: row.status, archived: row.archivedAt !== undefined,
-      independent: row.sourceKind === "independent", values: content,
+      independent: row.sourceKind === "independent", values: content, recurringQuote: row.recurringQuote, appliedEstimateRevisionId: row.appliedEstimateRevisionId, pending: !!row.pendingDeliveryAttemptId,
       association: { clientRelationshipId: row.clientRelationshipId, propertyId: row.propertyId, clientRequestId: row.clientRequestId },
       customerLabel: customer?.companyId === row.companyId ? customer.displayName : undefined,
       propertyLabel: property?.companyId === row.companyId ? property.address : undefined,

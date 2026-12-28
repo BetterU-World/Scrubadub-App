@@ -1,3 +1,4 @@
+import { ClientProposalPage } from "@/pages/client/ClientProposalPage";
 import { WalkthroughWorkspacePage } from "@/components/owner/WalkthroughWorkspacePage";
 import { PropertyStandardsPage } from "@/pages/owner/PropertyStandardsPage";
 import { ChecklistLibraryPage } from "@/pages/owner/ChecklistLibraryPage";
@@ -268,6 +269,7 @@ function StaffAuthApp() {
             <Route path="/client/requests/:requestId" component={ClientRequestDetailPage} />
             <Route path="/client/requests" component={ClientRequestsPage} />
             <Route path="/client/services" component={ClientServicesPage} />
+            <Route path="/client/proposals/:proposalId" component={ClientProposalPage} />
             <Route path="/client/documents" component={ClientDocumentsPage} />
             <Route path="/client/billing" component={ClientBillingPage} />
             <Route path="/client/locations" component={ClientLocationsPage} />

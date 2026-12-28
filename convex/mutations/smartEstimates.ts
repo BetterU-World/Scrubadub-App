@@ -278,7 +278,7 @@ async function targetProposal(
   estimate: Awaited<ReturnType<typeof ownedEstimate>>,
 ) {
   const { proposal } = await getOwnedProposal(ctx, args.sessionToken, args.userId, args.proposalId);
-  requireDraft(proposal);
+  requireDraft(proposal, true);
   if (proposal.clientRequestId !== estimate.estimate.clientRequestId ||
       (estimate.relationshipId && proposal.clientRelationshipId !== estimate.relationshipId) ||
       (estimate.estimate.walkthroughId && proposal.sourceWalkthroughId &&
@@ -1355,10 +1355,11 @@ export const associateWork = mutation({
   },
 });
 
-function checkedOwnedTransfer(
+export function checkedOwnedTransfer(
   context: Awaited<ReturnType<typeof ownedEstimate>>,
   proposal: Doc<"proposals">,
   revision: Doc<"smartEstimateRevisions">,
+  allowPrivateRecurring = false,
 ) {
   const e = context.estimate;
   if (
@@ -1382,8 +1383,8 @@ function checkedOwnedTransfer(
   if (revision.approvalVersion !== 2 || !selections || !revision.quoteBreakdown)
     throw Error("Unsupported estimate approval");
   if (
-    basis === "per_service" ||
-    selections.some((s) => s.chargeBasis === "per_service")
+    !allowPrivateRecurring && (basis === "per_service" ||
+    selections.some((s) => s.chargeBasis === "per_service"))
   )
     throw Error(
       "Recurring per-service proposal handoff requires explicit conversion",
@@ -1406,7 +1407,7 @@ function checkedOwnedTransfer(
   )
     throw Error("Approved estimate no longer matches its calculation");
   return {
-    selections,
+    selections, quote,
     base: estimateProposalBase(
       revision.input.cadence,
       revision.approvedBaseCents,

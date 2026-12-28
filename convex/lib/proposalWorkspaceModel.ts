@@ -1,3 +1,4 @@
+import { quoteBreakdown, chargeBasis, estimateAddOnSelection } from "./estimateAddOns";
 import { v } from "convex/values";
 import { serviceType } from "./walkthroughTypes";
 import { proposalPresentationValidator } from "./proposalIssueContent";
@@ -23,3 +24,5 @@ export const workspaceAssociation = v.object({
   propertyId: v.optional(v.id("properties")), clientRequestId: v.optional(v.id("clientRequests")),
 });
 
+
+export const recurringProposalQuote = v.object({ version: v.literal(2), revisionId: v.id("smartEstimateRevisions"), basis: chargeBasis, selections: v.array(estimateAddOnSelection), quote: quoteBreakdown });

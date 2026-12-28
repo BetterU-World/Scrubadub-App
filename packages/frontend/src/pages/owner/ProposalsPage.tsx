@@ -1,3 +1,6 @@
+import { ProposalDeliveryPanel } from "@/components/owner/ProposalDeliveryPanel";
+import { ProposalSalesWork } from "@/components/owner/ProposalSalesWork";
+import { ProposalRecurringQuote } from "@/components/owner/ProposalRecurringQuote";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useRoute } from "wouter";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
@@ -76,12 +79,16 @@ export function ProposalWorkspace({ auth, initial, access }: { auth: Auth; initi
   const [busy, setBusy] = useState(false); const [error, setError] = useState<string>();
   const [outcome, setOutcome] = useState<Result>(); const [previewOpen, setPreviewOpen] = useState(false);
   const [associationOpen, setAssociationOpen] = useState(false);
+  const [associationSeed, setAssociationSeed] = useState<Id<"clientRequests">>();
+  const [adoptRevision, setAdoptRevision] = useState<number>();
+  const [manualConfirmed, setManualConfirmed] = useState(false);
+  const [clearRecurringQuote, setClearRecurringQuote] = useState(false);
   const pending = useRef<{ action: "save" | "archive" | "associate"; args: any; fingerprint: string }>();
   const inFlight = useRef(false); const notice = useRef<HTMLDivElement>(null);
   const save = useMutation(workspace.save); const archive = useMutation(workspace.archive); const associate = useMutation(workspace.associate);
-  const dirty = workspaceFingerprint(form, lines) !== saved;
+  const dirty = workspaceFingerprint(form, lines) !== saved || clearRecurringQuote;
   const readonly = !!row && (!row.independent || row.status !== "draft" || row.archived);
-  const blocked = restricted || readonly || busy || !!outcome;
+  const blocked = restricted || readonly || busy || !!outcome || !!row?.pending;
   useEffect(() => { if (error || outcome) notice.current?.focus(); }, [error, outcome]);
   useEffect(() => {
     if (!dirty && !pending.current) return;
@@ -102,12 +109,17 @@ export function ProposalWorkspace({ auth, initial, access }: { auth: Auth; initi
     pending.current = undefined; setOutcome(undefined); setError(undefined);
     if (!initial) navigate(`/proposals/${row.proposalId}`, { replace: true });
   }
+  useEffect(() => {
+    if (adoptRevision === undefined || !canonical) return;
+    if (canonical.revision === adoptRevision) { loadSaved(); setAdoptRevision(undefined); }
+    else if (canonical.revision > adoptRevision) { setOutcome({ proposalId: canonical.proposalId, revision: canonical.revision, status: "conflict" }); setAdoptRevision(undefined); }
+  }, [adoptRevision, canonical]);
   async function persist(action: "save" | "archive" | "associate", extra?: any) {
     if (inFlight.current || restricted || outcome || lineEdits.length || (pending.current && pending.current.action !== action)) return false;
     if (!pending.current) {
       if (action === "save" && !validateContent()) return false;
       pending.current = { action, fingerprint: workspaceFingerprint(form, lines), args: { ...auth, proposalId: id, expectedRevision: revision,
-        operationKey: crypto.randomUUID(), ...(action === "save" ? { values: content } : extra) } };
+        operationKey: crypto.randomUUID(), ...(action === "save" ? { values: content, confirmedEstimateRevisionId: manualConfirmed ? row?.appliedEstimateRevisionId : undefined, clearRecurringQuote } : extra) } };
     }
     inFlight.current = true; setBusy(true); setError(undefined);
     try {
@@ -116,7 +128,7 @@ export function ProposalWorkspace({ auth, initial, access }: { auth: Auth; initi
       setId(result.proposalId);
       if (result.status !== "saved") { setOutcome(result); return false; }
       setRevision(result.revision);
-      if (action === "save") setSaved(op.fingerprint);
+      if (action === "save") { setSaved(op.fingerprint); setManualConfirmed(false); setClearRecurringQuote(false); }
       pending.current = undefined; setOutcome(undefined); setAssociationOpen(false);
       if (!id && action === "save") navigate(`/proposals/${result.proposalId}`, { replace: true });
       return true;
@@ -136,7 +148,7 @@ export function ProposalWorkspace({ auth, initial, access }: { auth: Auth; initi
   if (id && canonical === null) return <p role="status">{t("proposalWorkspace.unavailable")}</p>;
   return <div className="mx-auto min-w-0 max-w-5xl space-y-4 [&_button]:min-h-11 [&_select]:min-h-11 [&_input:not([type=checkbox])]:min-h-11 [&_summary]:min-h-11 pb-[calc(1rem+env(safe-area-inset-bottom))]">
     <PageHeader title={form.title || t(id ? "proposals.editProposal" : "proposals.create")} back={{ href: "/proposals", label: t("proposalWorkspace.title") }} />
-    <div className="flex flex-wrap items-center gap-2">{!readonly && <button className="btn-primary min-h-11" disabled={busy || restricted || !!outcome || !!lineEdits.length || (!!id && !dirty && !pending.current)} onClick={() => void persist("save")}>{t("proposals.save")}</button>}<span className="badge">{t(row?.archived ? "proposalWorkspace.views.archived" : row && !row.independent ? `proposalWorkspace.views.${row.status}` : "proposalWorkspace.private")}</span>
+    <div className="flex flex-wrap items-center gap-2">{!readonly && <button className="btn-primary min-h-11" disabled={busy || restricted || !!outcome || !!lineEdits.length || (!!id && !dirty && !pending.current)} onClick={() => void persist("save")}>{t("proposals.save")}</button>}<span className="badge">{t(row?.archived ? "proposalWorkspace.views.archived" : row && row.status !== "draft" ? `proposalWorkspace.views.${row.status}` : "proposalWorkspace.private")}</span>
       {!row?.archived && <button className="btn-secondary min-h-11" onClick={openPreview}>{t("proposalWorkspace.preview")}</button>}
       {row?.independent && row.status === "draft" && !restricted && <button className="btn-secondary min-h-11" disabled={busy || dirty || !!pending.current || !!outcome || !!lineEdits.length} onClick={() => void persist("archive", { archived: !row.archived })}>{t(row.archived ? "proposalWorkspace.restore" : "proposalWorkspace.archive")}</button>}
     </div>
@@ -152,11 +164,15 @@ export function ProposalWorkspace({ auth, initial, access }: { auth: Auth; initi
         {outcome?.occupiedProposalId && <Link className="btn-secondary min-h-11" href={`/proposals/${outcome.occupiedProposalId}`}>{t("proposals.open")}</Link>}
       </div>
     </div>}
+    {row && <ProposalDeliveryPanel restricted={restricted} auth={auth} proposalId={row.proposalId} dirty={dirty || !!lineEdits.length || !!pending.current || !!outcome} onChanged={setAdoptRevision} />}
+    {row?.independent && row.status === "draft" && !restricted && access.salesWorkEnabled && <ProposalSalesWork auth={auth} proposalId={row.proposalId} revision={revision ?? row.revision} requestId={row.association.clientRequestId} scope={row.values.scopeOfWork} dirty={dirty || !!lineEdits.length || !!pending.current || !!outcome || !!row.pending} onChanged={setAdoptRevision} onAssociate={requestId => { setAssociationSeed(requestId); setAssociationOpen(true); }} />}
     {row && !row.independent ? <><p>{t("proposalWorkspace.existingHelp")}</p>{row.association.clientRequestId && <Link className="btn-primary inline-flex min-h-11 items-center" href={`/requests/${row.association.clientRequestId}#request-proposal`}>{t("proposals.open")}</Link>}<ProposalContentView content={row.preview} /></> : <>
-      <p className="text-sm text-gray-600">{t("proposalWorkspace.privateHelp")}</p>
+      <p className="text-sm text-gray-600">{t(!row || row.status === "draft" ? "proposalDelivery.authoringHelp" : "proposalDelivery.issuedHelp")}</p>
+      {row?.appliedEstimateRevisionId && row.status === "draft" && !row.archived && <label className="flex min-h-11 items-center gap-2"><input type="checkbox" disabled={blocked} checked={manualConfirmed} onChange={e => setManualConfirmed(e.target.checked)} />{t("proposalDelivery.manualConfirm")}</label>}
+      {row?.recurringQuote && <><ProposalRecurringQuote quote={row.recurringQuote} /><label className="flex min-h-11 items-center gap-2"><input type="checkbox" disabled={blocked} checked={clearRecurringQuote} onChange={e => setClearRecurringQuote(e.target.checked)} />{t("proposalDelivery.clearQuote")}</label></>}
       <fieldset disabled={blocked} className="min-w-0">
-        <ProposalEditor privateWorkspace proposal={{ ...row?.values, addOnLineItems: lines, updatedAt: revision, brandedAuthoringEnabled: access.branded }}
-          form={form} dirty={dirty || !id} saving={busy} revision={false} onChange={(field, value) => setForm(previous => ({ ...previous, [field]: value }))}
+        <ProposalEditor privateWorkspace proposal={{ ...row?.values, addOnLineItems: lines, updatedAt: revision, appliedEstimateRevisionId: row?.appliedEstimateRevisionId, brandedAuthoringEnabled: access.branded }}
+          form={form} dirty={dirty || !id || clearRecurringQuote} saving={busy} revision={false} onChange={(field, value) => setForm(previous => ({ ...previous, [field]: value }))}
           onSave={() => void persist("save")} onCancel={openPreview} onFeedback={(_message, type) => { if (type === "error") setError(t("proposalWorkspace.errors.invalidContent")); }}
           onLineEditingChange={(lineId, editing) => setLineEdits(previous => editing ? [...new Set([...previous, lineId])] : previous.filter(item => item !== lineId))}
           onAddCatalog={async (_catalogId, item) => { if (!item) return false;
@@ -168,11 +184,11 @@ export function ProposalWorkspace({ auth, initial, access }: { auth: Auth; initi
           associationContent={<div className="mt-4 space-y-2"><p className="text-sm">{row?.customerLabel || t("proposalWorkspace.customerUnknown")}{row?.propertyLabel ? ` · ${row.propertyLabel}` : ""}</p><button className="btn-secondary min-h-11" type="button" disabled={!id || !!pending.current} onClick={() => setAssociationOpen(true)}>{t("proposalWorkspace.associate")}</button>{!id && <p className="text-sm text-gray-600">{t("proposalWorkspace.saveBeforeAssociate")}</p>}</div>} />
       </fieldset>
       {lineEdits.length > 0 && <p role="status">{t("proposalWorkspace.extraHelp")}</p>}
-      {row && <AssociationDialog auth={auth} open={associationOpen} onClose={() => { setAssociationOpen(false); if (outcome?.status === "occupied") { pending.current = undefined; setOutcome(undefined); setError(undefined); } }} current={row.association} canManageClients={access.canManageClients} serviceType={form.serviceType}
-        busy={busy} error={error} onSubmit={async values => { if (await persist("associate", values)) return true; return false; }} />}
+      {row && <AssociationDialog auth={auth} open={associationOpen} onClose={() => { setAssociationOpen(false); setAssociationSeed(undefined); if (outcome?.status === "occupied") { pending.current = undefined; setOutcome(undefined); setError(undefined); } }} current={associationSeed ? { ...row.association, clientRequestId: associationSeed } : row.association} canManageClients={access.canManageClients} serviceType={form.serviceType}
+        busy={busy} error={error} onSubmit={async values => { if (await persist("associate", values)) { setAssociationSeed(undefined); return true; } return false; }} />}
     </>}
     <DialogShell open={previewOpen} onOpenChange={setPreviewOpen} title={t("proposalWorkspace.preview")} className="max-w-4xl" description={t("proposalWorkspace.previewHelp")}>
-      {previewContent ? <ProposalContentView content={{ ...previewContent, proposal: { ...previewContent.proposal, title: previewContent.proposal.title || t("proposalWorkspace.untitled") } }} /> : <PageLoader />}
+      {previewContent ? <ProposalContentView draft={!row || row.status === "draft"} content={{ ...previewContent, recurringQuote: row?.recurringQuote, proposal: { ...previewContent.proposal, title: previewContent.proposal.title || t("proposalWorkspace.untitled") } }} /> : <PageLoader />}
     </DialogShell>
   </div>;
 }

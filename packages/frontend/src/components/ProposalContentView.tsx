@@ -1,3 +1,4 @@
+import { ProposalRecurringQuote, type RecurringProposalQuote } from "./owner/ProposalRecurringQuote";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Printer } from "lucide-react";
@@ -5,6 +6,7 @@ import { printProposalDocument } from "./printProposalDocument";
 import "./proposalPrint.css";
 
 export type ProposalContent = {
+  recurringQuote?: RecurringProposalQuote;
   presentation?: { locale: "en" | "es"; exclusions?: string; terms?: string; validThrough?: string };
   company: { companyName: string; companyLogoUrl?: string | null; companyEmail?: string | null; companyPhone?: string | null };
   clientName: string;
@@ -28,11 +30,24 @@ function Detail({ label, value }: { label: string; value?: string | null }) {
   </div>;
 }
 
-export function ProposalContentView({ content, legacyBaseOnly = false, issueNumber }: {
-  content: ProposalContent; legacyBaseOnly?: boolean; issueNumber?: number;
+export function ProposalContentView({ content, legacyBaseOnly = false, issueNumber, draft = false }: {
+  content: ProposalContent; legacyBaseOnly?: boolean; issueNumber?: number; draft?: boolean;
 }) {
+  if (draft || (!content.presentation && issueNumber !== undefined)) return <PrintableProposal content={content} draft={draft} legacyBaseOnly={legacyBaseOnly} />;
   if (content.presentation && !legacyBaseOnly) return <BrandedProposalView content={content} presentation={content.presentation} issueNumber={issueNumber} />;
   return <LegacyProposalView content={content} legacyBaseOnly={legacyBaseOnly} />;
+}
+
+function PrintableProposal({ content, draft, legacyBaseOnly }: { content: ProposalContent; draft: boolean; legacyBaseOnly: boolean }) {
+  const ref = useRef<HTMLDivElement>(null); const [error, setError] = useState(false); const { t, i18n } = useTranslation();
+  const locale = content.presentation?.locale ?? (i18n?.language?.startsWith("es") ? "es" : "en");
+  return <div className="space-y-3"><div ref={ref}>
+    {draft && <p className="mb-4 border-b pb-2 font-semibold">{t("proposalDelivery.draft", { lng: locale })}</p>}
+    {content.presentation ? <BrandedProposalView content={content} presentation={content.presentation} /> : <LegacyProposalView content={content} legacyBaseOnly={legacyBaseOnly} />}
+    {content.recurringQuote && <ProposalRecurringQuote quote={content.recurringQuote} locale={locale} />}
+  </div><button className="btn-secondary min-h-11 print:hidden" onClick={() => setError(!ref.current || !printProposalDocument(ref.current, content.proposal.title, locale))}>{t("proposalDelivery.print", { lng: locale })}</button>
+    {error && <p role="alert">{t("proposals.branded.printBlocked", { lng: locale })}</p>}
+  </div>;
 }
 
 function LegacyProposalView({ content, legacyBaseOnly }: { content: ProposalContent; legacyBaseOnly: boolean }) {

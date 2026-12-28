@@ -73,8 +73,8 @@ export async function getOwnedProposal(
   return { owner, proposal: proposal as Doc<"proposals"> };
 }
 
-export function requireDraft(proposal: Doc<"proposals">) {
-  if (proposal.sourceKind === "independent") throw new Error("Continue this private proposal in its proposal workspace");
+export function requireDraft(proposal: Doc<"proposals">, allowIndependent = false) {
+  if (proposal.sourceKind === "independent" && !allowIndependent) throw new Error("Continue this private proposal in its proposal workspace");
   if (proposal.status !== "draft") throw new Error("Return the proposal to draft before editing");
   if (proposal.pendingDeliveryAttemptId) throw new Error("Wait for the pending proposal delivery attempt before editing");
 }
@@ -197,7 +197,7 @@ const pricingEditArgs = {
   confirmedEstimateRevisionId: v.optional(v.id("smartEstimateRevisions")),
 };
 
-function assertPricingEdit(proposal: Doc<"proposals">, args: {
+export function assertPricingEdit(proposal: Doc<"proposals">, args: {
   expectedProposalRevision?: number;
   confirmedEstimateRevisionId?: Id<"smartEstimateRevisions">;
 }, changesPricing: boolean) {
@@ -315,7 +315,7 @@ export const markProposalSent = mutation({
       proposalTokenCreatedAt: undefined,
       updatedAt: now,
     });
-    await ctx.db.patch(proposal.clientRequestId, {
+    if (proposal.clientRequestId) await ctx.db.patch(proposal.clientRequestId, {
       leadStage: "proposal_sent",
       lastStageChangedAt: now,
     });
@@ -340,7 +340,7 @@ export const markProposalAccepted = mutation({
       responseRecordedByUserId: args.userId,
       updatedAt: now,
     });
-    await ctx.db.patch(proposal.clientRequestId, {
+    if (proposal.clientRequestId) await ctx.db.patch(proposal.clientRequestId, {
       leadStage: "accepted",
       lastStageChangedAt: now,
     });
@@ -409,10 +409,11 @@ export const removeAddOnLine = mutation({
 });
 
 export const returnProposalToDraft = mutation({
-  args: { userId: v.id("users"), sessionToken: v.string(), proposalId: v.id("proposals") },
+  args: { userId: v.id("users"), sessionToken: v.string(), proposalId: v.id("proposals"), expectedProposalRevision: v.optional(v.number()) },
   handler: async (ctx, args) => {
     const { proposal } = await getOwnedProposal(ctx, args.sessionToken, args.userId, args.proposalId);
     await requireSubscriptionOperation(ctx, proposal.companyId, "new_operational_work");
+    if ((args.expectedProposalRevision !== undefined || proposal.sourceKind === "independent") && args.expectedProposalRevision !== proposal.updatedAt) throw new Error("Review the current proposal before withdrawing it");
     if (proposal.status !== "sent") throw new Error("Only sent proposals can return to draft");
     if (proposal.pendingDeliveryAttemptId) throw new Error("A proposal delivery attempt is still pending");
     const now = Date.now();
@@ -421,7 +422,9 @@ export const returnProposalToDraft = mutation({
       if (!issue || issue.companyId !== proposal.companyId || issue.proposalId !== proposal._id) throw new Error("Active proposal issue is invalid");
       await ctx.db.patch(issue._id, { withdrawnAt: now });
     }
-    await ctx.db.patch(proposal._id, { status: "draft", currentIssueId: undefined, sentAt: undefined, proposalTokenHash: undefined, proposalTokenCreatedAt: undefined, updatedAt: Math.max(now, proposal.updatedAt + 1) });
+    const revision = Math.max(now, proposal.updatedAt + 1);
+    await ctx.db.patch(proposal._id, { status: "draft", publicationVersion: undefined, portalPublishedIssueId: undefined, currentIssueId: undefined, sentAt: undefined, proposalTokenHash: undefined, proposalTokenCreatedAt: undefined, updatedAt: revision });
+    return revision;
   },
 });
 
@@ -447,7 +450,7 @@ export const markProposalDeclined = mutation({
       responseSource: "owner_reported",
       updatedAt: now,
     });
-    await ctx.db.patch(proposal.clientRequestId, requestPatch);
+    if (proposal.clientRequestId) await ctx.db.patch(proposal.clientRequestId, requestPatch);
     await notifyProposalDecision(ctx, proposal, "declined", "owner_reported", args.userId);
   },
 });

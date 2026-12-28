@@ -55,14 +55,15 @@ export function normalizedJobPrice(job: any) {
 }
 
 export async function acceptedOneTimeProposalPrice(ctx: any, proposal: any, request: any, relationshipId: any) {
-  if (proposal.sourceKind === "independent" || proposal.companyId !== request.companyId || proposal.clientRequestId !== request._id || proposal.clientRelationshipId !== relationshipId || proposal.status !== "accepted" || !proposal.responseIssueId || (proposal.responseSource !== "client_token" && (!proposal.responseRecordedByUserId || proposal.responseSource !== "owner_reported"))) return null;
+  if (proposal.companyId !== request.companyId || proposal.clientRequestId !== request._id || proposal.clientRelationshipId !== relationshipId || proposal.status !== "accepted" || !proposal.responseIssueId || (!["client_token", "client_portal"].includes(proposal.responseSource) && (!proposal.responseRecordedByUserId || proposal.responseSource !== "owner_reported"))) return null;
+  if (proposal.responseSource === "client_portal") { const customer = await ctx.db.get(relationshipId) as any; if (!customer || customer.clientUserId !== proposal.responseClientUserId) return null; }
   const issue = await ctx.db.get(proposal.responseIssueId) as any;
   if (!issue || issue.companyId !== request.companyId || issue.proposalId !== proposal._id || !issue.issuedAt || issue.withdrawnAt) return null;
   const content = issue.content.proposal;
   if (!content.totals.hasOneTimePricing || content.totals.hasMonthlyPricing || content.totals.hasUnfinalizedStartingAt) return null;
   const snapshot = checkedOneTimeProposalSnapshot(content.totals.baseOneTimePriceCents, content.addOnLineItems, `proposal:${issue._id}`);
   if (!snapshot || snapshot.totalCents !== content.totals.oneTimeTotalCents || snapshot.totalCents <= 0) return null;
-  return { snapshot, proposalId: proposal._id, issueId: issue._id, consent: { source: proposal.responseSource === "client_token" ? "client_in_app" as const : "owner_reported_outside" as const, acceptedAt: proposal.acceptedAt ?? issue.issuedAt, acceptedAmountCents: snapshot.totalCents, recordedByUserId: proposal.responseRecordedByUserId, proposalIssueId: issue._id } };
+  return { snapshot, proposalId: proposal._id, issueId: issue._id, consent: { source: proposal.responseSource !== "owner_reported" ? "client_in_app" as const : "owner_reported_outside" as const, acceptedAt: proposal.acceptedAt ?? issue.issuedAt, acceptedAmountCents: snapshot.totalCents, recordedByUserId: proposal.responseRecordedByUserId, proposalIssueId: issue._id } };
 }
 
 export async function resolveJobInvoiceablePricing(ctx: any, jobId: any, companyId: any) {
