@@ -158,8 +158,14 @@ describe("connected proposal delivery", () => {
     const row = await s.t.query(work.get, { ...s.owner, proposalId: a.proposalId });
     expect(row?.values.scopeOfWork).toBe("Clean floors\n\nClean entry and floors");
     for (const text of ["Secret code", "Private staffing", "Private risk", "Private caption", "private.example.test"]) expect(JSON.stringify(row?.preview)).not.toContain(text);
+    const kept = await s.t.mutation(work.importScope, { ...op(s, imported, 6), walkthroughId: source, sourceRevision: 1, mode: "keep" });
+    expect(kept.revision).toBe(imported.revision);
+    const repeated = await s.t.mutation(work.importScope, { ...op(s, kept, 7), walkthroughId: source, sourceRevision: 1, mode: "append" });
+    expect(repeated.revision).toBe(imported.revision);
+    const replaced = await s.t.mutation(work.importScope, { ...op(s, repeated, 8), walkthroughId: source, sourceRevision: 1, mode: "replace" });
+    expect((await s.t.query(work.get, { ...s.owner, proposalId: a.proposalId }))?.values.scopeOfWork).toBe("Clean entry and floors");
     await s.t.run(ctx => ctx.db.patch(source, { editRevision: 2 }));
-    await expect(s.t.mutation(work.importScope, { ...op(s, imported, 5), walkthroughId: source, sourceRevision: 1, mode: "replace" })).rejects.toThrow("scopeUnavailable");
+    await expect(s.t.mutation(work.importScope, { ...op(s, replaced, 5), walkthroughId: source, sourceRevision: 1, mode: "replace" })).rejects.toThrow("scopeUnavailable");
   });
   it("reuses immutable approval reconciliation, preserves manual lines and rejects edited managed lines", async () => {
     const s = await setup(); const a = await ready(s);

@@ -107,7 +107,7 @@ export const importScope = mutation({
     if (!source || source.companyId !== p.companyId || source.appointmentStatus === "cancelled" || !["completed", "proposal_created"].includes(source.status) ||
       (source.editRevision ?? 0) !== args.sourceRevision || !source.proposalReadyScopeText || source.proposalReadyScopeText !== source.scopeNotes?.trim()) fail("scopeUnavailable");
     if ((source.clientRequestId && source.clientRequestId !== p.clientRequestId) || (source.clientRelationshipId && source.clientRelationshipId !== p.clientRelationshipId) || (source.propertyId && source.propertyId !== p.propertyId)) fail("associationConflict");
-    if (args.mode === "keep" || (p.scopeImport?.walkthroughId === source._id && p.scopeImport.sourceRevision === args.sourceRevision && p.scopeImport.resultScope === p.scopeOfWork)) return record(ctx, state.user, args.operationKey, p._id, p.updatedAt);
+    if (args.mode === "keep" || (args.mode === "append" && p.scopeImport?.walkthroughId === source._id && p.scopeImport.sourceRevision === args.sourceRevision && p.scopeImport.resultScope === p.scopeOfWork)) return record(ctx, state.user, args.operationKey, p._id, p.updatedAt);
     const scope = args.mode === "append" && p.scopeOfWork ? `${p.scopeOfWork}\n\n${source.proposalReadyScopeText}` : source.proposalReadyScopeText;
     if (scope.length > 4000) fail("invalidContent");
     const revision = nextRevision(p);
