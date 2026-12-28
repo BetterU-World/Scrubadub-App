@@ -234,8 +234,8 @@ describe("PR 6C commercial and collaboration session migration", () => {
     const revocation = backendSource.match(/export const revokeGuestAccess = mutation\(\{[\s\S]*?\n\}\);/g) ?? [];
     expect(revocation).toHaveLength(1);
     expect(revocation[0].match(token)).toHaveLength(1);
-    // Preserve the original inventory independently of the new residential-only mutation.
-    expect(backendSource.replace(revocation[0], "").match(token)).toHaveLength(43);
+    // Reviewed link/portal publication adds one session-verified action to the original inventory.
+    expect(backendSource.replace(revocation[0], "").match(token)).toHaveLength(44);
     expect(backendSource).not.toMatch(/\b(assertOwnerRole|getSessionUser|requireOwner)\s*\(/);
 
     const frontendFiles = [
