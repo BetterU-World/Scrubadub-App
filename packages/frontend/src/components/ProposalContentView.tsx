@@ -52,7 +52,7 @@ function LegacyProposalView({ content, legacyBaseOnly }: { content: ProposalCont
     <div className="min-w-0">
       <p className="text-xs font-semibold uppercase text-primary-700">{t("proposals.title")}</p>
       <h2 className="mt-1 break-words text-xl font-semibold text-gray-900">{proposal.title}</h2>
-      <p className="mt-1 break-words text-sm text-gray-600">{t("proposals.v2.preparedFor", { client: content.clientName, company: content.company.companyName })}</p>
+      <p className="mt-1 break-words text-sm text-gray-600">{content.clientName ? t("proposals.v2.preparedFor", { client: content.clientName, company: content.company.companyName }) : t("proposalWorkspace.customerUnknown")}</p>
     </div>
     <div className="grid min-w-0 gap-3 sm:grid-cols-2">
       <Detail label={t("requests.businessName")} value={proposal.businessName} />
@@ -131,7 +131,7 @@ function BrandedProposalView({ content, presentation, issueNumber }: {
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <div className="min-w-0">
             <dt className="font-medium text-slate-600">{label("preparedFor")}</dt>
-            <dd className="break-words font-semibold text-slate-950">{content.clientName}</dd>
+            <dd className="break-words font-semibold text-slate-950">{content.clientName || t("proposalWorkspace.customerUnknown")}</dd>
           </div>
           {(proposal.businessName || proposal.propertyAddress) && <div className="min-w-0">
             <dt className="font-medium text-slate-600">{label("property")}</dt>

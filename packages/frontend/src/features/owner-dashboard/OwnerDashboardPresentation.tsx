@@ -1,3 +1,4 @@
+import { ProposalEntry } from "@/components/owner/ProposalEntry";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -53,9 +54,9 @@ export function OwnerDashboardPresentation({
       <PageHeader
         title={t("dashboard.welcomeBack", { name: model.viewer.firstName })}
         description={model.viewer.companyName}
-        action={production ? <div className="flex flex-col gap-2 sm:flex-row">
+        action={production ? <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
           {canSchedule && <Link href="/jobs/quick" className="btn-primary inline-flex items-center justify-center min-h-11">{t("quick.schedule")}</Link>}
-          <QuickEstimateEntry menu />
+          <QuickEstimateEntry menu /><ProposalEntry />
         </div> : undefined}
       />
 

@@ -1812,14 +1812,20 @@ export default defineSchema({
   proposals: defineTable({
     estimateManagedLines: v.optional(v.array(estimateManagedLine)),
     estimateTransfer: v.optional(transferReceipt),
+    propertyId: v.optional(v.id("properties")),
+    serviceType: v.optional(serviceType),
+    preliminaryEmail: v.optional(v.string()),
+    preliminaryPhone: v.optional(v.string()),
+    archivedAt: v.optional(v.number()),
+    restoredAt: v.optional(v.number()),
     companyId: v.id("companies"),
     clientRelationshipId: v.optional(v.id("clientRelationships")),
-    clientRequestId: v.id("clientRequests"),
+    clientRequestId: v.optional(v.id("clientRequests")),
     sourceWalkthroughId: v.optional(v.id("walkthroughs")),
-    sourceKind: v.optional(v.union(v.literal("request"), v.literal("walkthrough"))),
+    sourceKind: v.optional(v.union(v.literal("request"), v.literal("walkthrough"), v.literal("independent"))),
     createdByUserId: v.id("users"),
     title: v.string(),
-    clientName: v.string(),
+    clientName: v.optional(v.string()),
     businessName: v.optional(v.string()),
     propertyAddress: v.optional(v.string()),
     serviceFrequency: v.optional(
@@ -1862,6 +1868,8 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_companyId", ["companyId"])
+      .index("by_companyId_status_archivedAt_updatedAt", ["companyId", "status", "archivedAt", "updatedAt"])
+      .searchIndex("search_title", { searchField: "title", filterFields: ["companyId", "status", "archivedAt"] })
     .index("by_companyId_clientRelationshipId_updatedAt", [
       "companyId",
       "clientRelationshipId",
@@ -1870,6 +1878,12 @@ export default defineSchema({
     .index("by_clientRequestId", ["clientRequestId"])
     .index("by_companyId_status", ["companyId", "status"])
     .index("by_proposalTokenHash", ["proposalTokenHash"]),
+
+  // Operation metadata only; content stays on the canonical proposal.
+  proposalWorkspaceOperations: defineTable({
+    companyId: v.id("companies"), actorId: v.id("users"), operationKey: v.string(),
+    proposalId: v.id("proposals"), resultRevision: v.number(),
+  }).index("by_companyId_actorId_operationKey", ["companyId", "actorId", "operationKey"]),
 
   proposalIssues: defineTable({
     companyId: v.id("companies"),

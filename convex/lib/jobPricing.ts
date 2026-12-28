@@ -55,7 +55,7 @@ export function normalizedJobPrice(job: any) {
 }
 
 export async function acceptedOneTimeProposalPrice(ctx: any, proposal: any, request: any, relationshipId: any) {
-  if (proposal.companyId !== request.companyId || proposal.clientRequestId !== request._id || proposal.clientRelationshipId !== relationshipId || proposal.status !== "accepted" || !proposal.responseIssueId || (proposal.responseSource !== "client_token" && (!proposal.responseRecordedByUserId || proposal.responseSource !== "owner_reported"))) return null;
+  if (proposal.sourceKind === "independent" || proposal.companyId !== request.companyId || proposal.clientRequestId !== request._id || proposal.clientRelationshipId !== relationshipId || proposal.status !== "accepted" || !proposal.responseIssueId || (proposal.responseSource !== "client_token" && (!proposal.responseRecordedByUserId || proposal.responseSource !== "owner_reported"))) return null;
   const issue = await ctx.db.get(proposal.responseIssueId) as any;
   if (!issue || issue.companyId !== request.companyId || issue.proposalId !== proposal._id || !issue.issuedAt || issue.withdrawnAt) return null;
   const content = issue.content.proposal;

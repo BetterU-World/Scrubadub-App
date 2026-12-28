@@ -1,6 +1,6 @@
 import { useFeedbackState } from "@/components/ui/FeedbackProvider";
 import { useState, useEffect, useRef } from "react";
-import { useParams, useLocation } from "wouter";
+import { Link, useParams, useLocation } from "wouter";
 import { useQuery, useMutation, useAction } from "convex/react";
 import { api } from "../../../../../convex/_generated/api";
 import type { Id } from "../../../../../convex/_generated/dataModel";
@@ -20,7 +20,7 @@ import { RequestProposalAction } from "@/components/owner/RequestProposalAction"
 import { SmartEstimateBuilder } from "@/components/owner/SmartEstimateBuilder";
 import { ProposalReviewItems } from "@/components/owner/ProposalReviewItems";
 import { ProposalContentView } from "@/components/ProposalContentView";
-import { EMPTY_PROPOSAL_FORM, proposalFormFromRecord, proposalFormIsDirty } from "@/components/owner/proposalEditorModel";
+import { EMPTY_PROPOSAL_FORM, proposalFormFromRecord, proposalFormIsDirty, proposalEditableContent } from "@/components/owner/proposalEditorModel";
 import type { ProposalForm } from "@/components/owner/proposalEditorModel";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
 import { ServiceAgreementStatusBadge } from "@/components/ui/ServiceAgreementStatusBadge";
@@ -795,22 +795,7 @@ export function RequestDetailPage() {
         proposalId: proposal._id,
         expectedProposalRevision: savedProposalAt,
         confirmedEstimateRevisionId,
-        title: proposalForm.title,
-        clientName: proposalForm.clientName,
-        businessName: proposalForm.businessName || undefined,
-        propertyAddress: proposalForm.propertyAddress || undefined,
-        serviceFrequency: (proposalForm.serviceFrequency || undefined) as any,
-        serviceFrequencyNotes: proposalForm.serviceFrequencyNotes || undefined,
-        scopeOfWork: proposalForm.scopeOfWork || undefined,
-        monthlyPriceCents: centsFromPrice(proposalForm.monthlyPrice),
-        oneTimePriceCents: centsFromPrice(proposalForm.oneTimePrice),
-        notes: proposalForm.notes || undefined,
-        presentation: proposal.brandedAuthoringEnabled ? {
-          locale: proposalForm.documentLocale === "es" ? "es" : "en",
-          exclusions: proposalForm.exclusions || undefined,
-          terms: proposalForm.terms || undefined,
-          validThrough: proposalForm.validThrough || undefined,
-        } : undefined,
+        ...proposalEditableContent(proposalForm, proposal.brandedAuthoringEnabled, centsFromPrice),
       });
       setSavedProposalForm(proposalForm);
       setSavedProposalAt(updatedAt);
@@ -1248,6 +1233,8 @@ export function RequestDetailPage() {
               </button>
             </div>}
           </div>
+        ) : proposal.sourceKind === "independent" ? (
+          <div className="space-y-3"><p>{t("proposalWorkspace.privateHelp")}</p><Link href={`/proposals/${proposal._id}`} className="btn-primary inline-flex min-h-11 items-center">{t("proposals.open")}</Link></div>
         ) : editingProposal && proposal.status === "draft" ? (
           <ProposalEditor proposal={proposal} form={proposalForm}
             onOpenEstimate={estimateAccess?.sales && !proposal.pendingDeliveryAttemptId

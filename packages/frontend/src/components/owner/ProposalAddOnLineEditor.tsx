@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 
-export function ProposalAddOnLineEditor({ line, proposalRevision, onSave, onRemove, onFeedback, t }: { line: any; proposalRevision?: number; onSave: (values: any, editedAt?: number) => Promise<any>; onRemove: () => Promise<any>; onFeedback: (message: string, type: "success" | "error") => void; t: any }) {
+export function ProposalAddOnLineEditor({ line, proposalRevision, onSave, onRemove, onFeedback, t, onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void; line: any; proposalRevision?: number; onSave: (values: any, editedAt?: number) => Promise<any>; onRemove: () => Promise<any>; onFeedback: (message: string, type: "success" | "error") => void; t: any }) {
   const [name, setName] = useState(line.name);
   const [method, setMethod] = useState(line.pricingMethod);
   const [price, setPrice] = useState(String(line.unitPriceCents / 100));
@@ -25,11 +25,12 @@ export function ProposalAddOnLineEditor({ line, proposalRevision, onSave, onRemo
   const markEditing = () => {
     if (!editingRef.current) editedAt.current = proposalRevision;
     editingRef.current = true;
+    onDirtyChange?.(true);
   };
   const sourceLabel = line.sourceType === "request_snapshot" ? t("proposals.addOns.requested") : line.sourceType === "catalog" ? t("proposals.addOns.catalog") : t("proposals.addOns.custom");
   const needsFinalPrice = method === "starting_at" && !finalPrice;
   return <div className={`rounded-lg border bg-gray-50 p-3 ${needsFinalPrice ? "border-amber-300" : "border-gray-200"}`}>
-    <div className="mb-3 flex items-center justify-between gap-2"><span className="badge bg-white text-gray-600">{sourceLabel}</span><button type="button" onClick={onRemove} aria-label={t("proposals.addOns.remove", { name })} className="rounded p-1 text-red-500 hover:bg-red-50"><Trash2 className="h-4 w-4" /></button></div>
+    <div className="mb-3 flex items-center justify-between gap-2"><span className="badge bg-white text-gray-600">{sourceLabel}</span><button type="button" onClick={onRemove} aria-label={t("proposals.addOns.remove", { name })} className="flex min-h-11 min-w-11 items-center justify-center rounded p-1 text-red-500 hover:bg-red-50"><Trash2 className="h-4 w-4" /></button></div>
     <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
       <label className="text-xs text-gray-600">{t("common.name")}<input className="input-field mt-1" value={name} onChange={(e) => { markEditing(); setName(e.target.value); }} /></label>
       <label className="text-xs text-gray-600">{t("proposals.addOns.method")}<select className="input-field mt-1" value={method} onChange={(e) => { markEditing(); const next = e.target.value; setMethod(next); if (next !== "starting_at") setFinalPrice(""); if (next !== "per_unit") { setUnitLabel(""); setQuantity("1"); } }}><option value="flat">{t("addOns.methods.flat")}</option><option value="starting_at">{t("addOns.methods.starting_at")}</option><option value="per_unit">{t("addOns.methods.per_unit")}</option></select></label>
@@ -52,6 +53,7 @@ export function ProposalAddOnLineEditor({ line, proposalRevision, onSave, onRemo
          }, editedAt.current);
          if (accepted === false) return;
          editingRef.current = false;
+         onDirtyChange?.(false);
          editedAt.current = undefined;
          onFeedback(t("proposals.addOns.lineSaved"), "success");
        } catch (err: any) {

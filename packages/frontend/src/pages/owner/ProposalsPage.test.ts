@@ -1,0 +1,89 @@
+// @vitest-environment jsdom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getFunctionName } from "convex/server";
+import en from "../../i18n/en/common.json";
+import es from "../../i18n/es/common.json";
+import { EMPTY_PROPOSAL_FORM } from "../../components/owner/proposalEditorModel";
+import { canContinueRecovered, workspaceContent } from "../../components/owner/proposalWorkspaceState";
+
+const state = vi.hoisted(() => ({ locale: "en", row: undefined as any, calls: [] as any[], lost: false, navigate: vi.fn() }));
+vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: state.locale }, t: (key: string, args?: any) => {
+  const value = key.split(".").reduce((value: any, part) => value?.[part], ((args?.lng ?? state.locale) === "es" ? es : en) as any);
+  return typeof value === "string" ? value.replace(/\{\{(\w+)\}\}/g, (_: string, name: string) => String(args?.[name] ?? "")) : key;
+} }) }));
+vi.mock("wouter", () => ({ useLocation: () => ["/proposals/new", state.navigate], useRoute: () => [false, null], Link: ({ href, children, ...props }: any) => createElement("a", { href, ...props }, children) }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { _id: "owner", role: "owner" }, sessionToken: "owner" }) }));
+vi.mock("@/components/shared/RestrictedWorkspace", () => ({ useWorkspaceRestriction: () => ({ restricted: false }) }));
+vi.mock("@/components/ui/DialogShell", () => ({ DialogShell: ({ open, title, children, footer, onOpenChange }: any) => open ? createElement("section", { role: "dialog", "aria-label": title }, children, footer, createElement("button", { onClick: () => onOpenChange(false) }, "Close")) : null }));
+const preview = { company: { companyName: "Cleaning Company", companyEmail: null, companyPhone: null, companyLogoUrl: null }, clientName: "", presentation: { locale: "en" as const },
+  proposal: { title: "", serviceFrequency: null, serviceFrequencyLabel: null, serviceFrequencyNotes: null, businessName: null, propertyAddress: null, scopeOfWork: null, notes: null, monthlyPriceCents: null, oneTimePriceCents: null, monthlyPriceLabel: null, oneTimePriceLabel: null, addOnLineItems: [], totals: { hasMonthlyPricing: false, hasOneTimePricing: false, hasUnfinalizedStartingAt: false, monthlyTotalLabel: null, oneTimeTotalLabel: null, baseMonthlyPriceCents: 0, baseOneTimePriceCents: 0, addOnMonthlyTotalCents: 0, addOnOneTimeTotalCents: 0, monthlyTotalCents: 0, oneTimeTotalCents: 0 } } };
+vi.mock("convex/react", () => ({
+  useQuery: (reference: any, args: any) => {
+    if (args === "skip") return undefined;
+    const name = getFunctionName(reference);
+    if (name === "proposalWorkspace:get") return state.row;
+    if (name === "proposalWorkspace:preview") return { ...preview, clientName: args.values.clientName ?? "", proposal: { ...preview.proposal, title: args.values.title } };
+    return [];
+  },
+  usePaginatedQuery: () => ({ results: [], status: "Exhausted", loadMore: vi.fn() }),
+  useMutation: (reference: any) => async (args: any) => {
+    const name = getFunctionName(reference); state.calls.push({ name, args });
+    if (name === "proposalWorkspace:save") {
+      if (!state.row) {
+        state.row = { proposalId: "proposal", revision: 10, status: "draft", independent: true, archived: false, values: args.values, association: {}, preview };
+        if (state.lost) throw Error("Lost committed response");
+      }
+      return { proposalId: "proposal", revision: state.row.revision, status: "recovered" };
+    }
+    return { proposalId: "proposal", revision: 11, status: "saved" };
+  },
+}));
+import { ProposalWorkspace } from "./ProposalsPage";
+
+let root: Root; let host: HTMLDivElement;
+beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); state.locale = "en"; state.row = undefined; state.calls = []; state.lost = false; state.navigate.mockClear(); host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
+afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
+async function mount() { await act(async () => root.render(createElement(ProposalWorkspace, { auth: { userId: "owner" as any, sessionToken: "owner" }, initial: null, access: { canManageClients: true, branded: true } }))); }
+function button(text: string) { return Array.from(host.querySelectorAll("button")).find(element => element.textContent?.trim() === text)!; }
+async function enter(input: HTMLInputElement, value: string) { await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); }); }
+
+describe("private proposal authoring", () => {
+  it.each([["en", en], ["es", es]] as const)("opens blank and previews privately with clean %s language", async (locale, copy) => {
+    state.locale = locale; await mount();
+    expect(state.calls).toEqual([]); expect(host.textContent).toContain(copy.proposalWorkspace.private);
+    expect(host.textContent).toContain(copy.proposalWorkspace.optionalHelp);
+    await act(async () => button(copy.proposalWorkspace.preview).click());
+    expect(host.querySelector('[role="dialog"]')?.textContent).toContain(copy.proposalWorkspace.customerUnknown);
+    expect(state.calls).toEqual([]);
+    expect(host.textContent).not.toMatch(/\b(QA|fixture|mock|staging|debug|deployment|environment|Phase 03)\b/i);
+    expect(host.innerHTML).toContain("safe-area-inset-bottom");
+    expect(host.querySelector("fieldset")?.disabled).toBe(false);
+  });
+  it("recovers the original submission while retaining later entries and requires an explicit continuation", async () => {
+    state.lost = true; await mount();
+    const title = host.querySelector("input")!;
+    await enter(title, "Original offer");
+    await act(async () => button(en.proposals.save).click());
+    expect(state.calls).toHaveLength(1); expect(state.calls[0].args.values.title).toBe("Original offer");
+    await enter(title, "Retained edits");
+    await act(async () => button(en.estimateDrafts.retry).click());
+    expect(state.calls).toHaveLength(2); expect(state.calls[1].args).toEqual(state.calls[0].args);
+    expect(title.value).toBe("Retained edits");
+    expect(button(en.proposalWorkspace.keepEntries)).toBeTruthy();
+    expect(host.querySelector("fieldset")?.disabled).toBe(true);
+    await act(async () => button(en.proposalWorkspace.keepEntries).click());
+    expect(title.value).toBe("Retained edits"); expect(state.calls).toHaveLength(2);
+    expect(host.querySelector("fieldset")?.disabled).toBe(false);
+  });
+  it("does not rebase recovered entries against a newer canonical revision", () => {
+    expect(canContinueRecovered({ status: "recovered", revision: 10 }, { revision: 11, archived: false, independent: true, status: "draft" })).toBe(false);
+    expect(canContinueRecovered({ status: "recovered", revision: 10 }, { revision: 10, archived: true, independent: true, status: "draft" })).toBe(false);
+  });
+  it("keeps blank prices absent and preserves intentional zero without period conversion", () => {
+    expect(workspaceContent(EMPTY_PROPOSAL_FORM, [], false).oneTimePriceCents).toBeUndefined();
+    expect(workspaceContent({ ...EMPTY_PROPOSAL_FORM, oneTimePrice: "0", monthlyPrice: "25" }, [], false)).toMatchObject({ oneTimePriceCents: 0, monthlyPriceCents: 2500 });
+    expect(() => workspaceContent({ ...EMPTY_PROPOSAL_FORM, oneTimePrice: "1.005" }, [], false)).toThrow();
+  });
+});

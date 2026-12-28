@@ -1,3 +1,4 @@
+import { assertSupportedProposalLifecycle } from "./proposalLifecycle";
 import { v } from "convex/values";
 import { MAX_ADD_ON_PRICE_CENTS } from "./companyAddOnValidation";
 
@@ -131,6 +132,7 @@ export function calculateProposalTotals(proposal: { monthlyPriceCents?: number; 
 }
 
 export function assertProposalReadyForDelivery(proposal: any) {
+  if (proposal.sourceKind !== undefined || proposal.status !== undefined) assertSupportedProposalLifecycle(proposal);
   const totals = calculateProposalTotals(proposal);
   if (totals.hasUnfinalizedStartingAt) throw new Error("Finalize every starting-at add-on before sending or accepting the proposal");
   return totals;

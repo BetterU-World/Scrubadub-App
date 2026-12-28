@@ -35,6 +35,7 @@ import { JobListPage } from "@/pages/owner/JobListPage";
 import { JobFormPage } from "@/pages/owner/JobFormPage";
 import { QuickJobPage } from "@/pages/owner/QuickJobPage";
 import { QuickEstimatePage } from "@/pages/owner/QuickEstimatePage";
+import { ProposalsPage } from "@/pages/owner/ProposalsPage";
 import { SavedEstimatesPage } from "@/pages/owner/SavedEstimatesPage";
 import { JobDetailPage } from "@/pages/owner/JobDetailPage";
 import { CalendarPage } from "@/pages/owner/CalendarPage";
@@ -289,7 +290,7 @@ function StaffAuthApp() {
     "/invite", "/subscribe", "/billing", "/properties", "/employees",
     "/client",
     "/jobs", "/calendar", "/red-flags", "/performance", "/analytics", "/financials",
-    "/partners", "/requests", "/estimates", "/walkthroughs", "/clients", "/commercial-accounts", "/commercial-invoices", "/invoices", "/feedback", "/cleaner-leads", "/audit-log", "/notifications", "/manuals", "/proposal",
+    "/partners", "/requests", "/proposals", "/estimates", "/walkthroughs", "/clients", "/commercial-accounts", "/commercial-invoices", "/invoices", "/feedback", "/cleaner-leads", "/audit-log", "/notifications", "/manuals", "/proposal",
     "/admin", "/site", "/affiliate", "/availability", "/owner", "/settings", "/payments", "/internal",
     "/terms", "/privacy", "/contact", "/get-started", "/setup", "/assessment", "/giveaway",
     "/inventory-templates",
@@ -427,6 +428,7 @@ function StaffAuthApp() {
                 <Route path="/analytics" component={AnalyticsPage} />
                 <Route path="/financials" component={FinancialOverviewPage} />
                 <Route path="/partners" component={PartnersPage} />
+                <Route path="/proposals/:id" component={ProposalsPage} /><Route path="/proposals" component={ProposalsPage} />
                 <Route path="/requests/pipeline" component={PipelinePage} />
                 <Route path="/walkthroughs/start" component={WalkthroughWorkspacePage} /><Route path="/walkthroughs/:walkthroughId" component={WalkthroughWorkspacePage} /><Route path="/estimates/quick" component={QuickEstimatePage} />
                 <Route path="/estimates/saved/:estimateId" component={SavedEstimatesPage} />
@@ -502,6 +504,8 @@ function StaffAuthApp() {
                 {user?.canManageClients && <Route path="/properties/:id/edit" component={PropertyFormPage} />}
                 {(user?.canCreateJobs || user?.canManageSchedule || user?.canManageClients) && <Route path="/properties/:id" component={PropertyDetailPage} />}
                 {user?.canManageClients && <Route path="/clients" component={ClientRelationshipListPage} />}
+                {user?.canManageSalesAndCommercial && <Route path="/proposals/:id" component={ProposalsPage} />}
+                {user?.canManageSalesAndCommercial && <Route path="/proposals" component={ProposalsPage} />}
                 {user?.canManageSalesAndCommercial && <Route path="/requests/pipeline" component={PipelinePage} />}
                 {user?.canManageSalesAndCommercial && <Route path="/walkthroughs/start" component={WalkthroughWorkspacePage} />}
                 {user?.canManageSalesAndCommercial && <Route path="/walkthroughs/:walkthroughId" component={WalkthroughWorkspacePage} />}

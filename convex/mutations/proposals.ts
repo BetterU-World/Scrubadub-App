@@ -1,3 +1,4 @@
+import { assertSupportedProposalLifecycle } from "../lib/proposalLifecycle";
 import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation, type MutationCtx } from "../_generated/server";
 import { v } from "convex/values";
@@ -73,6 +74,7 @@ export async function getOwnedProposal(
 }
 
 export function requireDraft(proposal: Doc<"proposals">) {
+  if (proposal.sourceKind === "independent") throw new Error("Continue this private proposal in its proposal workspace");
   if (proposal.status !== "draft") throw new Error("Return the proposal to draft before editing");
   if (proposal.pendingDeliveryAttemptId) throw new Error("Wait for the pending proposal delivery attempt before editing");
 }
@@ -281,6 +283,7 @@ export const markProposalSent = mutation({
     await requireSubscriptionOperation(ctx, proposal.companyId, "new_operational_work");
     if (proposal.status === "accepted" || proposal.status === "declined") throw new Error("Finalized proposals are immutable");
     if (proposal.pendingDeliveryAttemptId) throw new Error("A proposal delivery attempt is still pending");
+    assertSupportedProposalLifecycle(proposal);
     assertProposalReadyForDelivery(proposal);
     const now = Date.now();
     let issue = proposal.currentIssueId ? await ctx.db.get(proposal.currentIssueId) : null;
@@ -326,6 +329,7 @@ export const markProposalAccepted = mutation({
     await requireSubscriptionOperation(ctx, proposal.companyId, "new_operational_work");
     if (proposal.status === "accepted" || proposal.status === "declined") throw new Error("Finalized proposals are immutable");
     if (proposal.pendingDeliveryAttemptId) throw new Error("A proposal delivery attempt is still pending");
+    assertSupportedProposalLifecycle(proposal);
     assertProposalReadyForDelivery(proposal);
     const now = Date.now();
     await ctx.db.patch(args.proposalId, {
@@ -427,7 +431,8 @@ export const markProposalDeclined = mutation({
     const { proposal } = await getOwnedProposal(ctx, args.sessionToken, args.userId, args.proposalId);
     if (proposal.status === "accepted" || proposal.status === "declined") throw new Error("Finalized proposals are immutable");
     if (proposal.pendingDeliveryAttemptId) throw new Error("A proposal delivery attempt is still pending");
-    const request = await ctx.db.get(proposal.clientRequestId) as Doc<"clientRequests"> | null;
+    assertSupportedProposalLifecycle(proposal);
+    const request = proposal.clientRequestId ? await ctx.db.get(proposal.clientRequestId) as Doc<"clientRequests"> | null : null;
     const now = Date.now();
     const requestPatch: Record<string, unknown> = {
       leadStage: "declined",

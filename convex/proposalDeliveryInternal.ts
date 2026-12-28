@@ -1,3 +1,4 @@
+import { assertSupportedProposalLifecycle } from "./lib/proposalLifecycle";
 import { requireSubscriptionOperation } from "./lib/subscriptionOperations";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
@@ -83,7 +84,7 @@ export async function safeProposalPayload(ctx: any, proposal: any, { forNewIssue
   const presentation = branded ? proposal.presentation ?? { locale: "en" } : undefined;
   const money = (cents: number | undefined) => formatCents(cents, presentation?.locale ?? "en");
   const [request, relationship, branding] = await Promise.all([
-    ctx.db.get(proposal.clientRequestId),
+    proposal.clientRequestId ? ctx.db.get(proposal.clientRequestId) : null,
     proposal.clientRelationshipId ? ctx.db.get(proposal.clientRelationshipId) : null,
     companyBranding(ctx, proposal.companyId, branded),
   ]);
@@ -106,7 +107,7 @@ export async function safeProposalPayload(ctx: any, proposal: any, { forNewIssue
     presentation,
     company: branding,
     recipientEmail: proposalEmailRecipient(proposal, request, relationship).email,
-    clientName: proposal.clientName,
+    clientName: proposal.clientName ?? "",
     proposal: {
       title: proposal.title,
       businessName: proposal.businessName ?? null,
@@ -271,6 +272,7 @@ export const finishProposalEmail = internalMutation({
       return { sentAt: proposal.sentAt ?? null };
     }
     if (!issue.issuedAt) await ctx.db.patch(issue._id, { issuedAt: now });
+    assertSupportedProposalLifecycle(proposal);
     const wasDraft = proposal.status === "draft";
     await ctx.db.patch(proposal._id, {
       status: wasDraft ? "sent" : proposal.status,
@@ -322,7 +324,7 @@ export const getClientProposalByTokenHash = internalQuery({
       .first();
     if (issue) {
       const proposal = await ctx.db.get(issue.proposalId);
-      if (!proposal || proposal.companyId !== issue.companyId || proposal.currentIssueId !== issue._id ||
+      if (!proposal || proposal.sourceKind === "independent" || proposal.companyId !== issue.companyId || proposal.currentIssueId !== issue._id ||
         issue.withdrawnAt || !issue.issuedAt || issueTokenExpired(issue) || proposal.status === "draft") return null;
       return issuedPayload(issue, proposal);
     }
@@ -333,7 +335,7 @@ export const getClientProposalByTokenHash = internalQuery({
       )
       .first();
 
-    if (!proposal || proposal.currentIssueId || proposalTokenIsExpired(proposal) || proposal.status === "draft") return null;
+    if (!proposal || proposal.sourceKind === "independent" || proposal.currentIssueId || proposalTokenIsExpired(proposal) || proposal.status === "draft") return null;
     return clientProposalPayload(await safeProposalPayload(ctx, proposal));
   },
 });
@@ -350,10 +352,11 @@ export const respondToProposalByTokenHash = internalMutation({
       .first();
     if (issue) {
       const proposal = await ctx.db.get(issue.proposalId);
-      if (!proposal || proposal.companyId !== issue.companyId || proposal.currentIssueId !== issue._id ||
+      if (!proposal || proposal.sourceKind === "independent" || proposal.companyId !== issue.companyId || proposal.currentIssueId !== issue._id ||
         issue.withdrawnAt || !issue.issuedAt || issueTokenExpired(issue)) throw new Error(PROPOSAL_LINK_UNAVAILABLE_ERROR);
       if (proposal.status === "accepted" || proposal.status === "declined") return issuedPayload(issue, proposal);
       if (proposal.status !== "sent") throw new Error("This proposal is not ready for response");
+      assertSupportedProposalLifecycle(proposal);
       const now = Date.now();
       if (args.decision === "accepted") {
         await requireSubscriptionOperation(ctx, proposal.companyId, "new_operational_work");
@@ -384,12 +387,13 @@ export const respondToProposalByTokenHash = internalMutation({
       )
       .first();
 
-    if (!proposal || proposal.currentIssueId || proposalTokenIsExpired(proposal)) {
+    if (!proposal || proposal.sourceKind === "independent" || proposal.currentIssueId || proposalTokenIsExpired(proposal)) {
       throw new Error(PROPOSAL_LINK_UNAVAILABLE_ERROR);
     }
     if (proposal.status === "accepted" || proposal.status === "declined") {
       return clientProposalPayload(await safeProposalPayload(ctx, proposal));
     }
+    assertSupportedProposalLifecycle(proposal);
     if (proposal.status !== "sent") {
       throw new Error("This proposal is not ready for response");
     }
