@@ -53,6 +53,11 @@ function button(text: string) { return Array.from(host.querySelectorAll("button"
 async function enter(input: HTMLInputElement, value: string) { await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); }); }
 
 describe("private proposal authoring", () => {
+  it("previews the frozen issued snapshot rather than current independent form values", async () => {
+    state.row = { proposalId: "proposal", revision: 10, status: "sent", independent: true, archived: false, issueNumber: 3, values: workspaceContent({ ...EMPTY_PROPOSAL_FORM, title: "Later draft title" }, [], false), association: {}, preview: { ...preview, presentation: undefined, clientName: "Issued customer", proposal: { ...preview.proposal, title: "Frozen offer" } } };
+    await mount(state.row); await act(async () => button(en.proposalWorkspace.preview).click());
+    const text = host.querySelector('[role="dialog"]')!.textContent; expect(text).toContain("Frozen offer"); expect(text).toContain("Issued customer"); expect(text).not.toContain("Later draft title"); expect(text).toContain("Proposal version 3"); expect(text).not.toContain(en.proposalDelivery.draft);
+  });
   it.each([["en", en], ["es", es]] as const)("opens blank and previews privately with clean %s language", async (locale, copy) => {
     state.locale = locale; await mount();
     expect(state.calls).toEqual([]); expect(host.textContent).toContain(copy.proposalWorkspace.private);

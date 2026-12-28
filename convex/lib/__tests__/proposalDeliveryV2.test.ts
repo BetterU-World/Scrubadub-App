@@ -63,6 +63,17 @@ async function portal(s: Setup) {
 }
 const token = (url: string | undefined) => url!.split("/").pop()!;
 describe("connected proposal delivery", () => {
+  it("previews saved associations with local content and rejects foreign or issued preview sources", async () => {
+    const s = await setup(); const a = await ready(s); const before = await counts(s);
+    const preview = await s.t.query(work.preview, { ...s.owner, proposalId: a.proposalId, values: { ...blank, title: "Local title" } });
+    expect(preview.clientName).toBe("Sam"); expect(preview.proposal.title).toBe("Local title");
+    await expect(s.t.query(work.preview, { ...s.other, proposalId: a.proposalId, values: blank })).rejects.toThrow("unavailable");
+    expect(await counts(s)).toEqual(before);
+    const issued = await publish(s, a.proposalId, 40);
+    const detail = await s.t.query(work.get, { ...s.owner, proposalId: a.proposalId });
+    expect(detail?.issueNumber).toBe(1); expect(detail?.preview.clientName).toBe("Sam");
+    await expect(s.t.query(work.preview, { ...s.owner, proposalId: a.proposalId, values: blank })).rejects.toThrow("unavailable");
+  });
   it("requires complete reviewed identity and channel prerequisites without creating records", async () => {
     const s = await setup(); const a = await create(s); const before = await counts(s);
     const review = await s.t.query(api.proposalPublishing.review, { ...s.owner, proposalId: a.proposalId });

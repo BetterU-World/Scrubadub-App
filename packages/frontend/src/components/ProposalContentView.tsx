@@ -33,15 +33,16 @@ function Detail({ label, value }: { label: string; value?: string | null }) {
 export function ProposalContentView({ content, legacyBaseOnly = false, issueNumber, draft = false }: {
   content: ProposalContent; legacyBaseOnly?: boolean; issueNumber?: number; draft?: boolean;
 }) {
-  if (draft || (!content.presentation && issueNumber !== undefined)) return <PrintableProposal content={content} draft={draft} legacyBaseOnly={legacyBaseOnly} />;
+  if (draft || (!content.presentation && issueNumber !== undefined)) return <PrintableProposal content={content} draft={draft} issueNumber={issueNumber} legacyBaseOnly={legacyBaseOnly} />;
   if (content.presentation && !legacyBaseOnly) return <BrandedProposalView content={content} presentation={content.presentation} issueNumber={issueNumber} />;
   return <LegacyProposalView content={content} legacyBaseOnly={legacyBaseOnly} />;
 }
 
-function PrintableProposal({ content, draft, legacyBaseOnly }: { content: ProposalContent; draft: boolean; legacyBaseOnly: boolean }) {
+function PrintableProposal({ content, draft, issueNumber, legacyBaseOnly }: { content: ProposalContent; draft: boolean; issueNumber?: number; legacyBaseOnly: boolean }) {
   const ref = useRef<HTMLDivElement>(null); const [error, setError] = useState(false); const { t, i18n } = useTranslation();
   const locale = content.presentation?.locale ?? (i18n?.language?.startsWith("es") ? "es" : "en");
   return <div className="space-y-3"><div ref={ref}>
+    {!draft && issueNumber !== undefined && <p className="mb-4 border-b pb-2 font-semibold">{t("proposals.v2.issueNumber", { lng: locale, number: issueNumber })}</p>}
     {draft && <p className="mb-4 border-b pb-2 font-semibold">{t("proposalDelivery.draft", { lng: locale })}</p>}
     {content.presentation ? <BrandedProposalView content={content} presentation={content.presentation} /> : <LegacyProposalView content={content} legacyBaseOnly={legacyBaseOnly} />}
     {content.recurringQuote && <ProposalRecurringQuote quote={content.recurringQuote} locale={locale} />}

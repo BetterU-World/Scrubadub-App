@@ -284,14 +284,16 @@ export const access = query({ args: auth, returns: v.object({ canManageClients: 
   handler: async (ctx, args) => { const user = await actor(ctx, args); return { canManageClients: hasOwnerOrManagerPermission(user, "canManageClients"), salesWorkEnabled: await smartEstimatesAuthoringEnabled(ctx, user.companyId, "estimates"), branded: await smartEstimatesAuthoringEnabled(ctx, user.companyId, "brandedProposal") }; },
 });
 export const preview = query({
-  args: { ...auth, values: workspaceValues }, returns: proposalIssueContentValidator,
+  args: { ...auth, values: workspaceValues, proposalId: v.optional(v.id("proposals")) }, returns: proposalIssueContentValidator,
   handler: async (ctx, args) => {
     const user = await actor(ctx, args);
-    return proposalIssueContent(await safeProposalPayload(ctx, { ...values(args.values), companyId: user.companyId, status: "draft" }));
+    const saved = args.proposalId ? await ctx.db.get(args.proposalId) : null;
+    if (args.proposalId && (!saved || saved.companyId !== user.companyId || saved.sourceKind !== "independent" || saved.status !== "draft")) fail("unavailable");
+    return proposalIssueContent(await safeProposalPayload(ctx, { ...saved, ...values(args.values), companyId: user.companyId, status: "draft" }));
   },
 });
 const detail = v.object({ proposalId: v.id("proposals"), revision: v.number(), status, archived: v.boolean(), independent: v.boolean(),
-  values: workspaceValues, association: workspaceAssociation, preview: proposalIssueContentValidator,
+  values: workspaceValues, association: workspaceAssociation, preview: proposalIssueContentValidator, issueNumber: v.optional(v.number()),
   recurringQuote: v.optional(recurringProposalQuote), appliedEstimateRevisionId: v.optional(v.id("smartEstimateRevisions")), pending: v.boolean(),
   customerLabel: v.optional(v.string()), propertyLabel: v.optional(v.string()) });
 export const get = query({
@@ -311,7 +313,7 @@ export const get = query({
       association: { clientRelationshipId: row.clientRelationshipId, propertyId: row.propertyId, clientRequestId: row.clientRequestId },
       customerLabel: customer?.companyId === row.companyId ? customer.displayName : undefined,
       propertyLabel: property?.companyId === row.companyId ? property.address : undefined,
-      preview: issue?.content ?? proposalIssueContent(await safeProposalPayload(ctx, row)) };
+      issueNumber: issue?.issueNumber, preview: issue?.content ?? proposalIssueContent(await safeProposalPayload(ctx, row)) };
   },
 });
 const summary = v.object({ proposalId: v.id("proposals"), title: v.string(), clientName: v.optional(v.string()), associated: v.boolean(),

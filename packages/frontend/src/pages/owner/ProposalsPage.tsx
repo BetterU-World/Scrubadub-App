@@ -97,7 +97,7 @@ export function ProposalWorkspace({ auth, initial, access }: { auth: Auth; initi
   }, [dirty, error]);
   let content: ReturnType<typeof workspaceContent> | undefined;
   try { content = workspaceContent(form, lines, access.branded); validateProposalAddOnLines(lines); } catch { /* Save reports localized validation. */ }
-  const preview = useQuery(workspace.preview, previewOpen && content && (!row || row.independent) ? { ...auth, values: content } : "skip");
+  const preview = useQuery(workspace.preview, previewOpen && content && (!row || (row.independent && row.status === "draft")) ? { ...auth, values: content, proposalId: row?.proposalId } : "skip");
   function displayError(err: any) {
     const code = typeof err?.data === "string" ? err.data : err?.message;
     return typeof code === "string" && code.startsWith("proposalWorkspace.errors.") ? t(code) : t("proposalWorkspace.errors.failed");
@@ -144,7 +144,7 @@ export function ProposalWorkspace({ auth, initial, access }: { auth: Auth; initi
     if (validateContent()) setPreviewOpen(true);
   }
   const stage = (next: any[]) => { validateProposalAddOnLines(next); setLines(next); };
-  const previewContent = row && !row.independent ? row.preview : preview;
+  const previewContent = row && (!row.independent || row.status !== "draft") ? row.preview : preview;
   if (id && canonical === null) return <p role="status">{t("proposalWorkspace.unavailable")}</p>;
   return <div className="mx-auto min-w-0 max-w-5xl space-y-4 [&_button]:min-h-11 [&_select]:min-h-11 [&_input:not([type=checkbox])]:min-h-11 [&_summary]:min-h-11 pb-[calc(1rem+env(safe-area-inset-bottom))]">
     <PageHeader title={form.title || t(id ? "proposals.editProposal" : "proposals.create")} back={{ href: "/proposals", label: t("proposalWorkspace.title") }} />
@@ -188,7 +188,7 @@ export function ProposalWorkspace({ auth, initial, access }: { auth: Auth; initi
         busy={busy} error={error} onSubmit={async values => { if (await persist("associate", values)) { setAssociationSeed(undefined); return true; } return false; }} />}
     </>}
     <DialogShell open={previewOpen} onOpenChange={setPreviewOpen} title={t("proposalWorkspace.preview")} className="max-w-4xl" description={t("proposalWorkspace.previewHelp")}>
-      {previewContent ? <ProposalContentView draft={!row || row.status === "draft"} content={{ ...previewContent, recurringQuote: row?.recurringQuote, proposal: { ...previewContent.proposal, title: previewContent.proposal.title || t("proposalWorkspace.untitled") } }} /> : <PageLoader />}
+      {previewContent ? <ProposalContentView issueNumber={row?.issueNumber} draft={!row || row.status === "draft"} content={{ ...previewContent, recurringQuote: row?.recurringQuote, proposal: { ...previewContent.proposal, title: previewContent.proposal.title || t("proposalWorkspace.untitled") } }} /> : <PageLoader />}
     </DialogShell>
   </div>;
 }
