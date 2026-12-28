@@ -8,7 +8,7 @@ import es from "../../i18n/es/common.json";
 import { EMPTY_PROPOSAL_FORM } from "../../components/owner/proposalEditorModel";
 import { canContinueRecovered, workspaceContent } from "../../components/owner/proposalWorkspaceState";
 
-const state = vi.hoisted(() => ({ locale: "en", row: undefined as any, calls: [] as any[], lost: false, navigate: vi.fn() }));
+const state = vi.hoisted(() => ({ locale: "en", row: undefined as any, calls: [] as any[], lost: false, occupied: false, navigate: vi.fn() }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: state.locale }, t: (key: string, args?: any) => {
   const value = key.split(".").reduce((value: any, part) => value?.[part], ((args?.lng ?? state.locale) === "es" ? es : en) as any);
   return typeof value === "string" ? value.replace(/\{\{(\w+)\}\}/g, (_: string, name: string) => String(args?.[name] ?? "")) : key;
@@ -37,15 +37,16 @@ vi.mock("convex/react", () => ({
       }
       return { proposalId: "proposal", revision: state.row.revision, status: "recovered" };
     }
+    if (name === "proposalWorkspace:associate" && state.occupied) return { proposalId: "proposal", revision: 10, status: "occupied", occupiedProposalId: "existing" };
     return { proposalId: "proposal", revision: 11, status: "saved" };
   },
 }));
 import { ProposalWorkspace } from "./ProposalsPage";
 
 let root: Root; let host: HTMLDivElement;
-beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); state.locale = "en"; state.row = undefined; state.calls = []; state.lost = false; state.navigate.mockClear(); host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
+beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); state.locale = "en"; state.row = undefined; state.calls = []; state.lost = false; state.occupied = false; state.navigate.mockClear(); host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
-async function mount() { await act(async () => root.render(createElement(ProposalWorkspace, { auth: { userId: "owner" as any, sessionToken: "owner" }, initial: null, access: { canManageClients: true, branded: true } }))); }
+async function mount(initial: any = null) { await act(async () => root.render(createElement(ProposalWorkspace, { auth: { userId: "owner" as any, sessionToken: "owner" }, initial, access: { canManageClients: true, branded: true } }))); }
 function button(text: string) { return Array.from(host.querySelectorAll("button")).find(element => element.textContent?.trim() === text)!; }
 async function enter(input: HTMLInputElement, value: string) { await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); }); }
 
@@ -80,6 +81,33 @@ describe("private proposal authoring", () => {
   it("does not rebase recovered entries against a newer canonical revision", () => {
     expect(canContinueRecovered({ status: "recovered", revision: 10 }, { revision: 11, archived: false, independent: true, status: "draft" })).toBe(false);
     expect(canContinueRecovered({ status: "recovered", revision: 10 }, { revision: 10, archived: true, independent: true, status: "draft" })).toBe(false);
+  });
+  it("cancels an occupied-request association without discarding unsaved proposal entries", async () => {
+    state.row = { proposalId: "proposal", revision: 10, status: "draft", independent: true, archived: false,
+      values: workspaceContent({ ...EMPTY_PROPOSAL_FORM, title: "Saved offer" }, [], true), association: {}, preview };
+    state.occupied = true; await mount(state.row);
+    const title = host.querySelector("input")!; await enter(title, "Unsaved scope and offer");
+    await act(async () => button(en.proposalWorkspace.associate).click());
+    await act(async () => button(en.proposalWorkspace.confirmAssociation).click());
+    expect(host.querySelector("fieldset")?.disabled).toBe(true);
+    await act(async () => button("Close").click());
+    expect(title.value).toBe("Unsaved scope and offer");
+    expect(host.querySelector("fieldset")?.disabled).toBe(false);
+    expect(state.calls.map(call => call.name)).toEqual(["proposalWorkspace:associate"]);
+  });
+  it("reopens association in selection mode instead of repeating customer creation", async () => {
+    state.row = { proposalId: "proposal", revision: 10, status: "draft", independent: true, archived: false,
+      values: workspaceContent(EMPTY_PROPOSAL_FORM, [], true), association: {}, preview };
+    await mount(state.row);
+    await act(async () => button(en.proposalWorkspace.associate).click());
+    const dialog = host.querySelector('[role="dialog"]')!;
+    const mode = dialog.querySelector("select")!;
+    await act(async () => { mode.value = "new"; mode.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(dialog.querySelector('input[type="email"]')).not.toBeNull();
+    await act(async () => button("Close").click());
+    await act(async () => button(en.proposalWorkspace.associate).click());
+    expect(host.querySelector('[role="dialog"] input[type="email"]')).toBeNull();
+    expect(state.calls).toEqual([]);
   });
   it("keeps blank prices absent and preserves intentional zero without period conversion", () => {
     expect(workspaceContent(EMPTY_PROPOSAL_FORM, [], false).oneTimePriceCents).toBeUndefined();

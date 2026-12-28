@@ -26,7 +26,7 @@ The client retains the exact submitted operation across uncertain responses, whi
 
 Existing customer/property/request selection exposes only bounded, sales-relevant labels and reference IDs; property access instructions and private notes are absent. Server checks cover current sales permission, company ownership, active customer/property selection, request/property/customer consistency, service/property classification and reviewed proposal revision. Changing service classification cannot bypass an already-associated property constraint.
 
-Association never replaces authored contact, address, scope or prices. Differences require explicit acknowledgment. Occupied requests return the existing proposal ID and offer Open/cancel without merging or reparenting identities. No request is manufactured. New customer/property creation is explicit and requires `canManageClients`; existing CRM creation/audit behavior and property subscription checks are retained. No invitation, portal grant or customer notification is created.
+Association never replaces authored contact, address, scope or prices. Differences require explicit acknowledgment. Occupied requests return the existing proposal ID and offer Open/cancel without merging or reparenting identities. No request is manufactured. New customer/property creation is explicit and requires `canManageClients`; existing CRM creation/audit behavior and property subscription checks are retained. No invitation, portal grant or customer notification is created. Reopening the association dialog resets to selection of the saved records rather than repeating creation; cancelling an occupied-request association preserves unsaved proposal entries.
 
 ## Privacy, lifecycle and compatibility
 

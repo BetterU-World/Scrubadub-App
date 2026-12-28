@@ -168,7 +168,7 @@ export function ProposalWorkspace({ auth, initial, access }: { auth: Auth; initi
           associationContent={<div className="mt-4 space-y-2"><p className="text-sm">{row?.customerLabel || t("proposalWorkspace.customerUnknown")}{row?.propertyLabel ? ` · ${row.propertyLabel}` : ""}</p><button className="btn-secondary min-h-11" type="button" disabled={!id || !!pending.current} onClick={() => setAssociationOpen(true)}>{t("proposalWorkspace.associate")}</button>{!id && <p className="text-sm text-gray-600">{t("proposalWorkspace.saveBeforeAssociate")}</p>}</div>} />
       </fieldset>
       {lineEdits.length > 0 && <p role="status">{t("proposalWorkspace.extraHelp")}</p>}
-      {row && <AssociationDialog auth={auth} open={associationOpen} onClose={() => setAssociationOpen(false)} current={row.association} canManageClients={access.canManageClients} serviceType={form.serviceType}
+      {row && <AssociationDialog auth={auth} open={associationOpen} onClose={() => { setAssociationOpen(false); if (outcome?.status === "occupied") { pending.current = undefined; setOutcome(undefined); setError(undefined); } }} current={row.association} canManageClients={access.canManageClients} serviceType={form.serviceType}
         busy={busy} error={error} onSubmit={async values => { if (await persist("associate", values)) return true; return false; }} />}
     </>}
     <DialogShell open={previewOpen} onOpenChange={setPreviewOpen} title={t("proposalWorkspace.preview")} className="max-w-4xl" description={t("proposalWorkspace.previewHelp")}>
@@ -185,6 +185,15 @@ function AssociationDialog({ auth, open, onClose, current, canManageClients, bus
   const [name, setName] = useState(""); const [email, setEmail] = useState(""); const [address, setAddress] = useState(""); const [propertyName, setPropertyName] = useState("");
   const [type, setType] = useState<"residential" | "commercial" | "vacation_rental" | "office">(serviceType === "commercial" ? "commercial" : serviceType === "str" ? "vacation_rental" : "residential");
   const [acknowledge, setAcknowledge] = useState(false);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (open && !wasOpen.current) {
+      setSelection(current); setCustomerMode("existing"); setPropertyMode("existing");
+      setName(""); setEmail(""); setAddress(""); setPropertyName(""); setAcknowledge(false);
+      setType(serviceType === "commercial" ? "commercial" : serviceType === "str" ? "vacation_rental" : "residential");
+    }
+    wasOpen.current = open;
+  }, [open, current, serviceType]);
   const customers = usePaginatedQuery(workspace.options, open ? { ...auth, kind: "customers" } : "skip", { initialNumItems: 25 });
   const properties = usePaginatedQuery(workspace.options, open ? { ...auth, kind: "properties" } : "skip", { initialNumItems: 25 });
   const requests = usePaginatedQuery(workspace.options, open ? { ...auth, kind: "requests" } : "skip", { initialNumItems: 25 });
@@ -193,7 +202,7 @@ function AssociationDialog({ auth, open, onClose, current, canManageClients, bus
     setSelection(previous => ({ ...previous, [key]: id || undefined,
       ...(key === "clientRequestId" && option ? { clientRelationshipId: option.relationshipId ?? previous.clientRelationshipId, propertyId: option.propertyId ?? previous.propertyId } : {}) }));
   }}><option value="">{t("proposalWorkspace.none")}</option>{selection[key] && !page.results.some(item => item.id === selection[key]) && <option value={selection[key]}>{t("proposalWorkspace.currentSelection")}</option>}{page.results.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select>{page.status === "CanLoadMore" && <button type="button" className="btn-secondary min-h-11" onClick={() => page.loadMore(25)}>{t("estimateDrafts.more")}</button>}</label>;
-  return <DialogShell open={open} onOpenChange={value => { if (!value) onClose(); }} title={t("proposalWorkspace.associate")} description={t("proposalWorkspace.associationHelp")} pending={busy}
+  return <DialogShell open={open} onOpenChange={value => { if (!value) onClose(); }} title={t("proposalWorkspace.associate")} description={t("proposalWorkspace.associationHelp")} pending={busy} bodyClassName="[&_select]:min-h-11 [&_input:not([type=checkbox])]:min-h-11"
     footer={<button className="btn-primary min-h-11" disabled={busy || (customerMode === "new" && !name.trim()) || (propertyMode === "new" && (!propertyName.trim() || !address.trim()))} onClick={async () => {
       await onSubmit({ association: { ...selection, ...(customerMode === "new" ? { clientRelationshipId: undefined } : {}), ...(propertyMode === "new" ? { propertyId: undefined } : {}) }, acknowledgeDifferences: acknowledge,
         ...(customerMode === "new" ? { newCustomer: { displayName: name, email: email || undefined, clientType: type === "commercial" || type === "office" ? "commercial" : type === "vacation_rental" ? "str" : "residential", status: "active" } } : {}),
