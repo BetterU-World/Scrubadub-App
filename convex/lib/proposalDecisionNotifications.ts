@@ -8,7 +8,7 @@ export async function notifyProposalDecision(
   ctx: MutationCtx,
   proposal: any,
   decision: "accepted" | "declined",
-  source: "client_token" | "owner_reported",
+  source: "client_token" | "client_portal" | "owner_reported",
   actorUserId?: Id<"users">,
 ) {
   const companyUsers = await ctx.db.query("users")
@@ -25,7 +25,7 @@ export async function notifyProposalDecision(
       userId: recipient._id,
       type: decision === "accepted" ? "proposal_accepted" : "proposal_declined",
       title: decision === "accepted" ? "Proposal accepted" : "Proposal declined",
-      message: source === "client_token"
+      message: source !== "owner_reported"
         ? `The client ${decision} ${proposal.title}. Review the request and next steps.`
         : `${proposal.title} was marked ${decision} outside SCRUB. Review the request and next steps.`,
       relatedClientRequestId: proposal.clientRequestId,

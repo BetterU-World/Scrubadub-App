@@ -6,11 +6,11 @@ import { useAuth } from "@/hooks/useAuth";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
 import { useTranslation } from "react-i18next";
 
-export function ProposalCatalogAddOnPicker({ onAdd, onError }: { onAdd: (companyAddOnId: string) => Promise<unknown>; onError?: (message: string) => void }) {
+export function ProposalCatalogAddOnPicker({ onAdd, onError }: { onAdd: (companyAddOnId: string, item?: any) => Promise<unknown>; onError?: (message: string) => void }) {
   const { t } = useTranslation();
   return <ErrorBoundary recoverStaffSession fallback={<p role="alert" className="text-sm text-amber-800">{t("workspace.catalogFailed")}</p>}><SalesCatalogPicker onAdd={onAdd} onError={onError} /></ErrorBoundary>;
 }
-function SalesCatalogPicker({ onAdd, onError }: { onAdd: (companyAddOnId: string) => Promise<unknown>; onError?: (message: string) => void }) {
+function SalesCatalogPicker({ onAdd, onError }: { onAdd: (companyAddOnId: string, item?: any) => Promise<unknown>; onError?: (message: string) => void }) {
   const { user, sessionToken } = useAuth();
   const { t } = useTranslation();
   const [selectedId, setSelectedId] = useState("");
@@ -27,7 +27,7 @@ function SalesCatalogPicker({ onAdd, onError }: { onAdd: (companyAddOnId: string
     </select>
     <button type="button" className="btn-secondary inline-flex items-center gap-2" disabled={!selectedId || adding} onClick={async () => {
       setAdding(true);
-      try { if (await onAdd(selectedId) !== false) setSelectedId(""); }
+      try { if (await onAdd(selectedId, catalog?.find(item => item._id === selectedId)) !== false) setSelectedId(""); }
       catch (error: any) { onError?.(error.message || t("proposals.actionFailed")); }
       finally { setAdding(false); }
     }}>

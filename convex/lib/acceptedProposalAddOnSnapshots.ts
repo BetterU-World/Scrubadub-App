@@ -1,3 +1,4 @@
+import { assertOperationalProposal } from "./proposalLifecycle";
 import { proposalAddOnLineAmount, validateProposalAddOnLines } from "./proposalAddOnLineItems";
 
 export type AcceptedProposalAddOnSnapshot = {
@@ -29,6 +30,7 @@ export async function copyAcceptedProposalAddOnSnapshots(ctx: any, proposalId: a
   if (proposal.companyId !== companyId) throw new Error("Access denied");
   if (proposal.status !== "accepted") throw new Error("Add-ons can only be copied from an accepted proposal");
 
+  assertOperationalProposal(proposal);
   const lines = validateProposalAddOnLines(proposal.addOnLineItems ?? []);
   const snapshots: AcceptedProposalAddOnSnapshot[] = lines.map((line) => {
     const lineTotalCents = proposalAddOnLineAmount(line);

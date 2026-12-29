@@ -210,7 +210,7 @@ export const getClientDocuments = query({
           const content = await issuedProposalContent(ctx, proposal);
           if ((proposal.currentIssueId || proposal.responseIssueId) && !content) return null;
           return {
-          _id: proposal._id,
+          _id: proposal._id, portalAvailable: proposal.portalPublishedIssueId === proposal.currentIssueId && !!proposal.currentIssueId,
           title: content?.proposal.title ?? proposal.title,
           businessName: content ? content.proposal.businessName : proposal.businessName,
           propertyAddress: content ? content.proposal.propertyAddress : proposal.propertyAddress,

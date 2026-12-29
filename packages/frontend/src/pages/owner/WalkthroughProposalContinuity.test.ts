@@ -235,6 +235,8 @@ describe("walkthrough to proposal continuity", () => {
     expect(card).toContain("scopeNotes: e.target.value, scopeProposalReady: false");
     expect(card).toContain("proposalReadyScopeText: form.scopeProposalReady ? form.scopeNotes : undefined");
     expect(editor).toContain('onChange("monthlyPrice", String(estimated / 100))');
-    expect(details).toContain("monthlyPriceCents: centsFromPrice(proposalForm.monthlyPrice)");
+    expect(details).toContain("proposalEditableContent(proposalForm, proposal.brandedAuthoringEnabled, centsFromPrice)");
+    const model = readFileSync(resolve(process.cwd(), "packages/frontend/src/components/owner/proposalEditorModel.ts"), "utf8");
+    expect(model).toContain("monthlyPriceCents: cents(form.monthlyPrice)");
   });
 });

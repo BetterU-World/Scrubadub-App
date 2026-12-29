@@ -1,3 +1,4 @@
+import { recurringProposalQuote } from "./lib/proposalWorkspaceModel";
 import { privateMediaTables, privatePhoto } from "./lib/walkthroughMediaModel";
 import { estimateManagedLine, transferReceipt } from "./lib/estimateProposalTransfer";
 import { estimateAddOnSelection, quoteBreakdown } from "./lib/estimateAddOns";
@@ -1810,16 +1811,26 @@ export default defineSchema({
   }).index("by_estimateId", ["estimateId"]),
 
   proposals: defineTable({
+    publicationVersion: v.optional(v.literal(1)),
+    portalPublishedIssueId: v.optional(v.id("proposalIssues")),
+    recurringQuote: v.optional(recurringProposalQuote),
+    scopeImport: v.optional(v.object({ walkthroughId: v.id("walkthroughs"), sourceRevision: v.number(), resultScope: v.string() })),
     estimateManagedLines: v.optional(v.array(estimateManagedLine)),
     estimateTransfer: v.optional(transferReceipt),
+    propertyId: v.optional(v.id("properties")),
+    serviceType: v.optional(serviceType),
+    preliminaryEmail: v.optional(v.string()),
+    preliminaryPhone: v.optional(v.string()),
+    archivedAt: v.optional(v.number()),
+    restoredAt: v.optional(v.number()),
     companyId: v.id("companies"),
     clientRelationshipId: v.optional(v.id("clientRelationships")),
-    clientRequestId: v.id("clientRequests"),
+    clientRequestId: v.optional(v.id("clientRequests")),
     sourceWalkthroughId: v.optional(v.id("walkthroughs")),
-    sourceKind: v.optional(v.union(v.literal("request"), v.literal("walkthrough"))),
+    sourceKind: v.optional(v.union(v.literal("request"), v.literal("walkthrough"), v.literal("independent"))),
     createdByUserId: v.id("users"),
     title: v.string(),
-    clientName: v.string(),
+    clientName: v.optional(v.string()),
     businessName: v.optional(v.string()),
     propertyAddress: v.optional(v.string()),
     serviceFrequency: v.optional(
@@ -1856,12 +1867,15 @@ export default defineSchema({
     currentIssueId: v.optional(v.id("proposalIssues")),
     pendingDeliveryAttemptId: v.optional(v.id("transactionalDocumentDeliveryAttempts")),
     responseIssueId: v.optional(v.id("proposalIssues")),
-    responseSource: v.optional(v.union(v.literal("client_token"), v.literal("owner_reported"))),
+    responseSource: v.optional(v.union(v.literal("client_token"), v.literal("client_portal"), v.literal("owner_reported"))),
     responseRecordedByUserId: v.optional(v.id("users")),
+    responseClientUserId: v.optional(v.id("clientUsers")),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_companyId", ["companyId"])
+      .index("by_companyId_status_archivedAt_updatedAt", ["companyId", "status", "archivedAt", "updatedAt"])
+      .searchIndex("search_title", { searchField: "title", filterFields: ["companyId", "status", "archivedAt"] })
     .index("by_companyId_clientRelationshipId_updatedAt", [
       "companyId",
       "clientRelationshipId",
@@ -1871,7 +1885,16 @@ export default defineSchema({
     .index("by_companyId_status", ["companyId", "status"])
     .index("by_proposalTokenHash", ["proposalTokenHash"]),
 
+  // Operation metadata only; content stays on the canonical proposal.
+  proposalWorkspaceOperations: defineTable({
+    companyId: v.id("companies"), actorId: v.id("users"), operationKey: v.string(),
+    proposalId: v.id("proposals"), resultRevision: v.number(),
+    issueId: v.optional(v.id("proposalIssues")), operationKind: v.optional(v.string()),
+  }).index("by_companyId_actorId_operationKey", ["companyId", "actorId", "operationKey"]),
+
   proposalIssues: defineTable({
+    publicationVersion: v.optional(v.literal(1)),
+
     companyId: v.id("companies"),
     proposalId: v.id("proposals"),
     issueNumber: v.number(),
@@ -1902,7 +1925,7 @@ export default defineSchema({
     documentKind: v.union(v.literal("proposal"), v.literal("service_agreement"), v.literal("invoice")),
     documentId: v.string(),
     issueId: v.string(),
-    channel: v.union(v.literal("email"), v.literal("owner_reported_outside_send")),
+    channel: v.union(v.literal("email"), v.literal("owner_reported_outside_send"), v.literal("link"), v.literal("portal")),
     recipientEmail: v.optional(v.string()),
     attemptedAt: v.number(),
     resultAt: v.optional(v.number()),

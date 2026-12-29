@@ -52,7 +52,7 @@ export const listClientDocuments = query({
         const firstIssue = await ctx.db.query("proposalIssues")
           .withIndex("by_proposal", (q) => q.eq("proposalId", proposal._id)).first();
         const relationship = proposal.clientRelationshipId ? await ctx.db.get(proposal.clientRelationshipId) : null;
-        const request = await ctx.db.get(proposal.clientRequestId);
+        const request = proposal.clientRequestId ? await ctx.db.get(proposal.clientRequestId) : null;
         const safeRequest = request?.companyId === user.companyId ? request : null;
         const content = issue?.content;
         return {
@@ -64,7 +64,7 @@ export const listClientDocuments = query({
           status: proposal.status, issueNumber: issue?.issueNumber ?? null,
           hasHistory: firstIssue?.companyId === user.companyId && Boolean(firstIssue.issuedAt), provenance: issue ? "issued_snapshot" : proposal.status === "draft" ? "working" : "legacy_current",
           ...proposalDate(proposal),
-          href: safeRequest ? `/requests/${proposal.clientRequestId}#request-proposal` : null,
+          href: proposal.sourceKind === "independent" ? `/proposals/${proposal._id}` : safeRequest ? `/requests/${proposal.clientRequestId}#request-proposal` : null,
           destination: "request" as const,
         };
       }),

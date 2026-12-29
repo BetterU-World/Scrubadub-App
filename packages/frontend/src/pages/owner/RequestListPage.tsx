@@ -1,3 +1,4 @@
+import { ProposalEntry } from "@/components/owner/ProposalEntry";
 import { FormEvent, useState } from "react";
 import { Link } from "wouter";
 import { useMutation, useQuery } from "convex/react";
@@ -100,8 +101,8 @@ export function RequestListPage() {
     <div className="min-w-0 max-w-full">
       <div className="mb-4 flex min-w-0 max-w-full flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <LeadsHeader />
-        <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row">
-          <QuickEstimateEntry />
+        <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-end">
+          <QuickEstimateEntry /><ProposalEntry />
           <button
             onClick={() => setShowNewLead(true)}
             className="btn-primary touch-target flex w-full items-center justify-center gap-2 sm:mt-1 sm:w-auto"

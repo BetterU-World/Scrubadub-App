@@ -1,3 +1,4 @@
+import { ProposalEntry } from "@/components/owner/ProposalEntry";
 import {useTranslation} from "react-i18next";
 import { AssignmentSummary } from "@/components/AssignmentSummary";
 import { useMemo } from "react";
@@ -60,6 +61,7 @@ export function ManagerHomePage() {
       <PageHeader
         title={`Operations Dashboard`}
         description={`Welcome back, ${user.name}`}
+        action={<ProposalEntry />}
       />
 
       {jobs.some(j=>j.status==="exception_review")&&<section className="card mb-4"><h2 className="font-semibold">{t("exceptions.title")}</h2>{jobs.filter(j=>j.status==="exception_review").slice(0,20).map(j=><Link key={j._id} href={`/jobs/${j._id}`} className="block min-h-11 py-2 underline">{j.scheduledDate} · {t("exceptions.visitEnded")}</Link>)}</section>}

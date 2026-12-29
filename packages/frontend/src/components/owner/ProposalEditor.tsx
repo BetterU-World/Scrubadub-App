@@ -7,11 +7,12 @@ import { ProposalAddOnLineEditor } from "./ProposalAddOnLineEditor";
 import { localProposalTotals, type ProposalForm } from "./proposalEditorModel";
 
 type Props = {
+  privateWorkspace?: boolean; associationContent?: ReactNode; onLineEditingChange?: (id: string, dirty: boolean) => void;
   proposal: any; form: ProposalForm; onChange: (field: keyof ProposalForm, value: string) => void;
   sourceAssessment?: { title: string; completedAt?: number | null } | null;
   dirty: boolean; saving: boolean; revision: boolean;
   onSave: () => void; onCancel: () => void;
-  onAddCatalog: (id: string) => Promise<unknown>;
+  onAddCatalog: (id: string, item?: any) => Promise<unknown>;
   onAddCustom: (name: string, priceCents: number) => Promise<unknown>;
   onUpdateLine: (lineId: string, values: any, editedAt?: number) => Promise<unknown>;
   onRemoveLine: (lineId: string) => Promise<unknown>;
@@ -46,7 +47,7 @@ function PricingRow({ title, base, addOns, total, unsaved }: { title: string; ba
 }
 
 export function ProposalEditor({ proposal, form, onChange, sourceAssessment, dirty, saving, revision, onSave, onCancel,
-  onAddCatalog, onAddCustom, onUpdateLine, onRemoveLine, onFeedback, onOpenEstimate }: Props) {
+  onAddCatalog, onAddCustom, onUpdateLine, onRemoveLine, onFeedback, onOpenEstimate, privateWorkspace, associationContent, onLineEditingChange }: Props) {
   const { t } = useTranslation();
   const [customName, setCustomName] = useState("");
   const [customPrice, setCustomPrice] = useState("");
@@ -84,10 +85,15 @@ export function ProposalEditor({ proposal, form, onChange, sourceAssessment, dir
     <Section id="client" title={t("proposals.v2.sections.client")}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t("proposals.proposalTitle")}>{input("title")}</Field>
+        {privateWorkspace && <Field label={t("proposalWorkspace.serviceType")}><select className="input-field w-full" value={form.serviceType} onChange={e => onChange("serviceType", e.target.value)}><option value="">{t("common.select")}</option>{["residential", "commercial", "str", "move_in_out", "post_construction", "inspection", "custom"].map(type => <option key={type} value={type}>{t(`proposalWorkspace.types.${type}`)}</option>)}</select></Field>}
+      </div>
+      {privateWorkspace && <p className="mt-3 text-sm text-gray-600">{t("proposalWorkspace.optionalHelp")}</p>}
+      <details open={privateWorkspace ? undefined : true}><summary className="min-h-11 cursor-pointer py-3 font-medium">{t("proposalWorkspace.customerLocation")}</summary><div className="grid gap-4 sm:grid-cols-2">
         <Field label={t("proposals.clientName")}>{input("clientName")}</Field>
         <Field label={t("requests.businessName")}>{input("businessName")}</Field>
         <Field label={t("common.address")}>{input("propertyAddress")}</Field>
-      </div>
+        {privateWorkspace && <><Field label={t("common.email")}>{input("preliminaryEmail", "email")}</Field><Field label={t("common.phone")}>{input("preliminaryPhone", "tel")}</Field></>}
+      </div>{associationContent}</details>
     </Section>
 
     <Section id="services" title={t("proposals.v2.sections.services")}>
@@ -132,7 +138,7 @@ export function ProposalEditor({ proposal, form, onChange, sourceAssessment, dir
       <p className="text-sm text-gray-600">{t("proposals.pricingSource.customerReview")}</p>
 
       <div className="space-y-4 border-t border-gray-100 pt-4">
-        <div><h5 className="font-semibold text-gray-900">{t("proposals.addOns.title")}</h5><p className="mt-1 text-xs text-gray-600">{t("proposals.v2.addOnSaveHelp")}</p></div>
+        <div><h5 className="font-semibold text-gray-900">{t("proposals.addOns.title")}</h5><p className="mt-1 text-xs text-gray-600">{t(privateWorkspace ? "proposalWorkspace.extraHelp" : "proposals.v2.addOnSaveHelp")}</p></div>
         <ProposalCatalogAddOnPicker onAdd={onAddCatalog} onError={(message) => onFeedback(message, "error")} />
         <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_10rem_auto]">
           <input className="input-field min-w-0" value={customName} onChange={(event) => setCustomName(event.target.value)} placeholder={t("proposals.addOns.customName")} />
@@ -148,7 +154,7 @@ export function ProposalEditor({ proposal, form, onChange, sourceAssessment, dir
           }}>{t("proposals.addOns.addCustom")}</button>
         </div>
         <div className="space-y-3">{addOns.map((line: any) => <ProposalAddOnLineEditor key={line.lineItemId} line={line} t={t}
-          proposalRevision={proposal.updatedAt} onSave={(values, editedAt) => onUpdateLine(line.lineItemId, values, editedAt)} onRemove={async () => {
+          proposalRevision={proposal.updatedAt} onDirtyChange={privateWorkspace ? dirty => onLineEditingChange?.(line.lineItemId, dirty) : undefined} onSave={(values, editedAt) => onUpdateLine(line.lineItemId, values, editedAt)} onRemove={async () => {
             try { await onRemoveLine(line.lineItemId); }
             catch (error: any) { onFeedback(error.message || t("proposals.actionFailed"), "error"); }
           }} onFeedback={onFeedback} />)}</div>
@@ -158,7 +164,7 @@ export function ProposalEditor({ proposal, form, onChange, sourceAssessment, dir
     <Section id="notes" title={t("proposals.v2.sections.notes")}>
       <p className="text-sm text-gray-600">{t("proposals.v2.clientNotesHelp")}</p>
       <Field label={t("proposals.v2.notesToClient")}><textarea className="input-field w-full" rows={4} value={form.notes} onChange={(event) => onChange("notes", event.target.value)} /></Field>
-      {proposal.brandedAuthoringEnabled && <>
+      {proposal.brandedAuthoringEnabled && <details open={privateWorkspace ? undefined : true}><summary className="min-h-11 cursor-pointer py-3 font-medium">{t("proposalWorkspace.more")}</summary>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t("proposals.branded.documentLanguage")}>
             <select className="input-field w-full" value={form.documentLocale} onChange={event => onChange("documentLocale", event.target.value)}>
@@ -173,10 +179,10 @@ export function ProposalEditor({ proposal, form, onChange, sourceAssessment, dir
         <Field label={t("proposals.branded.terms")}>
           <textarea className="input-field w-full" rows={4} maxLength={4000} value={form.terms} onChange={event => onChange("terms", event.target.value)} />
         </Field>
-      </>}
+      </details>}
     </Section>
     <div className="flex flex-col-reverse gap-2 border-t border-gray-100 pt-4 sm:flex-row sm:justify-between">
-      <button type="button" className="btn-secondary text-sm" onClick={onCancel}>{t("common.cancel")}</button>
+      <button type="button" className="btn-secondary text-sm" onClick={onCancel}>{t(privateWorkspace ? "proposalWorkspace.preview" : "common.cancel")}</button>
       <button type="button" className="btn-primary flex items-center justify-center gap-2 text-sm" onClick={onSave} disabled={saving || !dirty}><Save className="h-4 w-4" />{saving ? t("proposals.v2.savingState") : t("proposals.save")}</button>
     </div>
   </div>;

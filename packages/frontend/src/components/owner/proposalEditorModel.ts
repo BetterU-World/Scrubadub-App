@@ -1,6 +1,7 @@
 import { calculateProposalTotals } from "../../../../../convex/lib/proposalAddOnLineItems";
 
 export type ProposalForm = {
+  serviceType: string; preliminaryEmail: string; preliminaryPhone: string;
   title: string; clientName: string; businessName: string; propertyAddress: string;
   serviceFrequency: string; serviceFrequencyNotes: string; scopeOfWork: string;
   monthlyPrice: string; oneTimePrice: string; notes: string;
@@ -8,6 +9,7 @@ export type ProposalForm = {
 };
 
 export const EMPTY_PROPOSAL_FORM: ProposalForm = {
+  serviceType: "", preliminaryEmail: "", preliminaryPhone: "",
   title: "", clientName: "", businessName: "", propertyAddress: "", serviceFrequency: "",
   serviceFrequencyNotes: "", scopeOfWork: "", monthlyPrice: "", oneTimePrice: "", notes: "",
   documentLocale: "en", exclusions: "", terms: "", validThrough: "",
@@ -15,6 +17,7 @@ export const EMPTY_PROPOSAL_FORM: ProposalForm = {
 
 export function proposalFormFromRecord(proposal: Record<string, any>): ProposalForm {
   return {
+    serviceType: proposal.serviceType ?? "", preliminaryEmail: proposal.preliminaryEmail ?? "", preliminaryPhone: proposal.preliminaryPhone ?? "",
     title: proposal.title ?? "", clientName: proposal.clientName ?? "", businessName: proposal.businessName ?? "",
     propertyAddress: proposal.propertyAddress ?? "", serviceFrequency: proposal.serviceFrequency ?? "",
     serviceFrequencyNotes: proposal.serviceFrequencyNotes ?? "", scopeOfWork: proposal.scopeOfWork ?? "",
@@ -30,6 +33,18 @@ export function proposalFormFromRecord(proposal: Record<string, any>): ProposalF
 
 export function proposalFormIsDirty(form: ProposalForm, saved: ProposalForm) {
   return (Object.keys(saved) as Array<keyof ProposalForm>).some((key) => form[key] !== saved[key]);
+}
+
+/** Shared form serialization for the request editor and independent workspace. */
+export function proposalEditableContent(form: ProposalForm, branded: boolean, cents: (value: string) => number | undefined) {
+  return {
+    title: form.title, clientName: form.clientName, businessName: form.businessName || undefined,
+    propertyAddress: form.propertyAddress || undefined, serviceFrequency: form.serviceFrequency as any || undefined,
+    serviceFrequencyNotes: form.serviceFrequencyNotes || undefined, scopeOfWork: form.scopeOfWork || undefined,
+    monthlyPriceCents: cents(form.monthlyPrice), oneTimePriceCents: cents(form.oneTimePrice), notes: form.notes || undefined,
+    presentation: branded ? { locale: form.documentLocale === "es" ? "es" as const : "en" as const,
+      exclusions: form.exclusions || undefined, terms: form.terms || undefined, validThrough: form.validThrough || undefined } : undefined,
+  };
 }
 
 export function localProposalTotals(form: ProposalForm, savedAddOns: any[]) {

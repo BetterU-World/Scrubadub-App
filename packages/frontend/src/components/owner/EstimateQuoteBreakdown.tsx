@@ -4,13 +4,16 @@ import type { QuoteBreakdown } from "../../../../../convex/lib/estimateAddOns";
 export function EstimateQuoteBreakdown({
   quote,
   basis,
+  locale,
 }: {
   quote: QuoteBreakdown;
   basis: "per_service" | "one_time" | "monthly";
+  locale?: "en" | "es";
 }) {
-  const { t, i18n } = useTranslation();
+  const { t: translate, i18n } = useTranslation();
+  const t = (key: string) => translate(key, { lng: locale ?? i18n?.language });
   const money = (n: number) =>
-    new Intl.NumberFormat(i18n.language, {
+    new Intl.NumberFormat(locale ?? i18n.language, {
       style: "currency",
       currency: "USD",
     }).format(n / 100);

@@ -63,7 +63,7 @@ export function ClientDocumentsPresentation({ data }: { data: any }) {
         const oneTimeAmount = proposal.oneTimeTotalCents ?? proposal.oneTimePriceCents;
         const baseLabel = proposal.basePriceOnly ? ` (${t("clientDocuments.basePrice")})` : "";
         return <article key={proposal._id} className="py-3 text-sm first:pt-0 last:pb-0">
-          <h3 className="break-words font-medium text-gray-900">{proposal.title}</h3>
+          <h3 className="break-words font-medium text-gray-900">{proposal.portalAvailable ? <Link className="underline min-h-11 inline-flex items-center" href={`/client/proposals/${proposal._id}`}>{proposal.title}</Link> : proposal.title}</h3>
           <p className="mt-1 text-gray-600">{t(getClientStatusTranslationKey("proposal", proposal.status))}</p>
           {monthlyAmount != null && <p className="mt-1 font-medium text-gray-900">{formatClientMoney(monthlyAmount)} {t("clientDocuments.perMonth")}{baseLabel}</p>}
           {oneTimeAmount != null && <p className="mt-1 font-medium text-gray-900">{formatClientMoney(oneTimeAmount)} {t("proposals.oneTime")}{baseLabel}</p>}
