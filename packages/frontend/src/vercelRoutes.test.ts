@@ -46,6 +46,16 @@ describe("Vercel slash routing", () => {
     }
   });
 
+  it.each(["proposals", "estimates", "walkthroughs"])("preserves root and nested application dispatch for %s", root => {
+    expect(destination(`/${root}`)).toBe(`/api/mini-site?slug=${root}`);
+    expect(destination(`/${root}/example-id`)).toBe("/app-shell.html");
+  });
+
+  it("keeps public proposal tokens separate from authenticated customer proposals", () => {
+    expect(destination("/proposal/example-token")).toBe("/app-shell.html");
+    expect(destination("/client/proposals/example-id")).toBe("/app-shell.html");
+  });
+
   it("redirects trailing slashes to the slashless canonical path", () => {
     for (const path of ["/scrubadubsolutionsllc/", "/scrubadubsolutionsllc/cleaner/", "/login/", "/showcase/", "/giveaway/", "/r/token/", "/c/token/"]) {
       expect(destination(path)).toBe(`308 ${path.slice(0, -1)}`);

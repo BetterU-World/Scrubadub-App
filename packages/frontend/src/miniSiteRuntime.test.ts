@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getFunctionName } from "convex/server";
 import { api } from "../../../convex/_generated/api";
-import { RESERVED_SLUGS as sharedReservedSlugs } from "../../../convex/lib/slugs";
+import { RESERVED_SLUGS as sharedReservedSlugs, validateSlug } from "../../../convex/lib/slugs";
 import {
   MINI_SITE_ORIGIN as sharedOrigin,
   miniSiteCanonical as sharedCanonical,
@@ -23,6 +23,13 @@ import {
 } from "../api/_miniSiteRuntime";
 
 describe("Vercel-local mini-site helpers", () => {
+  it.each(["proposals", "estimates", "walkthroughs"])("reserves the Sales application root %s in both registries", slug => {
+    expect(RESERVED_SLUGS.has(slug)).toBe(true);
+    expect(validMiniSiteSlug(slug)).toBe(false);
+    expect(() => validateSlug(slug)).toThrow("This slug is reserved");
+    expect(() => validateSlug("cleaning-example")).not.toThrow();
+  });
+
   it("keeps the API route rules aligned with Convex and React", () => {
     expect(getFunctionName(getBySlug)).toBe(getFunctionName(api.queries.companySites.getBySlug));
     expect(getFunctionName(listPublishedSlugs)).toBe(getFunctionName(api.queries.companySites.listPublishedSlugs));

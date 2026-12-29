@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-const state = vi.hoisted(() => ({ site: null as Record<string, unknown> | null }));
-vi.mock("convex/browser", () => ({ ConvexHttpClient: class { query() { return Promise.resolve(state.site); } } }));
+const state = vi.hoisted(() => ({ site: null as Record<string, unknown> | null, query: vi.fn() }));
+vi.mock("convex/browser", () => ({ ConvexHttpClient: class { query(...args: unknown[]) { state.query(...args); return Promise.resolve(state.site); } } }));
 vi.mock("node:fs/promises", () => ({
   readFile: vi.fn(async () => readFileSync("packages/frontend/index.html", "utf8")
     .replace('<script type="module" src="/src/main.tsx"></script>', '<script type="module" crossorigin src="/assets/index-test.js"></script><link rel="stylesheet" href="/assets/index-test.css">')),
@@ -25,10 +25,30 @@ async function request(slug: string, subpage = "") {
 }
 
 describe("raw mini-site HTTP response", () => {
+  it.each(["proposals", "estimates", "walkthroughs"])("serves only the application shell for reserved root %s", async slug => {
+    const result = await request(slug);
+    expect(result.statusCode).toBe(200);
+    expect(result.headers["Cache-Control"]).toBe("no-store");
+    expect(result.body).toContain('src="/assets/index-test.js"');
+    expect(result.body).not.toContain("application/ld+json");
+    expect(result.body).not.toContain("Cleaning Example");
+    expect(result.body).not.toContain("proposalId");
+    expect(state.query).not.toHaveBeenCalled();
+  });
+
   beforeEach(() => {
     process.env.VITE_CONVEX_URL = "https://example.convex.cloud";
     vi.stubGlobal("fetch", vi.fn(() => { throw new Error("App shell must not use deployment HTTP"); }));
     state.site = null;
+    state.query.mockClear();
+  });
+
+  it("keeps an unknown microsite as a noindex 404 instead of an application shell", async () => {
+    const result = await request("missing-example");
+    expect(result.statusCode).toBe(404);
+    expect(result.headers["X-Robots-Tag"]).toBe("noindex");
+    expect(result.body).toContain("Page not found");
+    expect(result.body).not.toContain('src="/assets/index-test.js"');
   });
 
   it("returns company HTML and metadata before React runs", async () => {

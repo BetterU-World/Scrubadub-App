@@ -30,7 +30,7 @@ export const RESERVED_SLUGS = new Set([
   "privacy", "get-started", "setup", "affiliate", "availability", "owner",
   "settings", "payments", "internal", "clients", "commercial-accounts",
   "commercial-invoices", "invoices", "feedback", "financials",
-  "inventory-templates", "c", "proposal", "cleaning-business-software",
+  "inventory-templates", "c", "proposal", "proposals", "estimates", "walkthroughs", "cleaning-business-software",
   "airbnb-cleaning-software", "cleaning-company-management-software",
   "cleaning-checklist-app", "janitorial-software", "maid-service-software",
   "commercial-cleaning-software", "house-cleaning-business-software",
