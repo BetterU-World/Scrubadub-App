@@ -8,7 +8,7 @@ import es from "../../i18n/es/common.json";
 import { EMPTY_PROPOSAL_FORM } from "../../components/owner/proposalEditorModel";
 import { canContinueRecovered, workspaceContent } from "../../components/owner/proposalWorkspaceState";
 
-const state = vi.hoisted(() => ({ locale: "en", row: undefined as any, calls: [] as any[], lost: false, occupied: false, navigate: vi.fn() }));
+const state = vi.hoisted(() => ({ locale: "en", row: undefined as any, calls: [] as any[], lost: false, occupied: false, normalSave: false, deliveryProps: undefined as any, navigate: vi.fn() }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: state.locale }, t: (key: string, args?: any) => {
   const value = key.split(".").reduce((value: any, part) => value?.[part], ((args?.lng ?? state.locale) === "es" ? es : en) as any);
   return typeof value === "string" ? value.replace(/\{\{(\w+)\}\}/g, (_: string, name: string) => String(args?.[name] ?? "")) : key;
@@ -31,6 +31,7 @@ vi.mock("convex/react", () => ({
   useMutation: (reference: any) => async (args: any) => {
     const name = getFunctionName(reference); state.calls.push({ name, args });
     if (name === "proposalWorkspace:save") {
+      if (state.normalSave) return { proposalId: "proposal", revision: 11, status: "saved" };
       if (!state.row) {
         state.row = { proposalId: "proposal", revision: 10, status: "draft", independent: true, archived: false, values: args.values, association: {}, preview };
         if (state.lost) throw Error("Lost committed response");
@@ -41,18 +42,27 @@ vi.mock("convex/react", () => ({
     return { proposalId: "proposal", revision: 11, status: "saved" };
   },
 }));
-vi.mock("@/components/owner/ProposalDeliveryPanel", () => ({ ProposalDeliveryPanel: () => null }));
+vi.mock("@/components/owner/ProposalDeliveryPanel", () => ({ ProposalDeliveryPanel: (props: any) => { state.deliveryProps = props; return null; } }));
 vi.mock("@/components/owner/ProposalSalesWork", () => ({ ProposalSalesWork: () => null }));
 import { ProposalWorkspace } from "./ProposalsPage";
 
 let root: Root; let host: HTMLDivElement;
-beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); state.locale = "en"; state.row = undefined; state.calls = []; state.lost = false; state.occupied = false; state.navigate.mockClear(); host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
+beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); state.locale = "en"; state.row = undefined; state.calls = []; state.lost = false; state.occupied = false; state.normalSave = false; state.deliveryProps = undefined; state.navigate.mockClear(); host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
 async function mount(initial: any = null) { await act(async () => root.render(createElement(ProposalWorkspace, { auth: { userId: "owner" as any, sessionToken: "owner" }, initial, access: { canManageClients: true, branded: true, salesWorkEnabled: true } }))); }
 function button(text: string) { return Array.from(host.querySelectorAll("button")).find(element => element.textContent?.trim() === text)!; }
 async function enter(input: HTMLInputElement, value: string) { await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); }); }
 
 describe("private proposal authoring", () => {
+  it("passes an acknowledged Save revision to delivery while the live canonical query is still older", async () => {
+    state.row = { proposalId: "proposal", revision: 10, status: "draft", independent: true, archived: false,
+      values: workspaceContent({ ...EMPTY_PROPOSAL_FORM, title: "Original offer" }, [], true), association: {}, preview };
+    state.normalSave = true; await mount(state.row); expect(state.deliveryProps.knownRevision).toBe(10);
+    await enter(host.querySelector("input")!, "Saved offer"); expect(state.deliveryProps.dirty).toBe(true);
+    await act(async () => button(en.proposals.save).click());
+    expect(state.row.revision).toBe(10); expect(state.deliveryProps).toMatchObject({ dirty: false, knownRevision: 11 });
+    expect(state.calls.map(call => call.name)).toEqual(["proposalWorkspace:save"]);
+  });
   it("previews the frozen issued snapshot rather than current independent form values", async () => {
     state.row = { proposalId: "proposal", revision: 10, status: "sent", independent: true, archived: false, issueNumber: 3, values: workspaceContent({ ...EMPTY_PROPOSAL_FORM, title: "Later draft title" }, [], false), association: {}, preview: { ...preview, presentation: undefined, clientName: "Issued customer", proposal: { ...preview.proposal, title: "Frozen offer" } } };
     await mount(state.row); await act(async () => button(en.proposalWorkspace.preview).click());

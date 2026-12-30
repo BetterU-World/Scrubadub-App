@@ -164,7 +164,7 @@ export function ProposalWorkspace({ auth, initial, access }: { auth: Auth; initi
         {outcome?.occupiedProposalId && <Link className="btn-secondary min-h-11" href={`/proposals/${outcome.occupiedProposalId}`}>{t("proposals.open")}</Link>}
       </div>
     </div>}
-    {row && <ProposalDeliveryPanel restricted={restricted} auth={auth} proposalId={row.proposalId} dirty={dirty || !!lineEdits.length || !!pending.current || !!outcome} onChanged={setAdoptRevision} />}
+    {row && <ProposalDeliveryPanel restricted={restricted} auth={auth} proposalId={row.proposalId} dirty={dirty || !!lineEdits.length || !!pending.current || !!outcome} knownRevision={Math.max(revision ?? row.revision, row.revision)} onChanged={setAdoptRevision} />}
     {row?.independent && row.status === "draft" && !restricted && access.salesWorkEnabled && <ProposalSalesWork auth={auth} proposalId={row.proposalId} revision={revision ?? row.revision} requestId={row.association.clientRequestId} scope={row.values.scopeOfWork} dirty={dirty || !!lineEdits.length || !!pending.current || !!outcome || !!row.pending} onChanged={setAdoptRevision} onAssociate={requestId => { setAssociationSeed(requestId); setAssociationOpen(true); }} />}
     {row && !row.independent ? <><p>{t("proposalWorkspace.existingHelp")}</p>{row.association.clientRequestId && <Link className="btn-primary inline-flex min-h-11 items-center" href={`/requests/${row.association.clientRequestId}#request-proposal`}>{t("proposals.open")}</Link>}<ProposalContentView content={row.preview} /></> : <>
       <p className="text-sm text-gray-600">{t(!row || row.status === "draft" ? "proposalDelivery.authoringHelp" : "proposalDelivery.issuedHelp")}</p>

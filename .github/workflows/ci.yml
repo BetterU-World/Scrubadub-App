@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, codex/sales-phase02-release, codex/sales-phase03-release, codex/sales-phase03-routing-hotfix]
+    branches: [main, codex/sales-phase02-release, codex/sales-phase03-release, codex/sales-phase03-routing-hotfix, codex/sales-phase03-delivery-ux]
   pull_request:
     branches: [main, codex/sales-experience-v2-phase03a, codex/sales-experience-v2-phase02b, codex/sales-experience-v2-phase02a, codex/subscription-reliability-v1-phase1, codex/subscription-reliability-v1-phase2, codex/subscription-reliability-v1-phase3, codex/subscription-reliability-v1-phase4a, codex/subscription-reliability-v1-phase4b, codex/subscription-reliability-v1-phase6a, codex/legal-disclosure-review-dec-2026]
 
