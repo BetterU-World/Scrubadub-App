@@ -6,6 +6,7 @@ import { v } from "convex/values";
 import { requireOwnerManagerSession } from "../lib/sessionAuth";
 import { hasOwnerOrManagerPermission } from "../lib/auth";
 import { copyScheduleAddOnSnapshots } from "../lib/acceptedProposalAddOnSnapshots";
+import { acceptedProposalIssue, acceptedIssueAddOns } from "../lib/acceptedProposalIssue";
 import { resolvePropertyConditionRequirement } from "../lib/propertyConditionRequirements";
 
 const frequencyValidator = v.union(
@@ -231,7 +232,15 @@ function firstEligibleServiceDate(schedule: any) {
 async function buildScheduleAddOns(ctx: any, account: any, companyId: any, selections: any[] | undefined, schedule: any) {
   if (!selections?.length) return {};
   if (!account.sourceProposalId) throw new Error("This commercial account has no accepted proposal");
-  const copied = await copyScheduleAddOnSnapshots(ctx, account.sourceProposalId, companyId, selections);
+  let accepted;
+  if (account.acceptedServiceSnapshot) {
+    const proposal = await ctx.db.get(account.sourceProposalId);
+    if (!proposal || proposal.companyId !== companyId) throw new Error("Proposal unavailable");
+    const { issue } = await acceptedProposalIssue(ctx, proposal);
+    if (issue._id !== account.acceptedServiceSnapshot.proposalIssueId) throw new Error("Accepted issue changed");
+    accepted = { proposal, snapshots: acceptedIssueAddOns(proposal, issue) };
+  }
+  const copied = await copyScheduleAddOnSnapshots(ctx, account.sourceProposalId, companyId, selections, accepted);
   return {
     sourceProposalId: copied.proposal._id,
     acceptedProposalAddOnSnapshots: copied.snapshots,
@@ -427,6 +436,7 @@ export const generateCommercialJobsFromSchedule = mutation({
       let preparedRequirements = preparedBySelection.get(selectionKey);
       if (!preparedRequirements) { preparedRequirements = await prepareJobRequirements(ctx, { companyId: schedule.companyId, propertyId: schedule.propertyId, commercialAccountId: account._id, type: "standard", acceptedProposalAddOnSnapshots: jobAddOns }); preparedBySelection.set(selectionKey, preparedRequirements); }
       const jobId = await ctx.db.insert("jobs", {
+        acceptedServiceSnapshot: account.acceptedServiceSnapshot,
         companyId: schedule.companyId,
         clientRelationshipId: account.clientRelationshipId,
         propertyId: schedule.propertyId,

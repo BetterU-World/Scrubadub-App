@@ -18,9 +18,11 @@ type DialogShellProps = {
   style?: CSSProperties;
   "data-site-appearance"?: "light" | "dark";
   footer?: ReactNode;
+  onCloseFocus?: () => boolean;
 };
 
 export function DialogShell({
+  onCloseFocus,
   open,
   onOpenChange,
   title,
@@ -55,6 +57,7 @@ export function DialogShell({
               : null;
           }}
           onCloseAutoFocus={(event) => {
+            if (onCloseFocus?.()) { event.preventDefault(); return; }
             if (opener.current?.isConnected) {
               event.preventDefault();
               opener.current.focus();

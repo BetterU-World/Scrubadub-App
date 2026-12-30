@@ -178,6 +178,8 @@ import type * as lib_propertyConditionRequirements from "../lib/propertyConditio
 import type * as lib_proposalAddOnLineItems from "../lib/proposalAddOnLineItems.js";
 import type * as lib_proposalDecisionNotifications from "../lib/proposalDecisionNotifications.js";
 import type * as lib_proposalIssueContent from "../lib/proposalIssueContent.js";
+import type * as lib_acceptedProposalIssue from "../lib/acceptedProposalIssue.js";
+import type * as lib_proposalActivationModel from "../lib/proposalActivationModel.js";
 import type * as lib_provisionSiteSlug from "../lib/provisionSiteSlug.js";
 import type * as lib_publicCompanyAddOns from "../lib/publicCompanyAddOns.js";
 import type * as lib_publicIntakeValidation from "../lib/publicIntakeValidation.js";
@@ -325,6 +327,7 @@ import type * as propertyStandards from "../propertyStandards.js";
 import type * as clientProposals from "../clientProposals.js";
 import type * as proposalPublishing from "../proposalPublishing.js";
 import type * as proposalWorkspace from "../proposalWorkspace.js";
+import type * as proposalActivation from "../proposalActivation.js";
 import type * as proposalDeliveryActions from "../proposalDeliveryActions.js";
 import type * as proposalDeliveryInternal from "../proposalDeliveryInternal.js";
 import type * as qaFixtures from "../qaFixtures.js";
@@ -598,6 +601,8 @@ declare const fullApi: ApiFromModules<{
   "lib/proposalAddOnLineItems": typeof lib_proposalAddOnLineItems;
   "lib/proposalDecisionNotifications": typeof lib_proposalDecisionNotifications;
   "lib/proposalIssueContent": typeof lib_proposalIssueContent;
+  "lib/acceptedProposalIssue": typeof lib_acceptedProposalIssue;
+  "lib/proposalActivationModel": typeof lib_proposalActivationModel;
   "lib/provisionSiteSlug": typeof lib_provisionSiteSlug;
   "lib/publicCompanyAddOns": typeof lib_publicCompanyAddOns;
   "lib/publicIntakeValidation": typeof lib_publicIntakeValidation;
@@ -745,6 +750,7 @@ declare const fullApi: ApiFromModules<{
   clientProposals: typeof clientProposals;
   proposalPublishing: typeof proposalPublishing;
   proposalWorkspace: typeof proposalWorkspace;
+  proposalActivation: typeof proposalActivation;
   proposalDeliveryActions: typeof proposalDeliveryActions;
   proposalDeliveryInternal: typeof proposalDeliveryInternal;
   qaFixtures: typeof qaFixtures;

@@ -7,8 +7,10 @@ import type { Id } from "../../../../../convex/_generated/dataModel";
 import { DialogShell } from "../ui/DialogShell";
 import { ProposalContentView } from "../ProposalContentView";
 
-export function ProposalDeliveryPanel({ auth, proposalId, dirty, onChanged, restricted = false, knownRevision }: {
+export function ProposalDeliveryPanel({ auth, proposalId, dirty, onChanged, restricted = false, knownRevision, onResolve, activationAvailable = false }: {
   auth: { userId: Id<"users">; sessionToken: string }; proposalId: Id<"proposals">; dirty: boolean; restricted?: boolean; knownRevision?: number; onChanged: (revision: number) => void;
+  onResolve?: (code: string) => boolean;
+  activationAvailable?: boolean;
 }) {
   const { t } = useTranslation(); const review = useQuery(api.proposalPublishing.review, { ...auth, proposalId });
   const publish = useAction(api.proposalDeliveryActions.publishProposal), email = useAction(api.proposalDeliveryActions.sendProposal);
@@ -19,7 +21,8 @@ export function ProposalDeliveryPanel({ auth, proposalId, dirty, onChanged, rest
   const [url, setUrl] = useState(""), [done, setDone] = useState(false), [renew, setRenew] = useState(false), [request, setRequest] = useState("");
   const pending = useRef<{ method: string; args: any }>();
   const inFlight = useRef(false); const explanationId = useId();
-  const requests = usePaginatedQuery(api.proposalWorkspace.options, review?.operationalRequestRequired ? { ...auth, kind: "requests" } : "skip", { initialNumItems: 25 });
+  const resolution = useRef<string>();
+  const requests = usePaginatedQuery(api.proposalWorkspace.options, review?.operationalRequestRequired && !activationAvailable ? { ...auth, kind: "requests" } : "skip", { initialNumItems: 25 });
   if (!review) return null;
   const waiting = !pending.current && knownRevision !== undefined && review.revision < knownRevision;
   const reviewKey = JSON.stringify([review.revision, review.digest, method]);
@@ -41,6 +44,8 @@ export function ProposalDeliveryPanel({ auth, proposalId, dirty, onChanged, rest
     ] : []),
   ];
   const issueDisabled = busy || dirty || restricted || (!pending.current && (waiting || !confirmed || !!missing.length || (review.pending && !canRetryEmail)));
+  const resolveCode = (message: string) => onResolve && !pending.current ? missing.find(code => ["customer", "location", "email"].includes(code) && t(`proposalDelivery.missing.${code}`) === message) : undefined;
+  function resolve(code: string) { resolution.current = code; setConfirmedReview(null); setOpen(false); }
   const explain = (e: any) => typeof e?.data === "string" && e.data.startsWith("proposalDelivery.") ? t(e.data) : t("proposalDelivery.failed");
   async function deliver() {
     if (inFlight.current || issueDisabled) return;
@@ -61,7 +66,7 @@ export function ProposalDeliveryPanel({ auth, proposalId, dirty, onChanged, rest
     {review.status === "sent" && <button className="btn-secondary min-h-11 ml-2" disabled={busy || dirty || review.pending || restricted} onClick={async () => {
       setBusy(true); try { const revision = await withdraw({ ...auth, proposalId, expectedProposalRevision: review.revision }); onChanged(revision); setUrl(""); } catch (e) { setError(explain(e)); } finally { setBusy(false); }
     }}>{t("proposals.addOns.returnToDraft")}</button>}
-    {review.operationalRequestRequired && <div className="space-y-2 border-t pt-3"><p>{t("proposalDelivery.operationalHelp")}</p>
+    {review.operationalRequestRequired && !activationAvailable && <div className="space-y-2 border-t pt-3"><p>{t("proposalDelivery.operationalHelp")}</p>
       <label className="block">{t("proposalWorkspace.request")}<select className="input-field w-full min-h-11" value={request} onChange={e => setRequest(e.target.value)}><option value="">{t("common.select")}</option>{requests.results.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
       {requests.status === "CanLoadMore" && <button className="btn-secondary min-h-11" onClick={() => requests.loadMore(25)}>{t("estimateDrafts.more")}</button>}
       <button className="btn-secondary min-h-11" disabled={!request || busy || restricted} onClick={async () => { setBusy(true); try {
@@ -71,10 +76,11 @@ export function ProposalDeliveryPanel({ auth, proposalId, dirty, onChanged, rest
     </div>}
     {!open && error && <p role="alert">{error}</p>}
     <DialogShell open={open} onOpenChange={value => { if (!busy) setOpen(value); }} pending={busy} title={t("proposalDelivery.review")} className="max-w-4xl"
+      onCloseFocus={() => { const code = resolution.current; resolution.current = undefined; return !!code && !!onResolve?.(code); }}
       description={t("proposalDelivery.reviewHelp")} bodyClassName="[&_button]:min-h-11 [&_select]:min-h-11 [&_input:not([type=checkbox])]:min-h-11"
       footer={!["accepted", "declined"].includes(review.status) && <div className="min-w-0 flex-1 space-y-2">
         <div id={explanationId} role="status" aria-live="polite" className="max-h-[20dvh] space-y-1 overflow-y-auto overscroll-contain text-sm">
-          {blockers.length > 0 ? <><p className="font-medium">{t("proposalDelivery.beforeIssuing")}</p><ul className="list-disc space-y-1 pl-5">{blockers.map(message => <li key={message}>{message}</li>)}</ul></>
+          {blockers.length > 0 ? <><p className="font-medium">{t("proposalDelivery.beforeIssuing")}</p><ul className="list-disc space-y-1 pl-5">{blockers.map(message => <li key={message}>{resolveCode(message) ? <button className="min-h-11 whitespace-normal text-left underline" disabled={busy} onClick={() => resolve(resolveCode(message)!)}>{message}</button> : message}</li>)}</ul></>
             : <p>{t(pending.current ? "proposalDelivery.retrySameAction" : "proposalDelivery.readyToIssue")}</p>}
         </div>
         <label className="flex min-h-11 cursor-pointer items-start gap-2 py-2"><input className="mt-0.5 h-5 w-5 shrink-0" type="checkbox" checked={confirmed}

@@ -55,8 +55,8 @@ export async function copyAcceptedProposalAddOnSnapshots(ctx: any, proposalId: a
   return { proposal, snapshots };
 }
 
-export async function copyScheduleAddOnSnapshots(ctx: any, proposalId: any, companyId: any, selections: ScheduleAddOnSelection[]) {
-  const { proposal, snapshots } = await copyAcceptedProposalAddOnSnapshots(ctx, proposalId, companyId);
+export async function copyScheduleAddOnSnapshots(ctx: any, proposalId: any, companyId: any, selections: ScheduleAddOnSelection[], accepted?: { proposal: any; snapshots: AcceptedProposalAddOnSnapshot[] }) {
+  const { proposal, snapshots } = accepted ?? await copyAcceptedProposalAddOnSnapshots(ctx, proposalId, companyId);
   if (selections.length > 20) throw new Error("A schedule can include at most 20 add-ons");
   const ids = new Set<string>();
   for (const selection of selections) {

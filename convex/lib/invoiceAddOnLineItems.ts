@@ -1,4 +1,5 @@
 import { copyAcceptedProposalAddOnSnapshots } from "./acceptedProposalAddOnSnapshots";
+import { acceptedProposalIssue, acceptedIssueAddOns } from "./acceptedProposalIssue";
 
 export const MAX_INVOICE_CENTS = 1_000_000_000;
 
@@ -37,7 +38,15 @@ export function calculateInvoiceTotals(baseSubtotalCents: number, items: Invoice
 
 export async function buildInvoiceAddOnSnapshot(ctx: any, account: any) {
   if (!account.sourceProposalId) return { sourceProposalId: undefined, items: [] as InvoiceAddOnLineItem[] };
-  const { proposal, snapshots } = await copyAcceptedProposalAddOnSnapshots(ctx, account.sourceProposalId, account.companyId);
+  let copied;
+  if (account.acceptedServiceSnapshot) {
+    const proposal = await ctx.db.get(account.sourceProposalId);
+    if (!proposal || proposal.companyId !== account.companyId) throw new Error("Proposal unavailable");
+    const { issue } = await acceptedProposalIssue(ctx, proposal);
+    if (issue._id !== account.acceptedServiceSnapshot.proposalIssueId) throw new Error("Accepted issue changed");
+    copied = { proposal, snapshots: acceptedIssueAddOns(proposal, issue) };
+  } else copied = await copyAcceptedProposalAddOnSnapshots(ctx, account.sourceProposalId, account.companyId);
+  const { proposal, snapshots } = copied;
   const priorInvoices = await ctx.db.query("invoices").withIndex("by_company", (q: any) => q.eq("companyId", account.companyId)).collect();
   const consumedOneTimeIds = new Set(priorInvoices
     .filter((invoice: any) => invoice.status !== "void")

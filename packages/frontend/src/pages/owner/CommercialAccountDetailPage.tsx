@@ -521,7 +521,8 @@ export function CommercialAccountDetailPage() {
                 )}
               </div>
             ) : (
-              <p className="text-sm text-gray-500">{t("common.unavailable")}</p>
+              account.sourceProposal ? <Link className="inline-flex min-h-11 items-center text-sm font-medium text-primary-600 hover:text-primary-700" href={`/proposals/${account.sourceProposal._id}`}>{account.sourceProposal.title}</Link>
+                : <p className="text-sm text-gray-500">{t("common.unavailable")}</p>
             )}
           </section>
 
@@ -531,6 +532,7 @@ export function CommercialAccountDetailPage() {
                 {t("pipeline.actions.create_agreement")}
               </Link>
             )}
+            {account.acceptedServiceSnapshot && <div className="border-t pt-3"><h3 className="text-sm font-medium">{t("proposalActivation.publicScope")}</h3><p className="whitespace-pre-wrap break-words text-sm">{account.acceptedServiceSnapshot.publicScope}</p></div>}
             <WalkthroughCard
               commercialAccountId={account._id}
               compact

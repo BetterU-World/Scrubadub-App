@@ -1,4 +1,5 @@
 import type { Doc } from "../_generated/dataModel";
+import { acceptedProposalIssue } from "./acceptedProposalIssue";
 
 export type PriceLine = { snapshotId: string; name: string; amountCents: number; quantity?: number; unitLabel?: string };
 export type PriceSnapshot = { baseChargeCents: number; addOns: PriceLine[]; totalCents: number; currency: "usd"; createdAt: number };
@@ -55,10 +56,12 @@ export function normalizedJobPrice(job: any) {
 }
 
 export async function acceptedOneTimeProposalPrice(ctx: any, proposal: any, request: any, relationshipId: any) {
-  if (proposal.companyId !== request.companyId || proposal.clientRequestId !== request._id || proposal.clientRelationshipId !== relationshipId || proposal.status !== "accepted" || !proposal.responseIssueId || (!["client_token", "client_portal"].includes(proposal.responseSource) && (!proposal.responseRecordedByUserId || proposal.responseSource !== "owner_reported"))) return null;
+  if (request ? proposal.companyId !== request.companyId || proposal.clientRequestId !== request._id : !!proposal.clientRequestId) return null;
+  if (proposal.clientRelationshipId !== relationshipId || proposal.status !== "accepted" || !proposal.responseIssueId || (!["client_token", "client_portal"].includes(proposal.responseSource) && (!proposal.responseRecordedByUserId || proposal.responseSource !== "owner_reported"))) return null;
+  if (!request) { try { await acceptedProposalIssue(ctx, proposal); } catch { return null; } }
   if (proposal.responseSource === "client_portal") { const customer = await ctx.db.get(relationshipId) as any; if (!customer || customer.clientUserId !== proposal.responseClientUserId) return null; }
   const issue = await ctx.db.get(proposal.responseIssueId) as any;
-  if (!issue || issue.companyId !== request.companyId || issue.proposalId !== proposal._id || !issue.issuedAt || issue.withdrawnAt) return null;
+  if (!issue || issue.companyId !== proposal.companyId || issue.proposalId !== proposal._id || !issue.issuedAt || issue.withdrawnAt) return null;
   const content = issue.content.proposal;
   if (!content.totals.hasOneTimePricing || content.totals.hasMonthlyPricing || content.totals.hasUnfinalizedStartingAt) return null;
   const snapshot = checkedOneTimeProposalSnapshot(content.totals.baseOneTimePriceCents, content.addOnLineItems, `proposal:${issue._id}`);
@@ -90,7 +93,18 @@ export async function resolveJobInvoiceablePricing(ctx: any, jobId: any, company
       const issue = await ctx.db.get(job.customerPriceProposalIssueId);
       const proposal = job.customerPriceProposalId ? await ctx.db.get(job.customerPriceProposalId) : null;
       const request = proposal?.clientRequestId ? await ctx.db.get(proposal.clientRequestId) : null;
-      if (!issue || !proposal || !request || proposal.companyId !== companyId || proposal.clientRelationshipId !== relationship._id || request.companyId !== companyId || request.clientRelationshipId !== relationship._id || issue.companyId !== companyId || issue.proposalId !== proposal._id || !issue.issuedAt || issue.withdrawnAt) throw new Error("Proposal issue mismatch");
+      if (!issue || !proposal || proposal.companyId !== companyId || proposal.clientRelationshipId !== relationship._id ||
+          (proposal.clientRequestId ? !request || request.companyId !== companyId || request.clientRelationshipId !== relationship._id :
+            job.acceptedServiceSnapshot?.proposalIssueId !== issue._id) ||
+          issue.companyId !== companyId || issue.proposalId !== proposal._id || !issue.issuedAt || issue.withdrawnAt) throw new Error("Proposal issue mismatch");
+      if (job.acceptedServiceSnapshot) {
+        const activation = await ctx.db.query("proposalActivations").withIndex("by_companyId_issueId_intent",
+          (q: any) => q.eq("companyId", companyId).eq("issueId", issue._id).eq("intent", "one_time")).unique();
+        if (!activation || activation.result.jobId !== job._id || activation.result.propertyId !== job.propertyId ||
+            job.acceptedServiceSnapshot.proposalIssueId !== issue._id ||
+            job.acceptedServiceSnapshot.publicScope !== issue.content.proposal.scopeOfWork ||
+            job.acceptedServiceSnapshot.propertyAddress !== issue.content.proposal.propertyAddress) throw new Error("Activation provenance mismatch");
+      }
       const accepted = await acceptedOneTimeProposalPrice(ctx, proposal, request, relationship._id);
       if (!accepted || accepted.issueId !== issue._id || !samePrice(snapshot, accepted.snapshot) || consent.source !== accepted.consent.source || consent.acceptedAt !== accepted.consent.acceptedAt || consent.recordedByUserId !== accepted.consent.recordedByUserId) throw new Error("Proposal price mismatch");
     } else {

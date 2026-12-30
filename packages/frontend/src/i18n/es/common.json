@@ -1,4 +1,61 @@
 {
+  "proposalActivation": {
+    "publicScope": "Alcance del servicio aceptado",
+    "jobType": "Tipo de limpieza",
+    "property": "Propiedad del servicio",
+    "title": "Activar servicio aceptado",
+    "inherited": "Datos de la propuesta aceptada. Los términos acordados no se pueden cambiar aquí.",
+    "selectCustomer": "Seleccionar un cliente activo",
+    "customerMissing": "Se requiere un cliente antes de emitir",
+    "locationMissing": "Se requiere la dirección del servicio antes de emitir",
+    "draftOptional": "Seleccionar un cliente es opcional al preparar un borrador privado. Selecciona un cliente activo antes de emitir.",
+    "resolve": "Resolver: {{field}}",
+    "billing": "Precio e intención de facturación acordados",
+    "basis": {
+      "one_time": "{{amount}} por este servicio único",
+      "fixed_monthly": "{{amount}} de precio mensual fijo",
+      "unsupported": "Estos términos recurrentes o incompletos no se pueden activar aquí."
+    },
+    "serviceBilling": "Se conserva el precio único acordado. La activación crea un trabajo; la propuesta no registra cuándo facturar y no se deduce aquí.",
+    "monthlyBilling": "Se conserva la facturación mensual de la cuenta. La frecuencia del servicio no cambia el precio mensual. No se deducen las fechas de facturación ni el tratamiento de períodos parciales.",
+    "noSideEffects": "Revisar no crea registros. Activar no emite facturas, envía mensajes a clientes ni inicia pagos.",
+    "actions": {
+      "one_time": "Programar limpieza única",
+      "commercial": "Configurar servicio comercial",
+      "agreement": "Preparar contrato de servicio"
+    },
+    "completed": "Resultado de activación existente; no es necesario crear un duplicado.",
+    "openJob": "Abrir trabajo",
+    "openAccount": "Abrir cuenta comercial",
+    "openAgreement": "Abrir contrato de servicio",
+    "review": "Revisar activación",
+    "createProperty": "Crear una propiedad con el cliente y la dirección del servicio aceptados",
+    "date": "Fecha del servicio",
+    "time": "Hora de inicio",
+    "duration": "Duración en minutos",
+    "minutes": "minutos",
+    "creates": {
+      "one_time": "Crea un trabajo sin asignar con el precio y el alcance público aceptados.",
+      "commercial": "Crea una cuenta comercial con los términos mensuales aceptados. No crea un horario.",
+      "agreement": "Crea un borrador de contrato. No se emite ni se firma.",
+      "property": "También crea una propiedad."
+    },
+    "confirm": "Revisé los términos heredados, el horario cuando corresponda y los registros que se crearán.",
+    "activate": "Confirmar activación",
+    "errors": {
+      "reviewRequired": "No se puede verificar la propuesta emitida o el consentimiento. Revisa la propuesta original antes de continuar.",
+      "unavailable": "Esta propuesta no está disponible.",
+      "association": "Selecciona una propiedad activa de este cliente en la dirección aceptada. Resuelve primero cualquier solicitud u oferta de precio incompatible.",
+      "permission": "Esta acción requiere un permiso operativo adicional. Consulta al propietario de tu cuenta.",
+      "existingReview": "Los registros operativos existentes requieren revisión de compatibilidad. Abre el flujo existente; no crees un duplicado.",
+      "unsupported": "Estos términos no permiten esta activación. Siguen sin estar disponibles los precios recurrentes por servicio, cargos iniciales y períodos mixtos.",
+      "subscription": "Tu suscripción no permite nuevos trabajos operativos.",
+      "confirmation": "Revisa y confirma explícitamente la activación antes de continuar.",
+      "stale": "La revisión cambió. Revisa los datos actuales y confirma de nuevo.",
+      "schedule": "Elige una propiedad compatible, una fecha y hora válidas y una duración de 30 a 1.440 minutos.",
+      "uncertain": "No se pudo confirmar el resultado. Consulta el resultado existente o reintenta esta misma acción; no inicies otra activación."
+    }
+  },
   "quickEstimate": {
     "title": "Estimación rápida",
     "intro": "Ingresa tu precio o tarifas. No necesitas registrar un cliente para calcular.",

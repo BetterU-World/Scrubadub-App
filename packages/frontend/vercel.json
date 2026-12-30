@@ -2,6 +2,7 @@
   "trailingSlash": false,
   "git": {
     "deploymentEnabled": {
+      "codex/sales-phase04a": false,
       "codex/sales-phase03-delivery-ux": false,
       "codex/sales-phase03-routing-hotfix": false,
       "codex/sales-phase03-release": false,

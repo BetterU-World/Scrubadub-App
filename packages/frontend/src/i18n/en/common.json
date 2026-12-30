@@ -1,4 +1,61 @@
 {
+  "proposalActivation": {
+    "publicScope": "Accepted service scope",
+    "jobType": "Cleaning type",
+    "property": "Service property",
+    "title": "Activate accepted service",
+    "inherited": "Inherited from the accepted proposal. Agreed terms cannot be repriced here.",
+    "selectCustomer": "Select an active customer",
+    "customerMissing": "Customer required before issuance",
+    "locationMissing": "Service address required before issuance",
+    "draftOptional": "Customer selection is optional while preparing a private draft. Select an active customer before issuance.",
+    "resolve": "Resolve: {{field}}",
+    "billing": "Agreed pricing and billing intention",
+    "basis": {
+      "one_time": "{{amount}} for this one-time service",
+      "fixed_monthly": "{{amount}} fixed monthly price",
+      "unsupported": "These recurring or incomplete terms cannot be activated here."
+    },
+    "serviceBilling": "One-time pricing is inherited. Activation creates a job; invoice timing is not recorded in this proposal and is not inferred here.",
+    "monthlyBilling": "Existing monthly account billing is preserved. Service frequency does not change the monthly price. Invoice timing and any partial-period treatment are not inferred from this proposal.",
+    "noSideEffects": "Reviewing creates nothing. Activation does not issue invoices, send customer messages or start payments.",
+    "actions": {
+      "one_time": "Schedule one-time cleaning",
+      "commercial": "Set up commercial service",
+      "agreement": "Prepare service agreement"
+    },
+    "completed": "Existing activation result — no duplicate creation is needed.",
+    "openJob": "Open job",
+    "openAccount": "Open commercial account",
+    "openAgreement": "Open service agreement",
+    "review": "Review activation",
+    "createProperty": "Create a property using the accepted customer and service address",
+    "date": "Service date",
+    "time": "Start time",
+    "duration": "Duration in minutes",
+    "minutes": "minutes",
+    "creates": {
+      "one_time": "Creates one unassigned job with accepted pricing and public scope.",
+      "commercial": "Creates one commercial account with the accepted monthly terms. No schedule is created.",
+      "agreement": "Creates one draft service agreement. It is not issued or signed.",
+      "property": "Also creates one property."
+    },
+    "confirm": "I reviewed the inherited terms, schedule where applicable, and records to be created.",
+    "activate": "Confirm activation",
+    "errors": {
+      "reviewRequired": "Accepted issue or consent cannot be verified. Review the source proposal before continuing.",
+      "unavailable": "This proposal is unavailable.",
+      "association": "Select an active property belonging to this customer at the accepted service address. Resolve any conflicting request or price offer first.",
+      "permission": "Additional operational permission is required for this action. Ask your account owner.",
+      "existingReview": "Existing operational records need compatibility review. Open the existing workflow; do not create a duplicate.",
+      "unsupported": "These terms are not supported for this activation. Recurring per-service, initial-service and mixed-period arrangements remain unavailable.",
+      "subscription": "Your subscription does not allow new operational work.",
+      "confirmation": "Review and explicitly confirm the activation before continuing.",
+      "stale": "The activation review changed. Review the current information and confirm again.",
+      "schedule": "Choose a compatible property, a valid service date and start time, and a duration of 30–1,440 minutes.",
+      "uncertain": "The result could not be confirmed. Check the existing result above or retry this same action; do not start another activation."
+    }
+  },
   "quickEstimate": {
     "title": "Quick Estimate",
     "intro": "Enter your price or rates. No customer setup needed to calculate.",
