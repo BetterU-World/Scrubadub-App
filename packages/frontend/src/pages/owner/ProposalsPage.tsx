@@ -175,8 +175,8 @@ export function ProposalWorkspace({ auth, initial, access }: { auth: Auth; initi
       {row?.appliedEstimateRevisionId && row.status === "draft" && !row.archived && <label className="flex min-h-11 items-center gap-2"><input type="checkbox" disabled={blocked} checked={manualConfirmed} onChange={e => setManualConfirmed(e.target.checked)} />{t("proposalDelivery.manualConfirm")}</label>}
       {row?.recurringQuote && <><ProposalRecurringQuote quote={row.recurringQuote} /><label className="flex min-h-11 items-center gap-2"><input type="checkbox" disabled={blocked} checked={clearRecurringQuote} onChange={e => setClearRecurringQuote(e.target.checked)} />{t("proposalDelivery.clearQuote")}</label></>}
       <fieldset disabled={blocked} className="min-w-0">
-        <ProposalEditor privateWorkspace customerLabel={row?.customerLabel || undefined} customerMissing={readiness?.linkMissing.includes("customer") ?? !row?.association.clientRelationshipId}
-          serviceAddressSummary={row?.preview.proposal.propertyAddress ?? undefined} locationMissing={!!readiness?.linkMissing.includes("location") && !form.propertyAddress.trim()}
+        <ProposalEditor privateWorkspace customerLabel={row?.customerLabel || undefined} customerMissing={readiness?.linkMissing?.includes("customer") ?? true}
+          serviceAddressSummary={row?.preview.proposal.propertyAddress ?? undefined} locationMissing={(readiness?.linkMissing?.includes("location") ?? !row?.preview.proposal.propertyAddress?.trim()) && !form.propertyAddress.trim()}
           proposal={{ ...row?.values, addOnLineItems: lines, updatedAt: revision, appliedEstimateRevisionId: row?.appliedEstimateRevisionId, brandedAuthoringEnabled: access.branded }}
           form={form} dirty={dirty || !id || clearRecurringQuote} saving={busy} revision={false} onChange={(field, value) => setForm(previous => ({ ...previous, [field]: value }))}
           onSave={() => void persist("save")} onCancel={openPreview} onFeedback={(_message, type) => { if (type === "error") setError(t("proposalWorkspace.errors.invalidContent")); }}
