@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { requireOwnerOrManagerCapability } from "../lib/sessionAuth";
 import { resolveCommercialEligibility } from "../lib/commercialEligibility";
 import { currentDateForTimezone, isFutureActiveCommercialJob } from "../lib/commercialAccountLifecycle";
+import { acceptedIssueAddOns } from "../lib/acceptedProposalIssue";
 
 async function requireOwnerCompany(ctx: any, sessionToken: string, userId: any) {
   const user = await requireOwnerOrManagerCapability(
@@ -26,7 +27,15 @@ async function decorateAccount(ctx: any, account: any) {
   ]);
   const sourceLead = request?.companyId === account.companyId ? request : null;
   const sourceProposal = proposal?.companyId === account.companyId ? proposal : null;
-  const linkedProperty = property?.companyId === account.companyId ? property : null;
+  const acceptedIssue = account.acceptedServiceSnapshot ? await ctx.db.get(account.acceptedServiceSnapshot.proposalIssueId) : null;
+  const issue = acceptedIssue?.companyId === account.companyId && acceptedIssue.proposalId === sourceProposal?._id ? acceptedIssue : null;
+  const addOnLineItems = account.acceptedServiceSnapshot
+    ? issue && sourceProposal ? acceptedIssueAddOns(sourceProposal, issue).map(line => ({ ...line,
+        lineItemId: line.sourceProposalLineItemId, sourceType: line.originalSourceType })) : []
+    : sourceProposal?.addOnLineItems ?? [];
+  const activationProperty = account.acceptedServiceSnapshot && sourceProposal?.propertyId ? await ctx.db.get(sourceProposal.propertyId) : null;
+  const selectedProperty = property ?? activationProperty;
+  const linkedProperty = selectedProperty?.companyId === account.companyId ? selectedProperty : null;
   const company = await ctx.db.get(account.companyId);
   const today = currentDateForTimezone(company?.timezone);
   const accountJobs = await ctx.db.query("jobs").withIndex("by_commercialAccount", (q: any) => q.eq("commercialAccountId", account._id)).collect();
@@ -59,9 +68,9 @@ async function decorateAccount(ctx: any, account: any) {
     sourceProposal: sourceProposal
       ? {
           _id: sourceProposal._id,
-          title: sourceProposal.title,
+          title: issue?.content.proposal.title ?? sourceProposal.title,
           status: sourceProposal.status,
-          addOnLineItems: sourceProposal.addOnLineItems ?? [],
+          addOnLineItems,
         }
       : null,
     linkedProperty: linkedProperty

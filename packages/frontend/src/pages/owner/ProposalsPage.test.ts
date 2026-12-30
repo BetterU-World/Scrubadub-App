@@ -8,7 +8,7 @@ import es from "../../i18n/es/common.json";
 import { EMPTY_PROPOSAL_FORM } from "../../components/owner/proposalEditorModel";
 import { canContinueRecovered, workspaceContent } from "../../components/owner/proposalWorkspaceState";
 
-const state = vi.hoisted(() => ({ locale: "en", row: undefined as any, calls: [] as any[], lost: false, occupied: false, normalSave: false, deliveryProps: undefined as any, navigate: vi.fn() }));
+const state = vi.hoisted(() => ({ locale: "en", row: undefined as any, readiness: undefined as any, calls: [] as any[], lost: false, occupied: false, normalSave: false, deliveryProps: undefined as any, navigate: vi.fn() }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: state.locale }, t: (key: string, args?: any) => {
   const value = key.split(".").reduce((value: any, part) => value?.[part], ((args?.lng ?? state.locale) === "es" ? es : en) as any);
   return typeof value === "string" ? value.replace(/\{\{(\w+)\}\}/g, (_: string, name: string) => String(args?.[name] ?? "")) : key;
@@ -24,6 +24,7 @@ vi.mock("convex/react", () => ({
     if (args === "skip") return undefined;
     const name = getFunctionName(reference);
     if (name === "proposalWorkspace:get") return state.row;
+    if (name === "proposalPublishing:review") return state.readiness;
     if (name === "proposalWorkspace:preview") return { ...preview, clientName: args.values.clientName ?? "", proposal: { ...preview.proposal, title: args.values.title } };
     return [];
   },
@@ -47,13 +48,33 @@ vi.mock("@/components/owner/ProposalSalesWork", () => ({ ProposalSalesWork: () =
 import { ProposalWorkspace } from "./ProposalsPage";
 
 let root: Root; let host: HTMLDivElement;
-beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); state.locale = "en"; state.row = undefined; state.calls = []; state.lost = false; state.occupied = false; state.normalSave = false; state.deliveryProps = undefined; state.navigate.mockClear(); host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
+beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); state.locale = "en"; state.row = undefined; state.readiness = { linkMissing: ["customer", "location"] }; state.calls = []; state.lost = false; state.occupied = false; state.normalSave = false; state.deliveryProps = undefined; state.navigate.mockClear(); host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
 async function mount(initial: any = null) { await act(async () => root.render(createElement(ProposalWorkspace, { auth: { userId: "owner" as any, sessionToken: "owner" }, initial, access: { canManageClients: true, branded: true, salesWorkEnabled: true } }))); }
 function button(text: string) { return Array.from(host.querySelectorAll("button")).find(element => element.textContent?.trim() === text)!; }
 async function enter(input: HTMLInputElement, value: string) { await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); }); }
 
 describe("private proposal authoring", () => {
+  it.each([
+    ["en", "loading", en, undefined], ["en", "partial", en, {}], ["en", "legacy mock", en, []],
+    ["es", "loading", es, undefined], ["es", "partial", es, {}], ["es", "legacy mock", es, []],
+  ] as const)("retains issuance indicators with %s %s readiness until server confirmation", async (locale, _shape, copy, readiness) => {
+    state.locale = locale; state.readiness = readiness;
+    state.row = { proposalId: "proposal", revision: 10, status: "draft", independent: true, archived: false,
+      customerLabel: "Selected customer", values: workspaceContent(EMPTY_PROPOSAL_FORM, [], true),
+      association: { clientRelationshipId: "customer" }, preview };
+    await mount(state.row);
+    const indicators = () => host.querySelector("#proposal-section-client summary .text-amber-800")!.textContent;
+    expect(indicators()).toContain(copy.proposalActivation.customerMissing);
+    expect(indicators()).toContain(copy.proposalActivation.locationMissing);
+    expect(host.textContent).toContain(copy.proposalActivation.draftOptional);
+    expect(state.calls).toEqual([]);
+    state.readiness = { linkMissing: ["location"] };
+    await mount(state.row);
+    expect(indicators()).not.toContain(copy.proposalActivation.customerMissing);
+    expect(indicators()).toContain(copy.proposalActivation.locationMissing);
+    expect(state.calls).toEqual([]);
+  });
   it("passes an acknowledged Save revision to delivery while the live canonical query is still older", async () => {
     state.row = { proposalId: "proposal", revision: 10, status: "draft", independent: true, archived: false,
       values: workspaceContent({ ...EMPTY_PROPOSAL_FORM, title: "Original offer" }, [], true), association: {}, preview };
@@ -104,7 +125,7 @@ describe("private proposal authoring", () => {
       values: workspaceContent({ ...EMPTY_PROPOSAL_FORM, title: "Saved offer" }, [], true), association: {}, preview };
     state.occupied = true; await mount(state.row);
     const title = host.querySelector("input")!; await enter(title, "Unsaved scope and offer");
-    await act(async () => button(en.proposalWorkspace.associate).click());
+    await act(async () => button(en.proposalActivation.selectCustomer).click());
     await act(async () => button(en.proposalWorkspace.confirmAssociation).click());
     expect(host.querySelector("fieldset")?.disabled).toBe(true);
     await act(async () => button("Close").click());
@@ -116,13 +137,13 @@ describe("private proposal authoring", () => {
     state.row = { proposalId: "proposal", revision: 10, status: "draft", independent: true, archived: false,
       values: workspaceContent(EMPTY_PROPOSAL_FORM, [], true), association: {}, preview };
     await mount(state.row);
-    await act(async () => button(en.proposalWorkspace.associate).click());
+    await act(async () => button(en.proposalActivation.selectCustomer).click());
     const dialog = host.querySelector('[role="dialog"]')!;
     const mode = dialog.querySelector("select")!;
     await act(async () => { mode.value = "new"; mode.dispatchEvent(new Event("change", { bubbles: true })); });
     expect(dialog.querySelector('input[type="email"]')).not.toBeNull();
     await act(async () => button("Close").click());
-    await act(async () => button(en.proposalWorkspace.associate).click());
+    await act(async () => button(en.proposalActivation.selectCustomer).click());
     expect(host.querySelector('[role="dialog"] input[type="email"]')).toBeNull();
     expect(state.calls).toEqual([]);
   });

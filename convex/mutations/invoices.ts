@@ -146,7 +146,7 @@ export const createFromJob = mutation({
         offerId: price.consent.offerId, proposalIssueId: price.consent.proposalIssueId,
       },
       billToSnapshot: { displayName: relationship.displayName, email: relationship.email },
-      serviceSnapshot: { scheduledDate: job.scheduledDate, jobType: job.type, locationName: property?.name ?? job.propertySnapshot?.name, address: property?.address ?? job.propertySnapshot?.address },
+      serviceSnapshot: { scheduledDate: job.scheduledDate, jobType: job.type, locationName: property?.name ?? job.propertySnapshot?.name, address: job.acceptedServiceSnapshot?.propertyAddress ?? property?.address ?? job.propertySnapshot?.address },
       title: `${job.scheduledDate} Service Invoice`, invoiceNumber: await nextInvoiceNumber(ctx, actor.companyId),
       status: "draft" as const, ...totals, createdAt: now, updatedAt: now,
     };

@@ -8,6 +8,7 @@ import { localProposalTotals, type ProposalForm } from "./proposalEditorModel";
 
 type Props = {
   privateWorkspace?: boolean; associationContent?: ReactNode; onLineEditingChange?: (id: string, dirty: boolean) => void;
+  customerLabel?: string; customerMissing?: boolean; serviceAddressSummary?: string; locationMissing?: boolean;
   proposal: any; form: ProposalForm; onChange: (field: keyof ProposalForm, value: string) => void;
   sourceAssessment?: { title: string; completedAt?: number | null } | null;
   dirty: boolean; saving: boolean; revision: boolean;
@@ -47,7 +48,7 @@ function PricingRow({ title, base, addOns, total, unsaved }: { title: string; ba
 }
 
 export function ProposalEditor({ proposal, form, onChange, sourceAssessment, dirty, saving, revision, onSave, onCancel,
-  onAddCatalog, onAddCustom, onUpdateLine, onRemoveLine, onFeedback, onOpenEstimate, privateWorkspace, associationContent, onLineEditingChange }: Props) {
+  onAddCatalog, onAddCustom, onUpdateLine, onRemoveLine, onFeedback, onOpenEstimate, privateWorkspace, associationContent, onLineEditingChange, customerLabel, customerMissing, serviceAddressSummary, locationMissing }: Props) {
   const { t } = useTranslation();
   const [customName, setCustomName] = useState("");
   const [customPrice, setCustomPrice] = useState("");
@@ -56,7 +57,7 @@ export function ProposalEditor({ proposal, form, onChange, sourceAssessment, dir
   const totals = localProposalTotals(form, addOns);
   const estimated = proposal.assessmentSuggestedMonthlyPriceCents;
   const money = (value: number) => new Intl.NumberFormat(undefined, { style: "currency", currency: "USD" }).format(value / 100);
-  const input = (field: keyof ProposalForm, type = "text") => <input className="input-field w-full" type={type}
+  const input = (field: keyof ProposalForm, type = "text") => <input data-proposal-field={field} className="input-field w-full scroll-mt-28" type={type}
     min={type === "number" ? "0" : undefined} step={type === "number" ? "0.01" : undefined}
     value={form[field]} onChange={(event) => onChange(field, event.target.value)} />;
 
@@ -88,12 +89,17 @@ export function ProposalEditor({ proposal, form, onChange, sourceAssessment, dir
         {privateWorkspace && <Field label={t("proposalWorkspace.serviceType")}><select className="input-field w-full" value={form.serviceType} onChange={e => onChange("serviceType", e.target.value)}><option value="">{t("common.select")}</option>{["residential", "commercial", "str", "move_in_out", "post_construction", "inspection", "custom"].map(type => <option key={type} value={type}>{t(`proposalWorkspace.types.${type}`)}</option>)}</select></Field>}
       </div>
       {privateWorkspace && <p className="mt-3 text-sm text-gray-600">{t("proposalWorkspace.optionalHelp")}</p>}
-      <details open={privateWorkspace ? undefined : true}><summary className="min-h-11 cursor-pointer py-3 font-medium">{t("proposalWorkspace.customerLocation")}</summary><div className="grid gap-4 sm:grid-cols-2">
+      <details open={privateWorkspace ? undefined : true}><summary className="min-h-11 cursor-pointer break-words py-3 font-medium">{t("proposalWorkspace.customerLocation")}
+        {privateWorkspace && <span className="mt-1 block text-sm font-normal">{customerLabel || t("proposalActivation.selectCustomer")} · {form.propertyAddress.trim() || serviceAddressSummary || t("proposalActivation.locationMissing")}
+          <span className="block text-amber-800">{customerMissing && t("proposalActivation.customerMissing")}{customerMissing && (locationMissing ?? !form.propertyAddress.trim()) && " · "}{(locationMissing ?? !form.propertyAddress.trim()) && t("proposalActivation.locationMissing")}</span></span>}
+      </summary>{associationContent}
+      {privateWorkspace && <p className="mb-3 text-sm text-gray-600">{t("proposalActivation.draftOptional")}</p>}
+      <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t("proposals.clientName")}>{input("clientName")}</Field>
         <Field label={t("requests.businessName")}>{input("businessName")}</Field>
         <Field label={t("common.address")}>{input("propertyAddress")}</Field>
         {privateWorkspace && <><Field label={t("common.email")}>{input("preliminaryEmail", "email")}</Field><Field label={t("common.phone")}>{input("preliminaryPhone", "tel")}</Field></>}
-      </div>{associationContent}</details>
+      </div></details>
     </Section>
 
     <Section id="services" title={t("proposals.v2.sections.services")}>

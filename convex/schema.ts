@@ -1,4 +1,5 @@
 import { recurringProposalQuote } from "./lib/proposalWorkspaceModel";
+import { acceptedServiceSnapshot, activationIntent, activationResult } from "./lib/proposalActivationModel";
 import { privateMediaTables, privatePhoto } from "./lib/walkthroughMediaModel";
 import { estimateManagedLine, transferReceipt } from "./lib/estimateProposalTransfer";
 import { estimateAddOnSelection, quoteBreakdown } from "./lib/estimateAddOns";
@@ -1032,6 +1033,7 @@ export default defineSchema({
     .index("by_companyId_active", ["companyId", "active"]),
 
   jobs: defineTable({
+    acceptedServiceSnapshot: v.optional(acceptedServiceSnapshot),
     executionSnapshotId: v.optional(v.id("jobExecutionSnapshots")),
     companyId: v.id("companies"),
     serviceContactSnapshot: v.optional(v.object({
@@ -1282,6 +1284,7 @@ export default defineSchema({
     ])
     .index("by_propertyId", ["propertyId"])
     .index("by_sourceClientRequestId", ["sourceClientRequestId"])
+    .index("by_sourceProposalId", ["sourceProposalId"])
     .index("by_commercialAccount", ["commercialAccountId"])
     .index("by_residentialScheduleId_scheduledDate", ["residentialScheduleId", "scheduledDate"])
     .index("by_commercialSchedule", ["commercialScheduleId"]),
@@ -1886,6 +1889,10 @@ export default defineSchema({
     .index("by_proposalTokenHash", ["proposalTokenHash"]),
 
   // Operation metadata only; content stays on the canonical proposal.
+  proposalActivations: defineTable({
+    companyId: v.id("companies"), proposalId: v.id("proposals"), issueId: v.id("proposalIssues"),
+    intent: activationIntent, actorId: v.id("users"), createdAt: v.number(), result: activationResult,
+  }).index("by_companyId_issueId_intent", ["companyId", "issueId", "intent"]),
   proposalWorkspaceOperations: defineTable({
     companyId: v.id("companies"), actorId: v.id("users"), operationKey: v.string(),
     proposalId: v.id("proposals"), resultRevision: v.number(),
@@ -2090,6 +2097,7 @@ export default defineSchema({
     .index("by_company_type_default", ["companyId", "type", "isDefault"]),
 
   serviceAgreements: defineTable({
+    acceptedServiceSnapshot: v.optional(acceptedServiceSnapshot),
     companyId: v.id("companies"),
     clientRelationshipId: v.optional(v.id("clientRelationships")),
     proposalId: v.id("proposals"),
@@ -2202,6 +2210,7 @@ export default defineSchema({
   }).index("by_agreement", ["agreementId", "issueNumber"]),
 
   commercialAccounts: defineTable({
+    acceptedServiceSnapshot: v.optional(acceptedServiceSnapshot),
     companyId: v.id("companies"),
     clientRelationshipId: v.optional(v.id("clientRelationships")),
     sourceLeadId: v.optional(v.id("clientRequests")),

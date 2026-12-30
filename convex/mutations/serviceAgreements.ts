@@ -94,7 +94,7 @@ function cleanAmount(value: number | undefined) {
   return value;
 }
 
-async function getDefaultServiceAgreementTemplate(ctx: any, companyId: any) {
+export async function getDefaultServiceAgreementTemplate(ctx: any, companyId: any) {
   const templates = await approvedServiceAgreementTemplates(ctx, companyId);
   return templates.find((template: any) => template.isDefault) ?? null;
 }
@@ -369,6 +369,11 @@ export const update = mutation({
     }
     if (agreement.pendingDeliveryAttemptId) throw new Error("An agreement delivery attempt is still pending");
     const patch = buildAgreementPatch(args);
+    if (agreement.acceptedServiceSnapshot && ["clientName", "propertyAddress", "servicesIncluded", "priceSummary",
+        "billingSchedule", "serviceFrequency", "contractAmountCents", "scopeOfWork", "terms"].some(key =>
+          (patch as any)[key] !== agreement[key])) {
+      throw new Error("Accepted service terms require a consent-backed amendment before changing");
+    }
     if (agreement.contentMode === "structured") {
       patch.body = await renderStructuredAgreementBody(ctx, { ...agreement, ...patch, body: agreement.body });
     }

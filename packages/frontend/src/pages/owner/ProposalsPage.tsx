@@ -1,4 +1,6 @@
 import { ProposalDeliveryPanel } from "@/components/owner/ProposalDeliveryPanel";
+import { ProposalActivationPanel } from "@/components/owner/ProposalActivationPanel";
+import { focusProposalField } from "@/components/owner/proposalFieldNavigation";
 import { ProposalSalesWork } from "@/components/owner/ProposalSalesWork";
 import { ProposalRecurringQuote } from "@/components/owner/ProposalRecurringQuote";
 import { useEffect, useRef, useState } from "react";
@@ -71,6 +73,7 @@ export function ProposalWorkspace({ auth, initial, access }: { auth: Auth; initi
   const [id, setId] = useState(initial?.proposalId);
   const canonical = useQuery(workspace.get, id ? { ...auth, proposalId: id } : "skip");
   const row = canonical === undefined ? initial : canonical;
+  const readiness = useQuery(api.proposalPublishing.review, row ? { ...auth, proposalId: row.proposalId } : "skip");
   const [revision, setRevision] = useState(initial?.revision);
   const [form, setForm] = useState(() => initial ? proposalFormFromRecord(initial.values) : { ...EMPTY_PROPOSAL_FORM, documentLocale: i18n.language.startsWith("es") ? "es" : "en" });
   const [lines, setLines] = useState<any[]>(initial?.values.addOnLineItems ?? []);
@@ -164,14 +167,17 @@ export function ProposalWorkspace({ auth, initial, access }: { auth: Auth; initi
         {outcome?.occupiedProposalId && <Link className="btn-secondary min-h-11" href={`/proposals/${outcome.occupiedProposalId}`}>{t("proposals.open")}</Link>}
       </div>
     </div>}
-    {row && <ProposalDeliveryPanel restricted={restricted} auth={auth} proposalId={row.proposalId} dirty={dirty || !!lineEdits.length || !!pending.current || !!outcome} knownRevision={Math.max(revision ?? row.revision, row.revision)} onChanged={setAdoptRevision} />}
+    {row && <ProposalDeliveryPanel restricted={restricted} auth={auth} proposalId={row.proposalId} dirty={dirty || !!lineEdits.length || !!pending.current || !!outcome} knownRevision={Math.max(revision ?? row.revision, row.revision)} onChanged={setAdoptRevision} onResolve={row.independent && row.status === "draft" ? focusProposalField : undefined} activationAvailable={row.status === "accepted"} />}
+    {row?.status === "accepted" && !row.archived && <ProposalActivationPanel auth={auth} proposalId={row.proposalId} restricted={restricted} />}
     {row?.independent && row.status === "draft" && !restricted && access.salesWorkEnabled && <ProposalSalesWork auth={auth} proposalId={row.proposalId} revision={revision ?? row.revision} requestId={row.association.clientRequestId} scope={row.values.scopeOfWork} dirty={dirty || !!lineEdits.length || !!pending.current || !!outcome || !!row.pending} onChanged={setAdoptRevision} onAssociate={requestId => { setAssociationSeed(requestId); setAssociationOpen(true); }} />}
     {row && !row.independent ? <><p>{t("proposalWorkspace.existingHelp")}</p>{row.association.clientRequestId && <Link className="btn-primary inline-flex min-h-11 items-center" href={`/requests/${row.association.clientRequestId}#request-proposal`}>{t("proposals.open")}</Link>}<ProposalContentView content={row.preview} /></> : <>
       <p className="text-sm text-gray-600">{t(!row || row.status === "draft" ? "proposalDelivery.authoringHelp" : "proposalDelivery.issuedHelp")}</p>
       {row?.appliedEstimateRevisionId && row.status === "draft" && !row.archived && <label className="flex min-h-11 items-center gap-2"><input type="checkbox" disabled={blocked} checked={manualConfirmed} onChange={e => setManualConfirmed(e.target.checked)} />{t("proposalDelivery.manualConfirm")}</label>}
       {row?.recurringQuote && <><ProposalRecurringQuote quote={row.recurringQuote} /><label className="flex min-h-11 items-center gap-2"><input type="checkbox" disabled={blocked} checked={clearRecurringQuote} onChange={e => setClearRecurringQuote(e.target.checked)} />{t("proposalDelivery.clearQuote")}</label></>}
       <fieldset disabled={blocked} className="min-w-0">
-        <ProposalEditor privateWorkspace proposal={{ ...row?.values, addOnLineItems: lines, updatedAt: revision, appliedEstimateRevisionId: row?.appliedEstimateRevisionId, brandedAuthoringEnabled: access.branded }}
+        <ProposalEditor privateWorkspace customerLabel={row?.customerLabel || undefined} customerMissing={readiness?.linkMissing?.includes("customer") ?? true}
+          serviceAddressSummary={row?.preview.proposal.propertyAddress ?? undefined} locationMissing={(readiness?.linkMissing?.includes("location") ?? !row?.preview.proposal.propertyAddress?.trim()) && !form.propertyAddress.trim()}
+          proposal={{ ...row?.values, addOnLineItems: lines, updatedAt: revision, appliedEstimateRevisionId: row?.appliedEstimateRevisionId, brandedAuthoringEnabled: access.branded }}
           form={form} dirty={dirty || !id || clearRecurringQuote} saving={busy} revision={false} onChange={(field, value) => setForm(previous => ({ ...previous, [field]: value }))}
           onSave={() => void persist("save")} onCancel={openPreview} onFeedback={(_message, type) => { if (type === "error") setError(t("proposalWorkspace.errors.invalidContent")); }}
           onLineEditingChange={(lineId, editing) => setLineEdits(previous => editing ? [...new Set([...previous, lineId])] : previous.filter(item => item !== lineId))}
@@ -181,7 +187,7 @@ export function ProposalWorkspace({ auth, initial, access }: { auth: Auth; initi
           onAddCustom={async (name, unitPriceCents) => { stage([...lines, normalizeProposalAddOnLine({ lineItemId: crypto.randomUUID(), sourceType: "custom", name, unitPriceCents, pricingMethod: "flat", billingCadence: "one_time" })]); }}
           onUpdateLine={async (lineId, changes) => { stage(lines.map(line => line.lineItemId === lineId ? normalizeProposalAddOnLine({ ...line, unitLabel: undefined, quantity: undefined, finalizedPriceCents: undefined, ...changes }) : line)); }}
           onRemoveLine={async lineId => { stage(lines.filter(line => line.lineItemId !== lineId)); setLineEdits(previous => previous.filter(item => item !== lineId)); }}
-          associationContent={<div className="mt-4 space-y-2"><p className="text-sm">{row?.customerLabel || t("proposalWorkspace.customerUnknown")}{row?.propertyLabel ? ` · ${row.propertyLabel}` : ""}</p><button className="btn-secondary min-h-11" type="button" disabled={!id || !!pending.current} onClick={() => setAssociationOpen(true)}>{t("proposalWorkspace.associate")}</button>{!id && <p className="text-sm text-gray-600">{t("proposalWorkspace.saveBeforeAssociate")}</p>}</div>} />
+          associationContent={<div className="mb-4 space-y-2"><p className="text-sm">{row?.customerLabel || t("proposalWorkspace.customerUnknown")}{row?.propertyLabel ? ` · ${row.propertyLabel}` : ""}</p><button data-proposal-field="customer" className="btn-secondary min-h-11 scroll-mt-28" type="button" disabled={!id || !!pending.current} onClick={() => setAssociationOpen(true)}>{t(row?.association.clientRelationshipId ? "proposalWorkspace.associate" : "proposalActivation.selectCustomer")}</button>{!id && <p className="text-sm text-gray-600">{t("proposalWorkspace.saveBeforeAssociate")}</p>}</div>} />
       </fieldset>
       {lineEdits.length > 0 && <p role="status">{t("proposalWorkspace.extraHelp")}</p>}
       {row && <AssociationDialog auth={auth} open={associationOpen} onClose={() => { setAssociationOpen(false); setAssociationSeed(undefined); if (outcome?.status === "occupied") { pending.current = undefined; setOutcome(undefined); setError(undefined); } }} current={associationSeed ? { ...row.association, clientRequestId: associationSeed } : row.association} canManageClients={access.canManageClients} serviceType={form.serviceType}

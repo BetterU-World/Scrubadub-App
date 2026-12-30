@@ -238,6 +238,7 @@ export function ManagerJobDetailPage() {
           )}
 
           {/* Notes */}
+          {job.acceptedServiceSnapshot && <div className="border-t pt-3"><h3 className="text-sm font-medium">{t("proposalActivation.publicScope")}</h3><p className="whitespace-pre-wrap break-words text-sm">{job.acceptedServiceSnapshot.publicScope}</p></div>}
           {job.notes && (
             <p className="text-sm text-gray-600 border-t pt-3">
               {job.notes}

@@ -102,7 +102,7 @@ async function assertClientRelationship(ctx: any, relationshipId: any, companyId
   return relationshipId;
 }
 
-async function buildAccountPatch(ctx: any, companyId: any, args: any) {
+export async function buildAccountPatch(ctx: any, companyId: any, args: any) {
   return {
     clientRelationshipId: await assertClientRelationship(
       ctx,
@@ -285,6 +285,11 @@ export const update = mutation({
     }
 
     const patch = await buildAccountPatch(ctx, owner.companyId, args);
+    if (account.acceptedServiceSnapshot && (patch.contractAmountCents !== account.contractAmountCents ||
+        patch.serviceFrequency !== account.serviceFrequency || patch.serviceAddress !== account.serviceAddress ||
+        patch.clientRelationshipId !== account.clientRelationshipId)) {
+      throw new Error("Accepted service terms require a consent-backed amendment before changing");
+    }
     await ctx.db.patch(args.accountId, {
       ...patch,
       updatedAt: Date.now(),
