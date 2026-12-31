@@ -28,6 +28,7 @@ export const residentialStatus = v.union(
 );
 export const residentialTables = {
   residentialSchedules: defineTable({
+    recurringServiceContextId: v.optional(v.id("recurringServiceContexts")),
     ...residentialSettings,
     currentEpochId: v.optional(v.id("residentialEpochs")),
     companyId: v.id("companies"),

@@ -72,6 +72,7 @@ export async function acceptedOneTimeProposalPrice(ctx: any, proposal: any, requ
 export async function resolveJobInvoiceablePricing(ctx: any, jobId: any, companyId: any) {
   const job = await ctx.db.get(jobId) as Doc<"jobs"> | null;
   if (!job || job.companyId !== companyId) return { ok: false as const, reason: "wrong_company" as const };
+  if (job.recurringFinancialSource) return { ok: false as const, reason: "recurring_release_closed" as const };
   if (job.commercialAccountId) return { ok: false as const, reason: "commercial_job" as const };
   if (job.status !== "approved") return { ok: false as const, reason: "not_approved" as const };
   const relationship = job.clientRelationshipId ? await ctx.db.get(job.clientRelationshipId) : null;

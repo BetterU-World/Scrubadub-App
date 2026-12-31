@@ -1,3 +1,4 @@
+import { prepareRecurringContract } from "./lib/recurringFinancialContract";
 import { recordIssuedProposalDecision } from "./lib/issuedProposalDecision";
 import { assertIndependentReady } from "./lib/proposalReadiness";
 import { requireOwnerOrManagerCapability } from "./lib/sessionAuth";
@@ -107,8 +108,11 @@ export async function safeProposalPayload(ctx: any, proposal: any, { forNewIssue
     lineTotalCents: proposalAddOnLineAmount(line),
     lineTotalLabel: money(proposalAddOnLineAmount(line) ?? undefined),
   }));
+  const prepared = prepareRecurringContract(proposal);
   return {
+    ...(proposal.billingIntention && !prepared.contract ? { financialPreparationIncomplete: true } : {}),
     presentation,
+    ...(prepared.contract ? { financialContract: prepared.contract } : {}),
     company: branding,
     recipientEmail: proposalEmailRecipient(proposal, request, relationship).email,
     clientName: proposal.clientName || (relationship?.companyId === proposal.companyId ? relationship.displayName : ""),

@@ -1,3 +1,4 @@
+import { checkedRecurringCents } from "./lib/recurringFinancialContract";
 import { requireSmartEstimatePreview } from "./lib/smartEstimateAccess";
 import { assertPricingEdit } from "./mutations/proposals";
 import { stablePricingFingerprint } from "./lib/estimateProposalTransfer";
@@ -38,6 +39,11 @@ function values(input: Infer<typeof workspaceValues>) {
     preliminaryPhone: clean(input.preliminaryPhone, 50), propertyAddress: clean(input.propertyAddress, 500),
     serviceFrequencyNotes: clean(input.serviceFrequencyNotes, 1000), scopeOfWork: clean(input.scopeOfWork, 4000),
     notes: clean(input.notes, 4000), addOnLineItems: validateProposalAddOnLines(input.addOnLineItems) };
+  if (input.billingIntention) {
+    const b = input.billingIntention;
+    if (b.baseCents !== undefined) checkedRecurringCents(b.baseCents);
+    if (b.extras.length > 50 || b.timezone && b.timezone.length > 100 || b.extras.some(x => !/^[A-Za-z0-9_-]{1,64}$/.test(x.lineId))) fail("invalidContent");
+  }
   // Validate numeric bounds without requiring price completeness or finalized starting-at lines.
   calculateProposalTotals(result);
   if (input.presentation) {
@@ -200,7 +206,7 @@ export const save = mutation({
     });
     if (state.proposal) {
       const pricingChanged = stablePricingFingerprint([content.monthlyPriceCents, content.oneTimePriceCents, content.addOnLineItems, content.serviceFrequency]) !== stablePricingFingerprint([state.proposal.monthlyPriceCents, state.proposal.oneTimePriceCents, state.proposal.addOnLineItems ?? [], state.proposal.serviceFrequency]);
-      await ctx.db.patch(id, { ...content, ...(pricingChanged ? { appliedEstimateRevisionId: undefined } : {}), ...(args.clearRecurringQuote ? { recurringQuote: undefined } : {}), updatedAt: now });
+      await ctx.db.patch(id, { billingIntention: content.billingIntention, ...content, ...(pricingChanged ? { appliedEstimateRevisionId: undefined } : {}), ...(args.clearRecurringQuote ? { recurringQuote: undefined } : {}), updatedAt: now });
     }
     return record(ctx, state.user, args.operationKey, id, now);
   },

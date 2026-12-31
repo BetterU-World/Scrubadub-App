@@ -1,3 +1,5 @@
+import { FinancialContractSummary } from "./owner/ProposalBillingIntention";
+import type { RecurringFinancialContract } from "../../../../convex/lib/recurringFinancialContract";
 import { ProposalRecurringQuote, type RecurringProposalQuote } from "./owner/ProposalRecurringQuote";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -6,6 +8,8 @@ import { printProposalDocument } from "./printProposalDocument";
 import "./proposalPrint.css";
 
 export type ProposalContent = {
+  financialContract?: RecurringFinancialContract;
+  financialPreparationIncomplete?: boolean;
   recurringQuote?: RecurringProposalQuote;
   presentation?: { locale: "en" | "es"; exclusions?: string; terms?: string; validThrough?: string };
   company: { companyName: string; companyLogoUrl?: string | null; companyEmail?: string | null; companyPhone?: string | null };
@@ -33,6 +37,7 @@ function Detail({ label, value }: { label: string; value?: string | null }) {
 export function ProposalContentView({ content, legacyBaseOnly = false, issueNumber, draft = false }: {
   content: ProposalContent; legacyBaseOnly?: boolean; issueNumber?: number; draft?: boolean;
 }) {
+  if (content.financialContract && !draft) return <PrintableProposal content={content} draft={draft} issueNumber={issueNumber} legacyBaseOnly={legacyBaseOnly} />;
   if (draft || (!content.presentation && issueNumber !== undefined)) return <PrintableProposal content={content} draft={draft} issueNumber={issueNumber} legacyBaseOnly={legacyBaseOnly} />;
   if (content.presentation && !legacyBaseOnly) return <BrandedProposalView content={content} presentation={content.presentation} issueNumber={issueNumber} />;
   return <LegacyProposalView content={content} legacyBaseOnly={legacyBaseOnly} />;
@@ -45,7 +50,9 @@ function PrintableProposal({ content, draft, issueNumber, legacyBaseOnly }: { co
     {!draft && issueNumber !== undefined && <p className="mb-4 border-b pb-2 font-semibold">{t("proposals.v2.issueNumber", { lng: locale, number: issueNumber })}</p>}
     {draft && <p className="mb-4 border-b pb-2 font-semibold">{t("proposalDelivery.draft", { lng: locale })}</p>}
     {content.presentation ? <BrandedProposalView content={content} presentation={content.presentation} /> : <LegacyProposalView content={content} legacyBaseOnly={legacyBaseOnly} />}
-    {content.recurringQuote && <ProposalRecurringQuote quote={content.recurringQuote} locale={locale} />}
+    {content.financialPreparationIncomplete && <p role="status">{t("recurringBilling.incomplete", { lng: locale })}</p>}
+    {content.financialContract && <FinancialContractSummary contract={content.financialContract} locale={locale} />}
+    {content.recurringQuote && !content.financialContract && !content.financialPreparationIncomplete && <ProposalRecurringQuote quote={content.recurringQuote} locale={locale} />}
   </div><button className="btn-secondary min-h-11 print:hidden" onClick={() => setError(!ref.current || !printProposalDocument(ref.current, content.proposal.title, locale))}>{t("proposalDelivery.print", { lng: locale })}</button>
     {error && <p role="alert">{t("proposals.branded.printBlocked", { lng: locale })}</p>}
   </div>;
@@ -74,12 +81,12 @@ function LegacyProposalView({ content, legacyBaseOnly }: { content: ProposalCont
       <Detail label={t("requests.businessName")} value={proposal.businessName} />
       <Detail label={t("common.address")} value={proposal.propertyAddress} />
       <Detail label={t("proposals.serviceFrequency")} value={proposal.serviceFrequencyLabel} />
-      {monthly && <Detail label={t(legacyBaseOnly ? "proposals.v2.storedMonthlyBase" : "proposals.v2.monthlyTotal")} value={monthly} />}
-      {oneTime && <Detail label={t(legacyBaseOnly ? "proposals.v2.storedOneTimeBase" : "proposals.v2.oneTimeTotal")} value={oneTime} />}
+      {!content.financialContract && !content.financialPreparationIncomplete && monthly && <Detail label={t(legacyBaseOnly ? "proposals.v2.storedMonthlyBase" : "proposals.v2.monthlyTotal")} value={monthly} />}
+      {!content.financialContract && !content.financialPreparationIncomplete && oneTime && <Detail label={t(legacyBaseOnly ? "proposals.v2.storedOneTimeBase" : "proposals.v2.oneTimeTotal")} value={oneTime} />}
     </div>
     {proposal.serviceFrequencyNotes && <div className="min-w-0"><h3 className="text-xs font-semibold uppercase text-gray-500">{t("proposals.frequencyNotes")}</h3><p className="mt-2 whitespace-pre-wrap break-words text-sm text-gray-700">{proposal.serviceFrequencyNotes}</p></div>}
     {proposal.scopeOfWork && <div className="min-w-0"><h3 className="text-xs font-semibold uppercase text-gray-500">{t("proposals.scopeOfWork")}</h3><p className="mt-2 whitespace-pre-wrap break-words text-sm text-gray-700">{proposal.scopeOfWork}</p></div>}
-    {(proposal.addOnLineItems?.length ?? 0) > 0 && <div className="min-w-0 rounded-lg border border-gray-200 p-4">
+    {!content.financialContract && !content.financialPreparationIncomplete && (proposal.addOnLineItems?.length ?? 0) > 0 && <div className="min-w-0 rounded-lg border border-gray-200 p-4">
       <h3 className="text-sm font-semibold text-gray-900">{t("proposals.addOns.title")}</h3>
       <div className="mt-2 divide-y divide-gray-100">{proposal.addOnLineItems!.map((line, index) =>
         <div key={`${line.name}-${index}`} className="flex min-w-0 flex-col gap-1 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
@@ -154,7 +161,7 @@ function BrandedProposalView({ content, presentation, issueNumber }: {
             <dd className="break-words text-slate-950">{[proposal.businessName, proposal.propertyAddress].filter(Boolean).join(" · ")}</dd>
           </div>}
         </dl>
-        {quotedTotals.length > 0 && <dl className="grid auto-cols-fr grid-flow-col gap-2 print:hidden">
+        {!content.financialContract && !content.financialPreparationIncomplete && quotedTotals.length > 0 && <dl className="grid auto-cols-fr grid-flow-col gap-2 print:hidden">
           {quotedTotals.map(group => <div key={group.cadence} className="min-w-0 rounded-lg border border-teal-100 bg-teal-50 px-3 py-2">
             <dt className="text-xs font-medium text-teal-900">{label(group.cadence === "monthly" ? "monthlyTotal" : "oneTimeTotal")}</dt>
             <dd className="break-words text-lg font-semibold tabular-nums text-teal-950">{group.total}</dd>
@@ -169,7 +176,7 @@ function BrandedProposalView({ content, presentation, issueNumber }: {
           {proposal.scopeOfWork && <p className="whitespace-pre-wrap break-words leading-relaxed text-slate-700">{proposal.scopeOfWork}</p>}
         </section>}
         <ProposalProse heading={label("exclusions")} value={presentation.exclusions} />
-        {includesPrices && <section className="space-y-4">
+        {!content.financialContract && !content.financialPreparationIncomplete && includesPrices && <section className="space-y-4">
           <h3 className="text-lg font-semibold text-slate-900">{label("pricing")}</h3>
           {groups.map(group => {
             const lines = (proposal.addOnLineItems ?? []).filter(line => line.billingCadence === group.cadence);

@@ -1,3 +1,4 @@
+import { ProposalBillingIntention } from "./ProposalBillingIntention";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Save } from "lucide-react";
@@ -113,6 +114,8 @@ export function ProposalEditor({ proposal, form, onChange, sourceAssessment, dir
     </Section>
 
     <Section id="pricing" title={t("proposals.v2.sections.pricing")}>
+      {privateWorkspace && <ProposalBillingIntention value={form.billingIntention} onChange={value => onChange("billingIntention", value)} lines={addOns} frequency={form.serviceFrequency} />}
+      {!(privateWorkspace && form.billingIntention) && <>
       <div className="flex flex-col gap-2 rounded-lg bg-gray-50 p-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <p className="font-semibold">{t(proposal.appliedEstimateRevisionId ? "proposals.pricingSource.applied" : "proposals.pricingSource.manual")}</p>
@@ -143,6 +146,7 @@ export function ProposalEditor({ proposal, form, onChange, sourceAssessment, dir
       {totals?.hasUnfinalizedStartingAt && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t("proposals.addOns.finalizeWarning")}</p>}
       <p className="text-sm text-gray-600">{t("proposals.pricingSource.customerReview")}</p>
 
+      </>}
       <div className="space-y-4 border-t border-gray-100 pt-4">
         <div><h5 className="font-semibold text-gray-900">{t("proposals.addOns.title")}</h5><p className="mt-1 text-xs text-gray-600">{t(privateWorkspace ? "proposalWorkspace.extraHelp" : "proposals.v2.addOnSaveHelp")}</p></div>
         <ProposalCatalogAddOnPicker onAdd={onAddCatalog} onError={(message) => onFeedback(message, "error")} />
@@ -159,7 +163,7 @@ export function ProposalEditor({ proposal, form, onChange, sourceAssessment, dir
             finally { setAddingCustom(false); }
           }}>{t("proposals.addOns.addCustom")}</button>
         </div>
-        <div className="space-y-3">{addOns.map((line: any) => <ProposalAddOnLineEditor key={line.lineItemId} line={line} t={t}
+        <div className="space-y-3">{addOns.map((line: any) => <ProposalAddOnLineEditor key={line.lineItemId} line={line} t={t} recurringPreparation={privateWorkspace && !!form.billingIntention}
           proposalRevision={proposal.updatedAt} onDirtyChange={privateWorkspace ? dirty => onLineEditingChange?.(line.lineItemId, dirty) : undefined} onSave={(values, editedAt) => onUpdateLine(line.lineItemId, values, editedAt)} onRemove={async () => {
             try { await onRemoveLine(line.lineItemId); }
             catch (error: any) { onFeedback(error.message || t("proposals.actionFailed"), "error"); }

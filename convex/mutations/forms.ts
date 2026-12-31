@@ -1,3 +1,4 @@
+import { approveRecurringObligations, flagRecurringCorrection } from "../lib/recurringFinancial";
 import {itemContext,completeItem,contribute,collaborationError,repeated,event} from "../lib/taskCollaboration";
 import { scheduleApprovedReviewRequest } from "../lib/reviewRequestEligibility";
 import { requireExistingWork } from "../lib/subscriptionOperations";
@@ -237,6 +238,8 @@ export const approve = mutation({
     const approvedAt = Date.now();
     await ctx.db.patch(form.jobId, { status: "approved", approvedAt, approvedExecutionSequence: job.submittedExecutionSequence });
 
+    if (job.recurringFinancialSource) await approveRecurringObligations(ctx, job.companyId, job._id);
+
     if (owner.role === "owner") await scheduleApprovedReviewRequest(ctx, job._id);
 
     const approveProperty = job.propertyId ? await ctx.db.get(job.propertyId) : null;
@@ -337,6 +340,7 @@ export const requestRework = mutation({
       status: "rework_requested",
       ownerNotes: args.notes,
     });
+    if (job.recurringFinancialSource) await flagRecurringCorrection(ctx, job.companyId, job._id);
     await ctx.db.patch(form.jobId, {
       status: "rework_requested",
       reworkCount: (job.reworkCount ?? 0) + 1,
