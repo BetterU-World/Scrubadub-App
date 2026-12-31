@@ -154,15 +154,13 @@ const resultValidator = v.object({
   createdCount: v.number(),
   skippedCount: v.number(),
 });
-export const save = mutation({
-  args: {
+const saveResidentialScheduleForSessionArgs = {
     ...auth,
     scheduleId: v.optional(v.id("residentialSchedules")),
     expectedRevision: v.optional(v.number()),
     settings: settingsValidator,
-  },
-  returns: v.id("residentialSchedules"),
-  handler: async (ctx, args) => {
+  };
+export async function saveResidentialScheduleForSession(ctx: MutationCtx, args: { sessionToken: string; userId?: Id<"users">; scheduleId?: Id<"residentialSchedules">; expectedRevision?: number; settings: Settings }) {
     const actor = await actorFor(ctx, args);
     await requireActiveSubscription(ctx, actor.companyId!);
     await requireSubscriptionOperation(
@@ -228,8 +226,9 @@ export const save = mutation({
       scheduleId: id,
     });
     return id;
-  },
-});
+}
+export const save = mutation({ args: saveResidentialScheduleForSessionArgs, returns: v.id("residentialSchedules"), handler: saveResidentialScheduleForSession });
+
 export const setStatus = mutation({
   args: {
     ...auth,

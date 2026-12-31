@@ -1,3 +1,6 @@
+import { assertRecurringAdmission } from "../lib/recurringAdmission";
+import { assertRecurringInvoiceProvenance } from "../lib/recurringInvoiceProvenance";
+import { voidRecurringInvoice } from "../lib/recurringFinancial";
 import { stopGuestCheckout } from "../invoicePaymentInternal";
 import { requireJobFinancialSettlement } from "../lib/subscriptionOperations";
 import { mutation } from "../_generated/server";
@@ -56,12 +59,12 @@ async function getOwnedAccount(ctx: any, sessionToken: string, userId: any, comm
   return { owner, account };
 }
 
-async function getOwnedInvoice(ctx: any, sessionToken: string, userId: any, invoiceId: any) {
+async function getOwnedInvoice(ctx: any, sessionToken: string, userId: any, invoiceId: any, allowReview = false) {
   const owner = await requireOwnerOrManagerCapability(ctx, sessionToken, userId, "canManageInvoices");
   const invoice = await ctx.db.get(invoiceId);
   if (!invoice) throw new Error("Invoice not found");
   if (invoice.companyId !== owner.companyId) throw new Error("Access denied");
-  if (invoice.recurringSource || invoice.invoiceType === "recurring") throw new Error("Recurring invoice admission is closed pending integrated approval");
+  if (invoice.recurringSource || invoice.invoiceType === "recurring") { assertRecurringAdmission(); if (!allowReview) await assertRecurringInvoiceProvenance(ctx, invoice); }
   return { owner, invoice };
 }
 
@@ -385,7 +388,7 @@ export const updateDraft = mutation({
     const { invoice } = await getOwnedInvoice(ctx, args.sessionToken, args.userId, args.invoiceId);
     if (invoice.status !== "draft") throw new Error("Only draft invoices can be edited");
     const type = assertInvoiceInvariant(invoice);
-    await ctx.db.patch(args.invoiceId, { notes: cleanOptional(args.notes), ...(type === "job" && args.paymentDueDays !== undefined ? { paymentDueDays: checkedDueDays(args.paymentDueDays) } : {}), updatedAt: Date.now() });
+    await ctx.db.patch(args.invoiceId, { notes: cleanOptional(args.notes), ...(type !== "commercial" && args.paymentDueDays !== undefined ? { paymentDueDays: checkedDueDays(args.paymentDueDays) } : {}), updatedAt: Date.now() });
   },
 });
 
@@ -404,7 +407,7 @@ export const markIssued = mutation({
     await ctx.db.patch(args.invoiceId, {
       status: "issued",
       issuedAt: now,
-      ...(type === "job" ? { issueDate: formatDate(new Date(now)), dueDate: formatDate(addDays(new Date(now), invoice.paymentDueDays!)) } : {}),
+      ...(type !== "commercial" ? { issueDate: formatDate(new Date(now)), dueDate: formatDate(addDays(new Date(now), invoice.paymentDueDays!)) } : {}),
       updatedAt: now,
     });
   },
@@ -440,7 +443,8 @@ export const voidInvoice = mutation({
     invoiceId: v.id("invoices"),
   },
   handler: async (ctx, args) => {
-    const { invoice } = await getOwnedInvoice(ctx, args.sessionToken, args.userId, args.invoiceId);
+    const { invoice } = await getOwnedInvoice(ctx, args.sessionToken, args.userId, args.invoiceId, true);
+    if (invoice.invoiceType === "recurring") return await voidRecurringInvoice(ctx, invoice.companyId, invoice._id);
     assertInvoiceInvariant(invoice);
     if (invoice.status === "void") return;
     if (invoice.status === "paid") throw new Error("Paid invoices cannot be voided");

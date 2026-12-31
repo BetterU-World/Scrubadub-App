@@ -1,3 +1,4 @@
+import { RecurringInvoiceDocument } from "../../components/RecurringInvoiceDocument";
 import { useFeedbackState } from "@/components/ui/FeedbackProvider";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "wouter";
@@ -84,7 +85,7 @@ export function CommercialInvoiceDetailPage() {
   const handleSaveNotes = async () => {
     setSaving(true);
     try {
-      await updateDraft({ userId: user._id, sessionToken, invoiceId: invoice._id, notes, ...(invoice.invoiceType === "job" ? { paymentDueDays: Number(paymentDueDays) } : {}) });
+      await updateDraft({ userId: user._id, sessionToken, invoiceId: invoice._id, notes, ...(invoice.invoiceType !== "commercial" ? { paymentDueDays: Number(paymentDueDays) } : {}) });
       showToast(t("invoices.saved"), "success");
     } catch (err: any) {
       showToast(err.message || t("invoices.saveFailed"), "error");
@@ -151,6 +152,7 @@ export function CommercialInvoiceDetailPage() {
 
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         <div className="space-y-6">
+          {invoice.recurringSource && <RecurringInvoiceDocument number={invoice.invoiceNumber} customer={invoice.billToSnapshot?.displayName ?? ""} totalCents={invoice.totalCents} summary={{ kind: invoice.recurringSource.kind, scope: invoice.recurringSource.publicScope, address: invoice.recurringSource.propertyAddress, timezone: invoice.recurringSource.billingTimezone, serviceDate: invoice.recurringSource.serviceDate, periodStart: invoice.recurringSource.periodStart, periodEndExclusive: invoice.recurringSource.periodEndExclusive, lines: invoice.recurringSource.lines.map((l: any) => ({ name: l.name, cents: l.amountCents })) }} />}
           <section className="card">
             <div className="mb-4 flex items-center gap-2">
               <Receipt className="h-5 w-5 text-gray-400" />
@@ -197,7 +199,7 @@ export function CommercialInvoiceDetailPage() {
               <div className="sm:col-span-2"><p className="text-xs font-medium text-gray-500">{t("invoiceDelivery.title")}</p><p role="status" className="mt-1 text-sm text-gray-900">{t(emailPresentation.messageKey)}</p>
                 {invoice.sentAt && !invoice.emailDelivery?.attemptId && <p className="mt-1 text-xs text-gray-500">{t("invoiceDelivery.legacyTime")}: {formatTimestamp(invoice.sentAt)}</p>}
               </div>
-              {invoice.invoiceType === "job" && <div><p className="text-xs font-medium text-gray-500">{t("invoices.paymentDueDays")}</p><p className="mt-1 text-sm text-gray-900">{t("invoices.daysAfterIssue", { count: invoice.paymentDueDays })}</p></div>}
+              {invoice.invoiceType !== "commercial" && <div><p className="text-xs font-medium text-gray-500">{t("invoices.paymentDueDays")}</p><p className="mt-1 text-sm text-gray-900">{t("invoices.daysAfterIssue", { count: invoice.paymentDueDays })}</p></div>}
             </div>
           </section>
 
@@ -226,7 +228,7 @@ export function CommercialInvoiceDetailPage() {
             <h2 className="mb-4 text-lg font-semibold text-gray-900">{t("common.notes")}</h2>
             {invoice.status === "draft" && canManageInvoices ? (
               <div className="space-y-3">
-                {invoice.invoiceType === "job" && <label className="block text-sm">{t("invoices.paymentDueDays")}<input className="input-field mt-1" type="number" min="0" max="365" step="1" value={paymentDueDays} onChange={e => setPaymentDueDays(e.target.value)} /></label>}
+                {invoice.invoiceType !== "commercial" && <label className="block text-sm">{t("invoices.paymentDueDays")}<input className="input-field mt-1" type="number" min="0" max="365" step="1" value={paymentDueDays} onChange={e => setPaymentDueDays(e.target.value)} /></label>}
                 <textarea
                   className="input-field"
                   rows={4}

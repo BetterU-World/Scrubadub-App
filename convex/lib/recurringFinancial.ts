@@ -1,3 +1,5 @@
+import { assertRecurringInvoice } from "./recurringInvoiceInvariant";
+export { assertRecurringInvoice } from "./recurringInvoiceInvariant";
 import { nextInvoiceNumber } from "../mutations/invoices";
 /** Server-only implementation primitives. No public/internal Convex endpoint admits this lifecycle.
  * Isolated convex-test transactions exercise these helpers; 04C must approve admission separately.
@@ -32,9 +34,12 @@ async function contextFor(ctx: Ctx, companyId: Id<"companies">, id: Id<"recurrin
   if (c.status === "review_required") review(c.reviewReason ?? "context");
   if (c.commercialAccountId) {
     const account = await ctx.db.get(c.commercialAccountId);
-    if (!account || account.companyId !== companyId || account.clientRelationshipId !== c.clientRelationshipId || account.status !== "active") {
+    if (!account || account.companyId !== companyId || account.clientRelationshipId !== c.clientRelationshipId || (account.status !== "active" && !(account.status === c.status && c.transitions[c.transitions.length - 1].status === account.status))) {
       review("commercial account lifecycle requires reconciliation");
     }
+    const history = (account.lifecycleHistory ?? []).filter(h => h.occurredAt >= c.createdAt);
+    if (history.length > 200 || history.some(h => !c.transitions.some(t => t.date === localToday(c.timezone, h.occurredAt) && t.status === (h.type === "resumed" ? "active" : h.type)))) review("commercial account lifecycle requires reconciliation");
+    if (account.status !== "active" && !history.some(h => h.type === account.status && localToday(c.timezone, h.occurredAt) === c.transitions[c.transitions.length - 1].date)) review("commercial account lifecycle requires reconciliation");
   }
   return c;
 }
@@ -223,6 +228,8 @@ export function calendarMonth(start: string) {
 /** Separate, calendar-month arrears: no job count, artificial job, or proration. */
 export async function claimMonthlyObligations(ctx: MutationCtx, companyId: Id<"companies">, contextId: Id<"recurringServiceContexts">, monthStart: string, now = Date.now()) {
   const c = await contextFor(ctx, companyId, contextId), { start, end } = calendarMonth(monthStart);
+  const property = await ctx.db.get(c.propertyId), customer = await ctx.db.get(c.clientRelationshipId);
+  if (!property?.active || property.companyId !== companyId || property.clientRelationshipId !== c.clientRelationshipId || !customer || customer.companyId !== companyId || customer.status !== "active") review("monthly customer/property lifecycle requires review");
   if (localToday(c.timezone, now) < end) review("month has not closed");
   if (end <= c.startDate || c.endDateExclusive && start >= c.endDateExclusive) return [];
   const effective = start < c.startDate ? c.startDate : start;
@@ -312,7 +319,7 @@ export async function allocateRecurringInvoice(ctx: MutationCtx, companyId: Id<"
   const customer = await ctx.db.get(c.clientRelationshipId), property = await ctx.db.get(c.propertyId);
   if (!customer || customer.companyId !== companyId || customer.status !== "active" || !property || property.companyId !== companyId) review("invoice customer");
   const lines = rows.map(o => ({ obligationId: o._id, lineId: o.lineId, name: o.name, amountCents: o.amountCents, issueId: o.issueId, versionId: o.versionId }));
-  const totals = calculateInvoiceTotals(rows.reduce((a, o) => a + o.amountCents, 0), [], 0);
+  const totals = calculateInvoiceTotals(rows.filter(o => o.lineId === "base").reduce((a, o) => a + o.amountCents, 0), rows.filter(o => o.lineId !== "base").map(o => ({ lineTotalCents: o.amountCents } as any)), 0);
   const accepted = await ctx.db.get(rows[0].issueId);
   const version = await ctx.db.get(rows[0].versionId);
   if (!accepted || accepted.companyId !== companyId || !version || !accepted.content.proposal.propertyAddress) review("invoice accepted source");
@@ -321,6 +328,7 @@ export async function allocateRecurringInvoice(ctx: MutationCtx, companyId: Id<"
       billingTimezone: c.timezone, publicScope: version.publicScope, propertyAddress: accepted.content.proposal.propertyAddress,
       ...(monthly ? { periodStart: rows[0].periodStart, periodEndExclusive: rows[0].periodEndExclusive } : { serviceDate: rows[0].serviceDate }) },
     billToSnapshot: { displayName: accepted.content.clientName, email: customer.email },
+    paymentDueDays: 30,
     title: monthly ? "Monthly service charge" : "Service invoice", invoiceNumber: await nextInvoiceNumber(ctx, companyId),
     status: "draft" as const, ...totals, jobIds: monthly ? [] : [rows[0].jobId!], createdAt: now, updatedAt: now };
   assertRecurringInvoice(invoice);
@@ -331,33 +339,21 @@ export async function allocateRecurringInvoice(ctx: MutationCtx, companyId: Id<"
   }
   return invoiceId;
 }
-export function assertRecurringInvoice(i: any) {
-  const s = i.recurringSource;
-  if (i.invoiceType !== "recurring" || !i.companyId || !i.clientRelationshipId || !i.billToSnapshot ||
-      i.commercialAccountId || i.sourceJobId || i.jobPricingSnapshot || !s || !["service", "monthly"].includes(s.kind) ||
-      !s.billingTimezone || !s.publicScope || !s.propertyAddress ||
-      (s.kind === "monthly" ? !s.periodStart || !s.periodEndExclusive || !!s.serviceDate : !s.serviceDate || !!s.periodStart || !!s.periodEndExclusive) ||
-      !s.lines?.length || s.lines.length > 21 || s.obligationIds?.length !== s.lines.length || new Set(s.obligationIds).size !== s.lines.length ||
-      s.lines.some((l: any, n: number) => l.obligationId !== s.obligationIds[n] || !l.issueId || !l.versionId || !l.lineId || !l.name || !Number.isSafeInteger(l.amountCents) || l.amountCents < 0) ||
-      !Array.isArray(i.jobIds) || (s.kind === "monthly" ? i.jobIds.length !== 0 : i.jobIds.length !== 1)) review("invalid recurring invoice provenance");
-  const t = calculateInvoiceTotals(s.lines.reduce((a: number, l: any) => a + l.amountCents, 0), [], 0);
-  if (t.totalCents <= 0 || ["subtotalCents", "baseSubtotalCents", "addOnSubtotalCents", "taxCents", "totalCents"].some(k => i[k] !== t[k as keyof typeof t])) review("invalid recurring invoice totals");
-}
 /** Only unpaid draft/issued invoices; release allocations, never the underlying obligation or initial claim. */
 export async function voidRecurringInvoice(ctx: MutationCtx, companyId: Id<"companies">, invoiceId: Id<"invoices">) {
   const invoice = await ctx.db.get(invoiceId);
   if (!invoice || invoice.companyId !== companyId) throw Error("Access denied");
-  assertRecurringInvoice(invoice);
   if (invoice.status === "paid" || invoice.paidAt || invoice.canonicalPaymentAttemptId || invoice.stripePaymentIntentId) review("paid/settlement immutable");
+  assertRecurringInvoice(invoice);
   const attempts = await ctx.db.query("invoicePaymentAttempts").withIndex("by_invoiceId", q => q.eq("invoiceId", invoiceId)).take(1);
   if (attempts.length) review("payment attempt requires reconciliation");
   const allocations = await ctx.db.query("recurringInvoiceAllocations").withIndex("by_invoiceId", q => q.eq("invoiceId", invoiceId)).take(22);
   if (invoice.status === "void") return;
-  if (allocations.length !== invoice.recurringSource!.obligationIds.length) review("incompatible existing allocations");
+  if (allocations.length !== invoice.recurringSource!.obligationIds.length || allocations.some(a => !invoice.recurringSource!.obligationIds.includes(a.obligationId)) || new Set(allocations.map(a => a.obligationId)).size !== allocations.length) review("incompatible existing allocations");
   for (const a of allocations) {
     const o = await ctx.db.get(a.obligationId);
-    if (a.companyId !== companyId || a.state !== "active" || !o || o.companyId !== companyId || o.activeInvoiceId !== invoiceId || o.state !== "allocated") review("incompatible existing allocations");
-    await ctx.db.patch(o._id, { state: "ready", activeInvoiceId: undefined });
+    if (a.companyId !== companyId || a.state !== "active" || !o || o.companyId !== companyId || o.contextId !== invoice.recurringSource!.contextId || o.activeInvoiceId !== invoiceId || !["allocated", "review_required"].includes(o.state)) review("incompatible existing allocations");
+    await ctx.db.patch(o._id, { state: o.state === "review_required" ? "review_required" : "ready", activeInvoiceId: undefined });
     await ctx.db.patch(a._id, { state: "released", releasedAt: Date.now() });
   }
   await ctx.db.patch(invoiceId, { status: "void", voidedAt: Date.now(), updatedAt: Date.now() });

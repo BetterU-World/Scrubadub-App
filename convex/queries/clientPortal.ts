@@ -1,3 +1,4 @@
+import { assertRecurringInvoiceProvenance } from "../lib/recurringInvoiceProvenance";
 import { serviceReviewEligible } from "../lib/serviceReviewEligibility";
 import { restrictedOperations } from "../lib/subscriptionOperations";
 import { clientSchedulingEvents, currentClientLocation, clientVisibleService } from "../lib/clientSchedulingEvents";
@@ -265,6 +266,7 @@ export const getClientBilling = query({
         .filter((invoice: any) => invoice.status === "issued" || invoice.status === "paid")
         .sort((a, b) => b.updatedAt - a.updatedAt)
         .map(async (invoice: any) => {
+          await assertRecurringInvoiceProvenance(ctx, invoice);
           const [attempts, exceptions, company] = await Promise.all([
             ctx.db.query("invoicePaymentAttempts").withIndex("by_invoiceId", q => q.eq("invoiceId", invoice._id)).collect(),
             ctx.db.query("invoicePaymentExceptions").withIndex("by_invoiceIdCandidate", q => q.eq("invoiceIdCandidate", String(invoice._id))).collect(),
@@ -283,6 +285,7 @@ export const getClientBilling = query({
           paidAt: invoice.status === "paid" ? invoice.paidAt ?? null : null,
           invoiceType: invoiceType(invoice),
           serviceSnapshot: invoice.serviceSnapshot,
+          recurringSummary: invoice.recurringSource ? { kind: invoice.recurringSource.kind, scope: invoice.recurringSource.publicScope, address: invoice.recurringSource.propertyAddress, timezone: invoice.recurringSource.billingTimezone, serviceDate: invoice.recurringSource.serviceDate, periodStart: invoice.recurringSource.periodStart, periodEndExclusive: invoice.recurringSource.periodEndExclusive, lines: invoice.recurringSource.lines.map((l: any) => ({ name: l.name, cents: l.amountCents })) } : undefined,
           invoiceNumber: invoice.invoiceNumber,
           title: invoice.title,
           status: invoice.status,

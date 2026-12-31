@@ -353,7 +353,7 @@ export async function sendServiceAgreementEmail(
 
 export type InvoiceEmailArgs = {
   recipientEmail: string; clientName: string; companyName: string; viewUrl: string; replyTo?: string;
-  invoice: { invoiceNumber: string; title: string; dueDate: string; invoiceType?: "commercial" | "job"; baseSubtotalCents: number; addOnSubtotalCents: number; totalCents: number; addOnLineItems: Array<{ name: string; quantity?: number; unitLabel?: string; lineTotalCents: number }> };
+  invoice: { invoiceNumber: string; title: string; dueDate: string; invoiceType?: "commercial" | "job" | "recurring"; baseSubtotalCents: number; addOnSubtotalCents: number; totalCents: number; addOnLineItems: Array<{ name: string; quantity?: number; unitLabel?: string; lineTotalCents: number }> };
 };
 
 export function renderInvoiceEmail(args: InvoiceEmailArgs) {

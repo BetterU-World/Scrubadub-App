@@ -14,6 +14,12 @@ export const recurringInvoiceSource = v.object({
     issueId: v.id("proposalIssues"), versionId: v.id("recurringContractVersions") })),
 });
 export const recurringFinancialTables = {
+  recurringFinancialReviews: defineTable({
+    companyId: v.id("companies"), contextId: v.id("recurringServiceContexts"), actorId: v.id("users"),
+    operationKey: v.string(), requestDigest: v.string(), action: v.string(), note: v.string(), beforeDigest: v.string(),
+    outcome: v.union(v.literal("completed"), v.literal("hold")), reason: v.optional(v.string()),
+    invoiceId: v.optional(v.id("invoices")), versionId: v.optional(v.id("recurringContractVersions")), createdAt: v.number(),
+  }).index("by_companyId_contextId_operationKey", ["companyId", "contextId", "operationKey"]).index("by_companyId_contextId", ["companyId", "contextId"]),
   recurringServiceContexts: defineTable({
     companyId: v.id("companies"), proposalId: v.id("proposals"), acceptedIssueId: v.id("proposalIssues"),
     clientRelationshipId: v.id("clientRelationships"), propertyId: v.id("properties"),

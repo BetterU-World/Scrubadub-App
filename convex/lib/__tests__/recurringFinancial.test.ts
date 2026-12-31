@@ -196,7 +196,9 @@ describe("recurring financial contract and obligation mechanics (isolated; relea
   });
   it("rejects new recurring issuance and direct activation/invoice calls server-side", async () => {
     const s = await setup(); const auth = { userId: s.userId, sessionToken: "session", proposalId: s.proposalId };
-    const p = await s.t.query(api.proposalActivation.plan, auth); expect(p?.basis).toBe("unsupported");
+    const p = await s.t.query(api.proposalActivation.plan, auth); expect(p?.basis).toBe("per_service"); expect(p?.actions.every(a => !!a.result || !a.allowed)).toBe(true);
+    const financial = await s.t.query(api.recurringFinancialOperations.workspace, { userId: s.userId, sessionToken: "session", contextId: s.contextId });
+    await expect(s.t.mutation(api.recurringFinancialOperations.perform, { userId: s.userId, sessionToken: "session", contextId: s.contextId, action: "hold", operationKey: "production_gate_check_01", expectedDigest: financial.digest, confirmed: true, note: "Direct write must remain closed" })).rejects.toThrow("admission is closed");
     await expect(s.t.mutation(api.proposalActivation.commit, { ...auth, intent: "one_time", confirmed: true, expectedDigest: p!.digest })).rejects.toThrow("unsupported");
     await s.t.run(ctx => ctx.db.patch(s.proposalId, { status: "draft", currentIssueId: undefined, responseIssueId: undefined }));
     expect((await s.t.query(api.proposalPublishing.review, auth)).linkMissing).toContain("recurring");
