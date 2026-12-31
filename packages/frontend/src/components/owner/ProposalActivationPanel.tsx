@@ -60,7 +60,7 @@ export function ProposalActivationPanel({ auth, proposalId, restricted = false }
         {a.result.accountId && <Link className="btn-primary inline-flex min-h-11 items-center" href={`/commercial-accounts/${a.result.accountId}`}>{t("proposalActivation.openAccount")}</Link>}
         {a.result.agreementId && <a className="btn-secondary inline-flex min-h-11 items-center" href="#activation-agreement">{t("proposalActivation.openAgreement")}</a>}
       </div> : <><button className="btn-secondary min-h-11 whitespace-normal" disabled={!a.allowed || restricted || busy || !!pending.current}
-        onClick={() => { setIntent(a.intent); setConfirmation(""); setError(""); }}>{t(`proposalActivation.actions.${a.intent}`)}</button>
+        onClick={() => { if (a.intent !== "recurring") setIntent(a.intent); setConfirmation(""); setError(""); }}>{t(`proposalActivation.actions.${a.intent}`)}</button>
         {a.reason && <p className="mt-1 text-sm" role="status">{t(`proposalActivation.errors.${a.reason}`)}</p>}</>}
     </div>)}</div>
     {action && !action.result && <div className="space-y-3 rounded-lg border p-3">

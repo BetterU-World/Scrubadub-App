@@ -1,11 +1,13 @@
 import { v } from "convex/values";
-export const activationIntent = v.union(v.literal("one_time"), v.literal("commercial"), v.literal("agreement"));
+export const activationIntent = v.union(v.literal("one_time"), v.literal("commercial"), v.literal("agreement"), v.literal("recurring"));
 export const activationJobType = v.union(v.literal("standard"), v.literal("deep_clean"), v.literal("turnover"), v.literal("move_in_out"), v.literal("post_construction"));
 export const acceptedServiceSnapshot = v.object({
   proposalIssueId: v.id("proposalIssues"), customerName: v.string(), propertyAddress: v.string(),
-  publicScope: v.string(), pricingBasis: v.union(v.literal("one_time"), v.literal("fixed_monthly")),
+  publicScope: v.string(), pricingBasis: v.union(v.literal("one_time"), v.literal("fixed_monthly"), v.literal("per_service")),
 });
 export const activationResult = v.object({
+  recurringContextId: v.optional(v.id("recurringServiceContexts")),
+  residentialScheduleId: v.optional(v.id("residentialSchedules")), commercialScheduleId: v.optional(v.id("commercialSchedules")),
   jobId: v.optional(v.id("jobs")), accountId: v.optional(v.id("commercialAccounts")),
   agreementId: v.optional(v.id("serviceAgreements")), propertyId: v.optional(v.id("properties")),
 });

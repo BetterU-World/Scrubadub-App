@@ -1,3 +1,4 @@
+import { recurringFinancialContract } from "./recurringFinancialContract";
 import { v } from "convex/values";
 
 export const proposalPresentationValidator = v.object({
@@ -16,6 +17,8 @@ const frequency = v.union(
 
 /** The complete immutable proposal presentation, without lifecycle or delivery metadata. */
 export const proposalIssueContentValidator = v.object({
+  financialContract: v.optional(recurringFinancialContract),
+  financialPreparationIncomplete: v.optional(v.boolean()),
   presentation: v.optional(proposalPresentationValidator),
   company: v.object({
     companyName: v.string(),
@@ -75,6 +78,8 @@ export function proposalIssueContent(payload: any) {
   } = payload.proposal;
   const presentation = payload.presentation;
   return {
+    ...(payload.financialPreparationIncomplete ? { financialPreparationIncomplete: true } : {}),
+    ...(payload.financialContract ? { financialContract: payload.financialContract } : {}),
     ...(presentation ? { presentation: {
       locale: presentation.locale,
       exclusions: presentation.exclusions,

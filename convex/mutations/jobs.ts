@@ -1,3 +1,4 @@
+import { approveRecurringObligations } from "../lib/recurringFinancial";
 import { canLinkQuickLocation, clientTypeValidator, createRelationshipForActor } from "../lib/clientRelationships";
 import { createCanonicalJobForActor, type CanonicalJobCreation } from "../lib/canonicalJobCreation";
 import { scheduleApprovedReviewRequest } from "../lib/reviewRequestEligibility";
@@ -1080,6 +1081,7 @@ export const ownerCompleteJob = mutation({
         : job.notes,
     });
 
+    if (job.recurringFinancialSource) await approveRecurringObligations(ctx, job.companyId, job._id);
     await scheduleApprovedReviewRequest(ctx, job._id);
 
     // Keep form status in sync if one exists

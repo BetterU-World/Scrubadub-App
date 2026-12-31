@@ -1,3 +1,4 @@
+import { billingIntention } from "./recurringFinancialContract";
 import { quoteBreakdown, chargeBasis, estimateAddOnSelection } from "./estimateAddOns";
 import { v } from "convex/values";
 import { serviceType } from "./walkthroughTypes";
@@ -5,6 +6,7 @@ import { proposalPresentationValidator } from "./proposalIssueContent";
 import { proposalAddOnLineValidator } from "./proposalAddOnLineItems";
 
 export const workspaceValues = v.object({
+  billingIntention: v.optional(billingIntention),
   title: v.string(), clientName: v.optional(v.string()), businessName: v.optional(v.string()),
   preliminaryEmail: v.optional(v.string()), preliminaryPhone: v.optional(v.string()),
   propertyAddress: v.optional(v.string()), serviceType: v.optional(serviceType),

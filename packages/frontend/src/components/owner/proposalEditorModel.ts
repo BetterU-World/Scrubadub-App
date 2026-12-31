@@ -1,6 +1,7 @@
 import { calculateProposalTotals } from "../../../../../convex/lib/proposalAddOnLineItems";
 
 export type ProposalForm = {
+  billingIntention: string;
   serviceType: string; preliminaryEmail: string; preliminaryPhone: string;
   title: string; clientName: string; businessName: string; propertyAddress: string;
   serviceFrequency: string; serviceFrequencyNotes: string; scopeOfWork: string;
@@ -9,6 +10,7 @@ export type ProposalForm = {
 };
 
 export const EMPTY_PROPOSAL_FORM: ProposalForm = {
+  billingIntention: "",
   serviceType: "", preliminaryEmail: "", preliminaryPhone: "",
   title: "", clientName: "", businessName: "", propertyAddress: "", serviceFrequency: "",
   serviceFrequencyNotes: "", scopeOfWork: "", monthlyPrice: "", oneTimePrice: "", notes: "",
@@ -17,6 +19,7 @@ export const EMPTY_PROPOSAL_FORM: ProposalForm = {
 
 export function proposalFormFromRecord(proposal: Record<string, any>): ProposalForm {
   return {
+    billingIntention: proposal.billingIntention ? JSON.stringify(proposal.billingIntention) : "",
     serviceType: proposal.serviceType ?? "", preliminaryEmail: proposal.preliminaryEmail ?? "", preliminaryPhone: proposal.preliminaryPhone ?? "",
     title: proposal.title ?? "", clientName: proposal.clientName ?? "", businessName: proposal.businessName ?? "",
     propertyAddress: proposal.propertyAddress ?? "", serviceFrequency: proposal.serviceFrequency ?? "",

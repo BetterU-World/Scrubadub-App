@@ -6982,5 +6982,46 @@
     "archived": "Restore this draft before issuing.",
     "validity": "Review the proposal validity date before issuing."
   }
-}
+},
+  "recurringBilling": {
+    "extraGroup": "Apply this extra to",
+    "serviceGroup": "A service (choose each or first above)",
+    "frequency": "Service frequency: {{value}}",
+    "useQuote": "Use this quote’s prices and extras for billing preparation",
+    "basis": "What is the customer paying for?",
+    "existing": "One-time service or existing commercial monthly contract",
+    "per_service": "Each approved service",
+    "base": "Base price per service",
+    "timezone": "Company billing timezone",
+    "summary": "Agreed service and billing terms",
+    "independent": "Service frequency and invoice timing are separate. A weekly service does not mean weekly billing.",
+    "first": "First approved billable service",
+    "subsequent": "Each subsequent approved service",
+    "monthly": "Separate monthly charge",
+    "initial": "First approved billable service only",
+    "serviceTiming": "Each completed service is invoiced after billable approval. Skipped or canceled unperformed services are not charged.",
+    "monthlyTiming": "Separate monthly charges are invoiced after each calendar month ends in {{timezone}}, even when an active month has no services.",
+    "monthlyTimingShort": "Invoice the separate monthly charge in arrears, after the calendar month ends, including active months with no services.",
+    "pauseTerms": "Pausing suspends future monthly charges. A pause or resume within a month requires review.",
+    "partialTerms": "Partial first month: {{first}}. Partial final month: {{final}}.",
+    "firstPartialPeriod": "Partial first month",
+    "finalPartialPeriod": "Partial final month",
+    "full": "Full monthly amount",
+    "omit": "No monthly charge",
+    "noProration": "Amounts are never automatically prorated. Ambiguous partial periods require review.",
+    "choosePeriod": "Choose the applicable period",
+    "incomplete": "Save privately and complete these terms before customer review:",
+    "draftOnly": "Recurring terms can be prepared privately. Sending and activating this arrangement is not available yet.",
+    "missing": {
+      "base": "Enter the base service price.",
+      "timezone": "Enter the company billing timezone.",
+      "serviceTiming": "Confirm when completed services are invoiced.",
+      "frequency": "Choose weekly, every two weeks or monthly service frequency.",
+      "periods": "Choose a charge period for every extra; remove obsolete selections.",
+      "monthlyTerms": "Confirm monthly timing, pause and both partial-month policies.",
+      "finalize": "Finalize each extra price and choose its period.",
+      "cadence": "Match monthly extras to monthly pricing in the existing extra controls.",
+      "invalid": "Check positive service pricing, valid timezone, unique line identities and supported amounts."
+    }
+  }
 }

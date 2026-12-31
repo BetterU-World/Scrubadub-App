@@ -17,6 +17,7 @@ export async function proposalReadiness(ctx: MutationCtx | QueryCtx, proposal: D
   const totals = calculateProposalTotals(proposal);
   const missing: string[] = [];
   const independent = proposal.sourceKind === "independent";
+  if (proposal.billingIntention) missing.push("recurring");
   if (independent) {
     if (!customer || customer.companyId !== proposal.companyId || customer.status !== "active" || !customer.displayName.trim()) missing.push("customer");
     if (!proposal.title.trim()) missing.push("title");

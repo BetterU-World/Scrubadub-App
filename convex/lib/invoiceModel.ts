@@ -20,6 +20,7 @@ export function invoicePaymentProcessing(invoice: any, attempts: any[]): boolean
 }
 
 export function invoiceType(invoice: any): "commercial" | "job" {
+  if (invoice.invoiceType === "recurring" || invoice.recurringSource) throw new Error("Recurring invoice admission is closed pending integrated approval");
   if (invoice.invoiceType === "job") return "job";
   if ((invoice.invoiceType === "commercial" || invoice.invoiceType === undefined) && invoice.commercialAccountId && invoice.billingStartDate && invoice.billingEndDate) return "commercial";
   throw new Error("Invoice type fields are inconsistent");

@@ -61,6 +61,7 @@ async function getOwnedInvoice(ctx: any, sessionToken: string, userId: any, invo
   const invoice = await ctx.db.get(invoiceId);
   if (!invoice) throw new Error("Invoice not found");
   if (invoice.companyId !== owner.companyId) throw new Error("Access denied");
+  if (invoice.recurringSource || invoice.invoiceType === "recurring") throw new Error("Recurring invoice admission is closed pending integrated approval");
   return { owner, invoice };
 }
 
@@ -75,6 +76,7 @@ async function assertJobsInvoiceable(ctx: any, companyId: any, commercialAccount
     if (job.commercialAccountId !== commercialAccountId) {
       throw new Error("All jobs must belong to the same commercial account");
     }
+    if (job.recurringFinancialSource) throw new Error("Recurring invoice admission is closed pending integrated approval");
     if (job.status !== "approved") throw new Error("Only approved completed jobs can be invoiced");
     await requireJobFinancialSettlement(ctx, job);
   }
@@ -94,7 +96,7 @@ async function assertJobsInvoiceable(ctx: any, companyId: any, commercialAccount
   return jobs;
 }
 
-async function nextInvoiceNumber(ctx: any, companyId: any) {
+export async function nextInvoiceNumber(ctx: any, companyId: any) {
   const invoices = await ctx.db
     .query("invoices")
     .withIndex("by_company", (q: any) => q.eq("companyId", companyId))
@@ -294,7 +296,10 @@ export const generateFromJobs = mutation({
     );
     const completedJobs = inRange.filter((job: any) => job.status === "approved");
     const invoiceJobs = completedJobs.filter((job: any) => !billedJobIds.has(job._id));
-    for (const job of invoiceJobs) await requireJobFinancialSettlement(ctx, job);
+    for (const job of invoiceJobs) {
+      if (job.recurringFinancialSource) throw new Error("Recurring invoice admission is closed pending integrated approval");
+      await requireJobFinancialSettlement(ctx, job);
+    }
     const skippedJobs = inRange.filter(
       (job: any) => job.status !== "approved" || billedJobIds.has(job._id)
     );

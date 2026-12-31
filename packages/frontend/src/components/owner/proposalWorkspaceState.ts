@@ -16,6 +16,7 @@ export function workspaceContent(form: ProposalForm, lines: any[], branded: bool
     preliminaryEmail: form.preliminaryEmail || undefined,
     preliminaryPhone: form.preliminaryPhone || undefined, serviceType: form.serviceType as any || undefined,
     addOnLineItems: lines,
+    billingIntention: form.billingIntention ? JSON.parse(form.billingIntention) : undefined,
   };
 }
 export function workspaceFingerprint(form: ProposalForm, lines: any[]) { return JSON.stringify([form, lines]); }

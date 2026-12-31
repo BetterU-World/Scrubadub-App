@@ -55,7 +55,7 @@ async function inspect(ctx: Ctx, args: Infer<typeof authV>) {
   const oneTime = totals.hasOneTimePricing && !totals.hasMonthlyPricing && (!content.serviceFrequency || content.serviceFrequency === "one_time");
   const monthly = commercial && totals.hasMonthlyPricing && !totals.hasOneTimePricing;
   const supported = (commercial || ["residential", "str", "move_in_out", "post_construction"].includes(proposal.serviceType ?? "")) &&
-    !proposal.recurringQuote && !totals.hasUnfinalizedStartingAt && !!content.scopeOfWork?.trim() && !!content.propertyAddress?.trim() &&
+    !proposal.billingIntention && !issue.content.financialContract && !proposal.recurringQuote && !totals.hasUnfinalizedStartingAt && !!content.scopeOfWork?.trim() && !!content.propertyAddress?.trim() &&
     (oneTime || monthly) && (oneTime ? totals.oneTimeTotalCents : totals.monthlyTotalCents) > 0 &&
     (!oneTime || content.addOnLineItems.length <= 20 && totals.oneTimeTotalCents <= 100_000_000);
   const basis = supported ? (oneTime ? "one_time" as const : "fixed_monthly" as const) : "unsupported" as const;
