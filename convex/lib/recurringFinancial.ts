@@ -30,6 +30,12 @@ async function contextFor(ctx: Ctx, companyId: Id<"companies">, id: Id<"recurrin
   const c = await ctx.db.get(id);
   if (!c || c.companyId !== companyId) throw Error("Access denied");
   if (c.status === "review_required") review(c.reviewReason ?? "context");
+  if (c.commercialAccountId) {
+    const account = await ctx.db.get(c.commercialAccountId);
+    if (!account || account.companyId !== companyId || account.clientRelationshipId !== c.clientRelationshipId || account.status !== "active") {
+      review("commercial account lifecycle requires reconciliation");
+    }
+  }
   return c;
 }
 async function versionFor(ctx: Ctx, c: Doc<"recurringServiceContexts">, date: string) {

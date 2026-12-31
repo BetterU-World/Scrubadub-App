@@ -282,4 +282,10 @@ describe("recurring financial contract and obligation mechanics (isolated; relea
     await expect(approve(s, id, "2099-01-01")).rejects.toThrow("compatibility");
     expect(await s.t.run(ctx => ctx.db.query("recurringObligations").collect())).toHaveLength(0);
   });
+  it("requires review when a commercial account is paused independently of the financial timeline", async () => {
+    const s = await setup(true);
+    await s.t.run(ctx => ctx.db.patch(s.accountId!, { status: "paused" }));
+    await expect(s.t.run(ctx => claimMonthlyObligations(ctx, s.companyId, s.contextId, "2099-01-01", Date.parse("2099-02-01T05:00:00Z")))).rejects.toThrow("lifecycle requires reconciliation");
+    expect(await s.t.run(ctx => ctx.db.query("recurringObligations").collect())).toHaveLength(0);
+  });
 });

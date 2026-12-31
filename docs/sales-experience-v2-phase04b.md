@@ -141,6 +141,9 @@ frequency/property/timezone/term changes place financial activity on explicit
 review hold, while preserving operational edits and history. A future consent-backed
 version never silently rewrites already generated/priced jobs. Reconciliation of
 such holds is intentionally part of 04C.
+An independently paused/ended or incompatible commercial account also blocks
+financial claims until its lifecycle facts are reconciled with the service context;
+the monthly primitive never assumes that an unsynchronized account pause is active service.
 
 ## Invoice allocation, corrections and release boundary
 
