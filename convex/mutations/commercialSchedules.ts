@@ -1,3 +1,6 @@
+import type { MutationCtx } from "../_generated/server";
+import type { Infer } from "convex/values";
+import { bindRecurringJob, reviewRecurringScheduleChange, syncRecurringScheduleStatus } from "../lib/recurringFinancial";
 import { captureJobRequirements, prepareJobRequirements } from "../lib/executionRequirements";
 import { reliabilityEnforced } from "../lib/subscriptionEligibility";
 import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
@@ -267,15 +270,14 @@ function durationFromTimes(startTime: string | undefined, dueTime: string | unde
   return due > start ? due - start : 60;
 }
 
-export const create = mutation({
-  args: {
+const createCommercialScheduleForSessionArgs = {
     userId: v.id("users"),
     sessionToken: v.string(),
     commercialAccountId: v.id("commercialAccounts"),
     addOnSelections: addOnSelectionsValidator,
     ...scheduleFields,
-  },
-  handler: async (ctx, args) => {
+  };
+export async function createCommercialScheduleForSession(ctx: MutationCtx, args: Infer<ReturnType<typeof v.object<typeof createCommercialScheduleForSessionArgs>>>) {
     const user = await requireCompanyUser(ctx, args.sessionToken, args.userId);
     await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
     const account = await ctx.db.get(args.commercialAccountId);
@@ -293,8 +295,8 @@ export const create = mutation({
       createdAt: now,
       updatedAt: now,
     });
-  },
-});
+}
+export const create = mutation({ args: createCommercialScheduleForSessionArgs, returns: v.id("commercialSchedules"), handler: createCommercialScheduleForSession });
 
 export const update = mutation({
   args: {
@@ -313,6 +315,8 @@ export const update = mutation({
     }
     const account = await ctx.db.get(schedule.commercialAccountId) as any;
     if (!account || account.companyId !== schedule.companyId) throw new Error("Commercial account must belong to your company");
+    if (schedule.recurringServiceContextId && ["propertyId", "frequency", "daysOfWeek", "dayOfMonth", "startDate", "endDate"].some(key => JSON.stringify((schedule as any)[key]) !== JSON.stringify((schedulePatch as any)[key])))
+      await reviewRecurringScheduleChange(ctx, schedule.companyId, schedule.recurringServiceContextId, "commercial schedule terms changed; prospective consent review required");
     await ctx.db.patch(args.scheduleId, {
       ...schedulePatch,
       ...(await buildScheduleAddOns(ctx, account, schedule.companyId, args.addOnSelections, schedulePatch)),
@@ -324,7 +328,8 @@ export const update = mutation({
 export const pause = mutation({
   args: { userId: v.id("users"), sessionToken: v.string(), scheduleId: v.id("commercialSchedules") },
   handler: async (ctx, args) => {
-    await getOwnedSchedule(ctx, args.sessionToken, args.userId, args.scheduleId);
+    const { schedule } = await getOwnedSchedule(ctx, args.sessionToken, args.userId, args.scheduleId);
+    await syncRecurringScheduleStatus(ctx, schedule.companyId, schedule.recurringServiceContextId, "paused");
     await ctx.db.patch(args.scheduleId, {
       status: "paused",
       updatedAt: Date.now(),
@@ -337,6 +342,7 @@ export const reactivate = mutation({
   handler: async (ctx, args) => {
     const { schedule } = await getOwnedSchedule(ctx, args.sessionToken, args.userId, args.scheduleId);
     await requireSubscriptionOperation(ctx, schedule.companyId, "operational_configuration");
+    await syncRecurringScheduleStatus(ctx, schedule.companyId, schedule.recurringServiceContextId, "active");
     await ctx.db.patch(args.scheduleId, {
       status: "active",
       updatedAt: Date.now(),
@@ -347,7 +353,8 @@ export const reactivate = mutation({
 export const end = mutation({
   args: { userId: v.id("users"), sessionToken: v.string(), scheduleId: v.id("commercialSchedules") },
   handler: async (ctx, args) => {
-    await getOwnedSchedule(ctx, args.sessionToken, args.userId, args.scheduleId);
+    const { schedule } = await getOwnedSchedule(ctx, args.sessionToken, args.userId, args.scheduleId);
+    await syncRecurringScheduleStatus(ctx, schedule.companyId, schedule.recurringServiceContextId, "ended");
     await ctx.db.patch(args.scheduleId, {
       status: "ended",
       updatedAt: Date.now(),
@@ -422,7 +429,9 @@ export const generateCommercialJobsFromSchedule = mutation({
     });
     const preparedBySelection = new Map<string, Awaited<ReturnType<typeof prepareJobRequirements>>>();
     for (const scheduledDate of serviceDates) {
-      if (existingDates.has(scheduledDate)) {
+      const durableOccurrence = schedule.recurringServiceContextId ? await ctx.db.query("commercialOccurrences")
+        .withIndex("by_scheduleId_originalDate", (q: any) => q.eq("scheduleId", schedule._id).eq("originalDate", scheduledDate)).unique() : null;
+      if (durableOccurrence || existingDates.has(scheduledDate)) {
         skippedDuplicateCount += 1;
         continue;
       }
@@ -435,7 +444,10 @@ export const generateCommercialJobsFromSchedule = mutation({
       const selectionKey = JSON.stringify(jobAddOns.map((line: any) => [line.sourceCompanyAddOnId ?? null, line.sourceProposalLineItemId, line.name, line.quantity ?? null, line.unitLabel ?? null]));
       let preparedRequirements = preparedBySelection.get(selectionKey);
       if (!preparedRequirements) { preparedRequirements = await prepareJobRequirements(ctx, { companyId: schedule.companyId, propertyId: schedule.propertyId, commercialAccountId: account._id, type: "standard", acceptedProposalAddOnSnapshots: jobAddOns }); preparedBySelection.set(selectionKey, preparedRequirements); }
+      const occurrenceId = schedule.recurringServiceContextId ? await ctx.db.insert("commercialOccurrences", {
+        companyId: schedule.companyId, scheduleId: schedule._id, originalDate: scheduledDate, status: "generated", createdAt: Date.now() }) : undefined;
       const jobId = await ctx.db.insert("jobs", {
+        commercialOccurrenceId: occurrenceId,
         acceptedServiceSnapshot: account.acceptedServiceSnapshot,
         companyId: schedule.companyId,
         clientRelationshipId: account.clientRelationshipId,
@@ -458,6 +470,10 @@ export const generateCommercialJobsFromSchedule = mutation({
         reworkCount: 0,
         acceptanceStatus: "pending",
       });
+      if (occurrenceId) {
+        await ctx.db.patch(occurrenceId, { jobId });
+        await bindRecurringJob(ctx, schedule.companyId, schedule.recurringServiceContextId!, jobId);
+      }
       await captureJobRequirements(ctx, jobId, { actorId: args.userId, prepared: preparedRequirements });
       if (firstJobItems.length) {
         await ctx.db.patch(schedule._id, {

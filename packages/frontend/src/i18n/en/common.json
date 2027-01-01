@@ -5583,6 +5583,7 @@
     }
   },
   "jobPricing": {
+    "recurringTerms": "Pricing follows the accepted recurring service terms. Review the agreed charges and any corrections in recurring billing.",
     "title": "Client pricing",
     "states": { "pending": "Price pending", "awaiting_acceptance": "Awaiting client price acceptance", "accepted": "Accepted final price", "no_charge": "No charge", "legacy_unverified": "Legacy price needs review" },
     "sources": { "direct_quote": "Direct quote", "accepted_proposal": "Accepted proposal", "post_service_quote": "Post-service quote", "legacy_unknown": "Legacy price" },
@@ -6982,5 +6983,103 @@
     "archived": "Restore this draft before issuing.",
     "validity": "Review the proposal validity date before issuing."
   }
-}
+},
+  "recurringBilling": {
+    "extraGroup": "Apply this extra to",
+    "serviceGroup": "A service (choose each or first above)",
+    "frequency": "Service frequency: {{value}}",
+    "useQuote": "Use this quote’s prices and extras for billing preparation",
+    "basis": "What is the customer paying for?",
+    "existing": "One-time service or existing commercial monthly contract",
+    "per_service": "Each approved service",
+    "base": "Base price per service",
+    "timezone": "Company billing timezone",
+    "summary": "Agreed service and billing terms",
+    "independent": "Service frequency and invoice timing are separate. A weekly service does not mean weekly billing.",
+    "first": "First approved billable service",
+    "subsequent": "Each subsequent approved service",
+    "monthly": "Separate monthly charge",
+    "initial": "First approved billable service only",
+    "serviceTiming": "Each completed service is invoiced after billable approval. Skipped or canceled unperformed services are not charged.",
+    "monthlyTiming": "Separate monthly charges are invoiced after each calendar month ends in {{timezone}}, even when an active month has no services.",
+    "monthlyTimingShort": "Invoice the separate monthly charge in arrears, after the calendar month ends, including active months with no services.",
+    "pauseTerms": "Pausing suspends future monthly charges. A pause or resume within a month requires review.",
+    "partialTerms": "Partial first month: {{first}}. Partial final month: {{final}}.",
+    "firstPartialPeriod": "Partial first month",
+    "finalPartialPeriod": "Partial final month",
+    "full": "Full monthly amount",
+    "omit": "No monthly charge",
+    "noProration": "Amounts are never automatically prorated. Ambiguous partial periods require review.",
+    "choosePeriod": "Choose the applicable period",
+    "incomplete": "Save privately and complete these terms before customer review:",
+    "draftOnly": "Recurring terms can be prepared privately. Sending and activating this arrangement is not available yet.",
+    "missing": {
+      "base": "Enter the base service price.",
+      "timezone": "Enter the company billing timezone.",
+      "serviceTiming": "Confirm when completed services are invoiced.",
+      "frequency": "Choose weekly, every two weeks or monthly service frequency.",
+      "periods": "Choose a charge period for every extra; remove obsolete selections.",
+      "monthlyTerms": "Confirm monthly timing, pause and both partial-month policies.",
+      "finalize": "Finalize each extra price and choose its period.",
+      "cadence": "Match monthly extras to monthly pricing in the existing extra controls.",
+      "invalid": "Check positive service pricing, valid timezone, unique line identities and supported amounts."
+    }
+  },
+  "recurringOperations": {
+    "title": "Recurring billing and review",
+    "activate": "Set up recurring service",
+    "activated": "The accepted terms are linked to the canonical schedule.",
+    "schedule": "Schedule to create or associate",
+    "createSchedule": "Create a new schedule with the details below",
+    "associate": "Associate the selected existing schedule. Its reviewed date, time and duration are retained.",
+    "account": "Existing compatible commercial account",
+    "creates": "Creates or associates the reviewed schedule, freezes the accepted contract and records the service context. No invoice or payment is created.",
+    "ready": "Review the accepted obligations before creating draft invoices.",
+    "holdNext": "HOLD — review is required. Preserve existing charges and history; correct the source facts or obtain new acceptance before retrying.",
+    "limited": "This view shows up to 100 records. Use individual service records for older charges; bulk reconciliation remains on hold.",
+    "openInvoice": "Open invoice",
+    "action": "Action",
+    "job": "Approved or scheduled service",
+    "month": "Closed calendar month",
+    "invoice": "Existing unpaid invoice",
+    "acceptedProposal": "Newly accepted proposal",
+    "effective": "Prospective effective date",
+    "note": "Review note (staff only)",
+    "confirm": "I reviewed the selected records and accepted terms and confirm this action.",
+    "apply": "Confirm action",
+    "completed": "Action recorded. Existing charge and allocation identities are preserved.",
+    "uncertain": "The result is uncertain or requires review. Retry the same action, or check the recorded result before reviewing again.",
+    "reviewAgain": "Check result and review current records",
+    "monthlyDocument": "Separate monthly charge, independent of the number of services.",
+    "serviceDocument": "Approved billable service and its accepted eligible charges.",
+    "actions": {
+      "draft_service": "Create service draft invoice",
+      "draft_month": "Create separate monthly draft invoice",
+      "retry_approval": "Recover obligations for an already approved service",
+      "void_rebill": "Void and replace an unpaid invoice",
+      "reconcile_lifecycle": "Review compatible schedule and lifecycle facts",
+      "amend": "Apply a newly accepted prospective amendment",
+      "restore_claims": "Restore original approved-service claims after review",
+      "rebind_job": "Apply accepted terms to an unperformed moved occurrence",
+      "hold": "Keep billing on HOLD for review"
+    },
+    "claimStates": {
+      "ready": "Ready for a draft invoice",
+      "allocated": "Included in an invoice",
+      "review_required": "On hold for review"
+    },
+    "blockers": {
+      "propertyRequired": "Select an active customer property matching the accepted service address in customer management, then review activation again.",
+      "billingTimezone": "The accepted billing timezone differs from the company timezone. Obtain compatible accepted terms before activation.",
+      "inventoryReview": "This customer has more records than this bounded review can verify. Review the specific schedule with support.",
+      "accountRequired": "Select or prepare a genuine existing commercial account for this customer with no conflicting monthly amount or agreement. Do not create a placeholder account.",
+      "historyReview": "Existing active service or historical jobs need review. Use an accepted amendment or resolve the original schedule before creating another service; legacy prices remain unchanged."
+    },
+    "recordedLifecycle": "Recorded commercial account changes to review:",
+    "lifecycleStates": {
+      "active": "Active",
+      "paused": "Paused",
+      "ended": "Ended"
+    }
+  }
 }

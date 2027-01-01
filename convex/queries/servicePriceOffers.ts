@@ -1,7 +1,7 @@
 import { query } from "../_generated/server";
 import { v } from "convex/values";
 import { requireActiveClientRelationship, requireOwnerManagerSession, requireVerifiedClientSession } from "../lib/sessionAuth";
-import { normalizedJobPrice, resolveJobInvoiceablePricing } from "../lib/jobPricing";
+import { normalizedJobPrice, resolveJobInvoiceablePricing, requestHasRecurringPricing } from "../lib/jobPricing";
 
 const staff = { userId: v.optional(v.id("users")), sessionToken: v.string() };
 
@@ -16,7 +16,7 @@ export const forRequest = query({
     if (offer && (offer.companyId !== actor.companyId || offer.clientRequestId !== request._id)) throw new Error("Invalid price offer");
     const relationship = request.clientRelationshipId ? await ctx.db.get(request.clientRelationshipId) : null;
     if (!relationship || relationship.companyId !== actor.companyId) throw new Error("Invalid client relationship");
-    return { offer, requestedAddOns: request.requestedAddOnSnapshots ?? [], canManage: actor.role === "owner" || actor.canManageSalesAndCommercial === true };
+    return { recurring: await requestHasRecurringPricing(ctx, request._id), offer, requestedAddOns: request.requestedAddOnSnapshots ?? [], canManage: actor.role === "owner" || actor.canManageSalesAndCommercial === true };
   },
 });
 
@@ -34,7 +34,7 @@ export const forJob = query({
     const relationship = job.clientRelationshipId ? await ctx.db.get(job.clientRelationshipId) : null;
     const clientState = !job.clientRelationshipId ? "missing" :
       relationship?.companyId === actor.companyId && relationship.status === "active" ? "active" : "inactive";
-    return { clientState, cancelled: job.status === "cancelled", status: normalizedJobPrice(job), source: job.customerPricingSource, revision: job.customerPricingRevision ?? 0, chargeCents: job.customerChargeCents, snapshot: job.customerPricingSnapshot, consent: job.customerPriceConsent, noChargeReason: job.customerNoChargeReason, offer, readiness, requestedAddOns: request?.requestedAddOnSnapshots ?? [], canManage: actor.role === "owner" || actor.canManageSalesAndCommercial === true };
+    return { recurring: !!job.recurringFinancialSource, clientState, cancelled: job.status === "cancelled", status: normalizedJobPrice(job), source: job.customerPricingSource, revision: job.customerPricingRevision ?? 0, chargeCents: job.customerChargeCents, snapshot: job.customerPricingSnapshot, consent: job.customerPriceConsent, noChargeReason: job.customerNoChargeReason, offer, readiness, requestedAddOns: request?.requestedAddOnSnapshots ?? [], canManage: actor.role === "owner" || actor.canManageSalesAndCommercial === true };
   },
 });
 
@@ -46,6 +46,7 @@ export const forClientRequest = query({
     if (!request?.clientRelationshipId) throw new Error("Request unavailable");
     const relationship = await requireActiveClientRelationship(ctx, client, request.clientRelationshipId);
     if (request.companyId !== relationship.companyId) throw new Error("Request unavailable");
+    if (await requestHasRecurringPricing(ctx, request._id)) return { offer: null, recurring: true };
     const offer = request.currentPriceOfferId ? await ctx.db.get(request.currentPriceOfferId) : null;
     if (!offer || offer.companyId !== request.companyId || offer.clientRelationshipId !== relationship._id || offer.clientRequestId !== request._id) return { offer: null };
     return { offer: { _id: offer._id, version: offer.version, status: offer.status, snapshot: offer.snapshot, createdAt: offer.createdAt } };

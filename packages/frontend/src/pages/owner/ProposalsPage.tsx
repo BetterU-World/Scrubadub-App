@@ -173,7 +173,13 @@ export function ProposalWorkspace({ auth, initial, access }: { auth: Auth; initi
     {row && !row.independent ? <><p>{t("proposalWorkspace.existingHelp")}</p>{row.association.clientRequestId && <Link className="btn-primary inline-flex min-h-11 items-center" href={`/requests/${row.association.clientRequestId}#request-proposal`}>{t("proposals.open")}</Link>}<ProposalContentView content={row.preview} /></> : <>
       <p className="text-sm text-gray-600">{t(!row || row.status === "draft" ? "proposalDelivery.authoringHelp" : "proposalDelivery.issuedHelp")}</p>
       {row?.appliedEstimateRevisionId && row.status === "draft" && !row.archived && <label className="flex min-h-11 items-center gap-2"><input type="checkbox" disabled={blocked} checked={manualConfirmed} onChange={e => setManualConfirmed(e.target.checked)} />{t("proposalDelivery.manualConfirm")}</label>}
-      {row?.recurringQuote && <><ProposalRecurringQuote quote={row.recurringQuote} /><label className="flex min-h-11 items-center gap-2"><input type="checkbox" disabled={blocked} checked={clearRecurringQuote} onChange={e => setClearRecurringQuote(e.target.checked)} />{t("proposalDelivery.clearQuote")}</label></>}
+      {row?.recurringQuote && <><ProposalRecurringQuote quote={row.recurringQuote} />
+        {row.recurringQuote.basis === "per_service" && <button type="button" className="btn-secondary min-h-11 whitespace-normal" disabled={blocked} onClick={() => {
+          const quote = row.recurringQuote!;
+          setLines(quote.selections.map(x => x.line));
+          setForm(current => ({ ...current, billingIntention: JSON.stringify({ version: 1, basis: "per_service", baseCents: quote.quote.baseCents,
+            extras: quote.selections.filter(x => x.chargeBasis !== "one_time" || x.firstService).map(x => ({ lineId: x.line.lineItemId, period: x.firstService ? "initial" : x.chargeBasis })) }) }));
+        }}>{t("recurringBilling.useQuote")}</button>}<label className="flex min-h-11 items-center gap-2"><input type="checkbox" disabled={blocked} checked={clearRecurringQuote} onChange={e => setClearRecurringQuote(e.target.checked)} />{t("proposalDelivery.clearQuote")}</label></>}
       <fieldset disabled={blocked} className="min-w-0">
         <ProposalEditor privateWorkspace customerLabel={row?.customerLabel || undefined} customerMissing={readiness?.linkMissing?.includes("customer") ?? true}
           serviceAddressSummary={row?.preview.proposal.propertyAddress ?? undefined} locationMissing={(readiness?.linkMissing?.includes("location") ?? !row?.preview.proposal.propertyAddress?.trim()) && !form.propertyAddress.trim()}

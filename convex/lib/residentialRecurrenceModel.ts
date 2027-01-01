@@ -28,6 +28,7 @@ export const residentialStatus = v.union(
 );
 export const residentialTables = {
   residentialSchedules: defineTable({
+    recurringServiceContextId: v.optional(v.id("recurringServiceContexts")),
     ...residentialSettings,
     currentEpochId: v.optional(v.id("residentialEpochs")),
     companyId: v.id("companies"),
@@ -45,6 +46,7 @@ export const residentialTables = {
     generationError: v.optional(v.literal("generationFailed")),
   })
     .index("by_companyId", ["companyId"])
+    .index("by_companyId_propertyId", ["companyId", "propertyId"])
     .index("by_status_nextGenerationAt", ["status", "nextGenerationAt"]),
   residentialOccurrenceChanges: defineTable({
     companyId: v.id("companies"),

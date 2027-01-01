@@ -2,7 +2,7 @@ import { requireJobFinancialSettlement, requireSubscriptionOperation } from "../
 import { mutation } from "../_generated/server";
 import { v } from "convex/values";
 import { requireActiveClientRelationship, requireOwnerManagerSession, requireVerifiedClientSession } from "../lib/sessionAuth";
-import { checkedPriceSnapshot } from "../lib/jobPricing";
+import { checkedPriceSnapshot, assertLegacyJobPricing, assertLegacyPricingSubject } from "../lib/jobPricing";
 import { requireSharedJobAccepted } from "../lib/sharedJobAuthorization";
 
 const staff = { userId: v.optional(v.id("users")), sessionToken: v.string() };
@@ -16,6 +16,7 @@ async function pricingActor(ctx: any, args: any) {
 
 async function assertNotInvoiced(ctx: any, job: any) {
   if (!job) return;
+  assertLegacyJobPricing(job);
   await requireSharedJobAccepted(ctx, job);
   await requireJobFinancialSettlement(ctx, job);
   const invoices = await ctx.db.query("invoices").withIndex("by_company", (q: any) => q.eq("companyId", job.companyId)).collect();
@@ -26,6 +27,7 @@ async function applyAccepted(ctx: any, offer: any, consent: any) {
   if (offer.jobId) {
     const job = await ctx.db.get(offer.jobId) as any;
     if (!job || job.companyId !== offer.companyId || job.clientRelationshipId !== offer.clientRelationshipId || job.customerPriceOfferId !== offer._id || job.customerPricingRevision !== offer.version) throw new Error("Price offer is no longer current");
+    assertLegacyJobPricing(job);
     await requireSharedJobAccepted(ctx, job);
     await ctx.db.patch(job._id, { customerChargeCents: offer.snapshot.totalCents, customerPricingStatus: "accepted", customerPricingSnapshot: offer.snapshot, customerPriceConsent: consent, customerPricingSource: offer.source });
   }
@@ -46,6 +48,7 @@ export const issue = mutation({
     const relationship = await ctx.db.get(subject.clientRelationshipId) as any;
     if (!relationship || relationship.companyId !== actor.companyId || relationship.status !== "active") throw new Error("Active client relationship required");
     const linked = request ? await ctx.db.query("jobs").withIndex("by_sourceClientRequestId", (q: any) => q.eq("sourceClientRequestId", request._id)).first() as any : null;
+    await assertLegacyPricingSubject(ctx, job ?? linked, request?._id);
     if (!job && !linked) await requireSubscriptionOperation(ctx, actor.companyId, "new_operational_work");
     await assertNotInvoiced(ctx, job ?? linked);
     const oldId = linked?.customerPriceOfferId ?? request?.currentPriceOfferId ?? job?.customerPriceOfferId;
@@ -87,6 +90,7 @@ export const respond = mutation({
     await requireActiveClientRelationship(ctx, client, offer.clientRelationshipId);
     const request = offer.clientRequestId ? await ctx.db.get(offer.clientRequestId) as any : null;
     const job = offer.jobId ? await ctx.db.get(offer.jobId) as any : null;
+    await assertLegacyPricingSubject(ctx, job, offer.clientRequestId);
     if (request && (request.companyId !== offer.companyId || request.clientRelationshipId !== offer.clientRelationshipId || request.currentPriceOfferId !== offer._id)) throw new Error("Price offer is no longer current");
     if (job && (job.companyId !== offer.companyId || job.clientRelationshipId !== offer.clientRelationshipId || job.customerPriceOfferId !== offer._id || job.customerPricingRevision !== offer.version)) throw new Error("Price offer is no longer current");
     if (offer.status !== "issued") throw new Error("Price offer is no longer current");
@@ -113,6 +117,7 @@ export const recordOutsideAcceptance = mutation({
     if (note.length < 5 || note.length > 500) throw new Error("Describe how the client agreed outside SCRUB");
     const request = offer.clientRequestId ? await ctx.db.get(offer.clientRequestId) as any : null;
     const job = offer.jobId ? await ctx.db.get(offer.jobId) as any : null;
+    await assertLegacyPricingSubject(ctx, job, offer.clientRequestId);
     if (request && (request.companyId !== actor.companyId || request.clientRelationshipId !== relationship._id || request.currentPriceOfferId !== offer._id)) throw new Error("Price offer is no longer current");
     if (job && (job.companyId !== actor.companyId || job.clientRelationshipId !== relationship._id || job.customerPriceOfferId !== offer._id || job.customerPricingRevision !== offer.version)) throw new Error("Price offer is no longer current");
     const now = Date.now();
@@ -127,6 +132,7 @@ export const markNoCharge = mutation({
   handler: async (ctx, args) => {
     const actor = await pricingActor(ctx, args);
     const job = await ctx.db.get(args.jobId) as any;
+    assertLegacyJobPricing(job);
     if (!job || job.companyId !== actor.companyId || job.commercialAccountId || !job.clientRelationshipId || job.status === "cancelled") throw new Error("Job unavailable");
     if ((job.customerPricingRevision ?? 0) !== args.expectedRevision) throw new Error("Price changed; refresh before continuing");
     const relationship = await ctx.db.get(job.clientRelationshipId) as any;
@@ -147,6 +153,7 @@ export const confirmDeliveredAddOns = mutation({
   handler: async (ctx, args) => {
     const actor = await pricingActor(ctx, args);
     const job = await ctx.db.get(args.jobId);
+    assertLegacyJobPricing(job);
     if (!job || job.companyId !== actor.companyId || job.commercialAccountId || job.customerPricingStatus !== "accepted" || !job.customerPricingSnapshot?.addOns.length || job.customerPricingRevision !== args.expectedRevision) throw new Error("Current accepted job price with add-ons required");
     await assertNotInvoiced(ctx, job);
     await ctx.db.patch(job._id, { customerAddOnsFinalizedRevision: args.expectedRevision, customerAddOnsFinalizedAt: Date.now(), customerAddOnsFinalizedByUserId: actor._id });

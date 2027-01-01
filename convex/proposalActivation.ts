@@ -1,3 +1,5 @@
+import { recurringActivationPlan, activateRecurring } from "./lib/recurringActivationAdmission";
+import { assertRecurringAdmission } from "./lib/recurringAdmission";
 import { v, ConvexError, type Infer } from "convex/values";
 import { query, mutation, type QueryCtx, type MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
@@ -52,10 +54,14 @@ async function inspect(ctx: Ctx, args: Infer<typeof authV>) {
   }
   const properties = rows.filter(p => p.active && propertyTypeMatches(proposal.serviceType, p.type) &&
     normalize(p.address) === normalize(content.propertyAddress ?? ""));
+  if (issue.content.financialContract) {
+    const subscription = !await restrictedOperations(ctx, company._id) && await companySubscriptionAllowsWrites(ctx, company);
+    return { actor, proposal, issue, customer, value: await recurringActivationPlan(ctx, actor, proposal, issue, properties, subscription) };
+  }
   const oneTime = totals.hasOneTimePricing && !totals.hasMonthlyPricing && (!content.serviceFrequency || content.serviceFrequency === "one_time");
   const monthly = commercial && totals.hasMonthlyPricing && !totals.hasOneTimePricing;
   const supported = (commercial || ["residential", "str", "move_in_out", "post_construction"].includes(proposal.serviceType ?? "")) &&
-    !proposal.recurringQuote && !totals.hasUnfinalizedStartingAt && !!content.scopeOfWork?.trim() && !!content.propertyAddress?.trim() &&
+    !proposal.billingIntention && !issue.content.financialContract && !proposal.recurringQuote && !totals.hasUnfinalizedStartingAt && !!content.scopeOfWork?.trim() && !!content.propertyAddress?.trim() &&
     (oneTime || monthly) && (oneTime ? totals.oneTimeTotalCents : totals.monthlyTotalCents) > 0 &&
     (!oneTime || content.addOnLineItems.length <= 20 && totals.oneTimeTotalCents <= 100_000_000);
   const basis = supported ? (oneTime ? "one_time" as const : "fixed_monthly" as const) : "unsupported" as const;
@@ -84,7 +90,7 @@ async function inspect(ctx: Ctx, args: Infer<typeof authV>) {
       !supported || (intent !== "one_time" && !monthly) ? "unsupported" : !allowedBySubscription ? "subscription" : "";
     actions.push({ intent, allowed: !reason, reason, result: capable ? result : null });
   }
-  const value = { issueId: issue._id, revision: proposal.updatedAt, customerName: issue.content.clientName,
+  const value: Omit<Infer<typeof activationPlan>, "digest"> = { issueId: issue._id, revision: proposal.updatedAt, customerName: issue.content.clientName,
     address: content.propertyAddress ?? "", publicScope: content.scopeOfWork ?? "", basis,
     amountCents: basis === "one_time" ? totals.oneTimeTotalCents : basis === "fixed_monthly" ? totals.monthlyTotalCents : 0,
     frequency: content.serviceFrequency, timezone: company.timezone || "UTC",
@@ -107,12 +113,14 @@ export const plan = query({ args: auth, returns: v.union(activationPlan, v.null(
 
 export const commit = mutation({
   args: { ...auth, intent: activationIntent, expectedDigest: v.string(), confirmed: v.boolean(),
+    scheduleId: v.optional(v.union(v.id("residentialSchedules"), v.id("commercialSchedules"))), commercialAccountId: v.optional(v.id("commercialAccounts")), createSchedule: v.optional(v.boolean()),
     propertyId: v.optional(v.id("properties")), createProperty: v.optional(v.boolean()),
     jobType: v.optional(activationJobType),
     scheduledDate: v.optional(v.string()), startTime: v.optional(v.string()), durationMinutes: v.optional(v.number()) },
   returns: activationResult,
   handler: async (ctx, args) => {
     const { actor, proposal, issue, customer, value } = await inspect(ctx, args);
+    if (args.intent === "recurring") assertRecurringAdmission();
     const action = value.actions.find(a => a.intent === args.intent);
     if (!action || !action.allowed) fail(action?.reason || "unsupported");
     if (!args.confirmed) fail("confirmation");
@@ -121,6 +129,7 @@ export const commit = mutation({
     if (args.expectedDigest !== value.digest) fail("stale");
     await requireSubscriptionOperation(ctx, proposal.companyId, "new_operational_work");
     await requireActiveSubscription(ctx, proposal.companyId);
+    if (args.intent === "recurring") return await activateRecurring(ctx, args, proposal, issue);
     const p = issue.content.proposal;
     const snapshot = { proposalIssueId: issue._id, customerName: issue.content.clientName, propertyAddress: value.address,
       publicScope: value.publicScope, pricingBasis: value.basis as "one_time" | "fixed_monthly" };

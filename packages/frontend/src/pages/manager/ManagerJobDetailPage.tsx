@@ -182,9 +182,9 @@ export function ManagerJobDetailPage() {
 
       <div className="space-y-4">
         {sharedWorkAllowed && <JobCompensation jobId={job._id} />}
-        {sharedWorkAllowed && <ServicePricingPanel jobId={job._id} commercial={Boolean(job.commercialAccountId)} />}
+        {sharedWorkAllowed && <ServicePricingPanel recurring={Boolean(job.recurringFinancialSource)} jobId={job._id} commercial={Boolean(job.commercialAccountId)} />}
         {sharedWorkAllowed && <JobInvoiceBillingPanel job={job} />}
-        {sharedWorkAllowed && !job.commercialAccountId && <ResidentialInvoicePanel jobId={job._id} />}
+        {sharedWorkAllowed && !job.commercialAccountId && !job.recurringFinancialSource && <ResidentialInvoicePanel jobId={job._id} />}
         {/* Status & Type + Inspection Summary Badge */}
         <div className="card space-y-4">
           <div className="flex items-center gap-2 flex-wrap">

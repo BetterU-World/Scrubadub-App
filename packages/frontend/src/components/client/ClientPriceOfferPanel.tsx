@@ -12,6 +12,7 @@ export function ClientPriceOfferPanel({ requestId }: { requestId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const offer = data?.offer;
+  if (data?.recurring) return <p>{t("jobPricing.recurringTerms")}</p>;
   if (!data) return null;
   const money = (value: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value / 100);
   const action = async (decision: "accepted" | "declined") => { setBusy(true); setError(""); try { await respond({ clientUserId, sessionToken, offerId: offer._id, decision }); } catch (e: any) { setError(e.message || t("jobPricing.failed")); } finally { setBusy(false); } };

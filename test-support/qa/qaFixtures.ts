@@ -1,10 +1,10 @@
 "use node";
 
-import { internalAction } from "./_generated/server";
+import { internalAction } from "../../convex/_generated/server";
 import { makeFunctionReference } from "convex/server";
-import { hashPassword } from "./lib/password";
-import { hashToken } from "./lib/tokens";
-import { assertQaFixtureEnvironment, qaCredentials, QA_PERSONAS, QA_PUBLIC_PROPOSAL_TOKEN } from "./lib/qaFixture";
+import { hashPassword } from "../../convex/lib/password";
+import { hashToken } from "../../convex/lib/tokens";
+import { assertQaFixtureEnvironment, qaCredentials, QA_PERSONAS, QA_PUBLIC_PROPOSAL_TOKEN } from "./qaFixture";
 
 const fixtureInternal = {
   status: makeFunctionReference<"query">("qaFixturesInternal:status"),
@@ -45,3 +45,4 @@ export const reseed = internalAction({ args: {}, handler: async (ctx) => {
   const seedResult = await ctx.runMutation(fixtureInternal.seed, { passwordHashes: await hashes() });
   return { reset: resetResult, ...seedResult, credentials: qaCredentials(), publicProposal: { token: QA_PUBLIC_PROPOSAL_TOKEN, path: `/proposal/${QA_PUBLIC_PROPOSAL_TOKEN}` } };
 } });
+

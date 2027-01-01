@@ -1,3 +1,5 @@
+import type { QueryCtx } from "../_generated/server";
+import type { Id } from "../_generated/dataModel";
 import type { Doc } from "../_generated/dataModel";
 import { acceptedProposalIssue } from "./acceptedProposalIssue";
 
@@ -72,6 +74,7 @@ export async function acceptedOneTimeProposalPrice(ctx: any, proposal: any, requ
 export async function resolveJobInvoiceablePricing(ctx: any, jobId: any, companyId: any) {
   const job = await ctx.db.get(jobId) as Doc<"jobs"> | null;
   if (!job || job.companyId !== companyId) return { ok: false as const, reason: "wrong_company" as const };
+  if (job.recurringFinancialSource) return { ok: false as const, reason: "recurring_release_closed" as const };
   if (job.commercialAccountId) return { ok: false as const, reason: "commercial_job" as const };
   if (job.status !== "approved") return { ok: false as const, reason: "not_approved" as const };
   const relationship = job.clientRelationshipId ? await ctx.db.get(job.clientRelationshipId) : null;
@@ -124,4 +127,28 @@ export async function resolveJobInvoiceablePricing(ctx: any, jobId: any, company
   const invoices = await ctx.db.query("invoices").withIndex("by_company", (q: any) => q.eq("companyId", companyId)).collect();
   if (invoices.some((invoice: any) => invoice.status !== "void" && invoice.jobIds.includes(jobId))) return { ok: false as const, reason: "already_invoiced" as const };
   return { ok: true as const, jobId, companyId, clientRelationshipId: relationship._id, pricingRevision: job.customerPricingRevision, currency: "usd" as const, baseChargeCents: snapshot.baseChargeCents, addOns: snapshot.addOns, totalCents: snapshot.totalCents, priceSource: job.customerPricingSource, consent };
+}
+
+/** Legacy offers cannot replace an immutable recurring financial source. */
+export function assertLegacyJobPricing(job: Pick<Doc<"jobs">, "recurringFinancialSource"> | null | undefined) {
+  if (job?.recurringFinancialSource) throw new Error("Pricing follows the accepted recurring service terms. Use recurring billing review.");
+}
+export async function requestHasRecurringPricing(ctx: Pick<QueryCtx, "db">, requestId: Id<"clientRequests">) {
+  const jobs = await ctx.db.query("jobs").withIndex("by_sourceClientRequestId", q => q.eq("sourceClientRequestId", requestId)).take(101);
+  if (jobs.length > 100) throw new Error("Linked service pricing requires review");
+  if (jobs.some(job => !!job.recurringFinancialSource)) return true;
+  // Commercial occurrence jobs link through their account rather than sourceClientRequestId.
+  const request = await ctx.db.get(requestId);
+  if (!request) return false;
+  const proposals = await ctx.db.query("proposals").withIndex("by_clientRequestId", q => q.eq("clientRequestId", requestId)).take(101);
+  if (proposals.length > 100) throw new Error("Linked service pricing requires review");
+  for (const proposal of proposals) if (proposal.companyId === request.companyId && proposal.currentIssueId) {
+    const context = await ctx.db.query("recurringServiceContexts").withIndex("by_companyId_acceptedIssueId", q => q.eq("companyId", request.companyId).eq("acceptedIssueId", proposal.currentIssueId!)).unique();
+    if (context) return true;
+  }
+  return false;
+}
+export async function assertLegacyPricingSubject(ctx: Pick<QueryCtx, "db">, job: Doc<"jobs"> | null | undefined, requestId?: Id<"clientRequests">) {
+  assertLegacyJobPricing(job);
+  if (requestId && await requestHasRecurringPricing(ctx, requestId)) throw new Error("Pricing follows the accepted recurring service terms. Use recurring billing review.");
 }

@@ -3,9 +3,13 @@ import { convexTest } from "convex-test";
 import { makeFunctionReference } from "convex/server";
 import schema from "../../schema";
 import { api } from "../../_generated/api";
-import { assertQaFixtureEnvironment, QA_FIXTURE_KEY, QA_PERSONAS, QA_PUBLIC_PROPOSAL_TOKEN } from "../qaFixture";
+import { assertQaFixtureEnvironment, QA_FIXTURE_KEY, QA_PERSONAS, QA_PUBLIC_PROPOSAL_TOKEN } from "../../../test-support/qa/qaFixture";
 
-const modules = import.meta.glob("../../**/*.ts");
+// Provisioners exist only in this isolated test registry, outside deployed convex/.
+const modules = { ...import.meta.glob("../../**/*.ts"),
+  "../../qaFixtures.ts": () => import("../../../test-support/qa/qaFixtures"),
+  "../../qaFixturesInternal.ts": () => import("../../../test-support/qa/qaFixturesInternal"),
+};
 const seed = makeFunctionReference<"action">("qaFixtures:seed");
 const reset = makeFunctionReference<"action">("qaFixtures:reset");
 const reseed = makeFunctionReference<"action">("qaFixtures:reseed");

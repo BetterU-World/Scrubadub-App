@@ -1,3 +1,4 @@
+import { RecurringFinancialPanel } from "./RecurringFinancialPanel";
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useMutation, useQuery } from "convex/react";
@@ -15,7 +16,7 @@ function defaultPeriod(date: string) {
   return { start: `${month}-01`, end: `${month}-${String(last).padStart(2, "0")}` };
 }
 
-export function JobInvoiceBillingPanel({ job }: { job: { _id: Id<"jobs">; commercialAccountId?: Id<"commercialAccounts">; scheduledDate: string; status: string } }) {
+export function JobInvoiceBillingPanel({ job }: { job: { _id: Id<"jobs">; commercialAccountId?: Id<"commercialAccounts">; scheduledDate: string; status: string; recurringFinancialSource?: { contextId: Id<"recurringServiceContexts"> } } }) {
   const { user } = useAuth();
   const { t } = useTranslation();
   const [, navigate] = useLocation();
@@ -23,7 +24,7 @@ export function JobInvoiceBillingPanel({ job }: { job: { _id: Id<"jobs">; commer
   const canRead = canManage || user?.canViewFinancials === true;
   const billing = useQuery(
     api.queries.invoices.getBillingForJob,
-    job.commercialAccountId && canRead && user ? { userId: user._id, sessionToken: getStaffSessionToken(), jobId: job._id } : "skip",
+    !job.recurringFinancialSource && job.commercialAccountId && canRead && user ? { userId: user._id, sessionToken: getStaffSessionToken(), jobId: job._id } : "skip",
   );
   const generate = useMutation(api.mutations.invoices.generateFromJobs);
   const [reviewing, setReviewing] = useState(false);
@@ -33,6 +34,7 @@ export function JobInvoiceBillingPanel({ job }: { job: { _id: Id<"jobs">; commer
   const [error, setError] = useState<string | null>(null);
   const [periodDraftId, setPeriodDraftId] = useState<Id<"invoices"> | null>(null);
 
+  if (job.recurringFinancialSource) return canManage && user ? <RecurringFinancialPanel auth={{ userId: user._id, sessionToken: getStaffSessionToken() }} contextId={job.recurringFinancialSource.contextId} /> : null;
   if (!job.commercialAccountId || !canRead) return null;
   if (billing === undefined || !billing || billing.kind !== "commercial") return null;
 

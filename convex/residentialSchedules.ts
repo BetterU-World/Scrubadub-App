@@ -1,3 +1,4 @@
+import { bindRecurringJob, reviewRecurringScheduleChange, syncRecurringScheduleStatus } from "./lib/recurringFinancial";
 import {permissions,actorFor,owned,validate} from "./lib/residentialScheduleAccess";
 import { cadenceKey, newEpoch, slotOrdinal } from "./lib/recurrenceEpochs";
 import { periodicCache } from "./lib/periodicRequirements";
@@ -131,6 +132,7 @@ async function generateWindow(
       preparedRequirements: prepared,
     });
     await ctx.db.patch(occurrenceId, { jobId });
+    if (schedule.recurringServiceContextId) await bindRecurringJob(ctx, schedule.companyId, schedule.recurringServiceContextId, jobId);
     createdCount++;
   }
   await ctx.db.patch(schedule._id, {
@@ -152,15 +154,13 @@ const resultValidator = v.object({
   createdCount: v.number(),
   skippedCount: v.number(),
 });
-export const save = mutation({
-  args: {
+const saveResidentialScheduleForSessionArgs = {
     ...auth,
     scheduleId: v.optional(v.id("residentialSchedules")),
     expectedRevision: v.optional(v.number()),
     settings: settingsValidator,
-  },
-  returns: v.id("residentialSchedules"),
-  handler: async (ctx, args) => {
+  };
+export async function saveResidentialScheduleForSession(ctx: MutationCtx, args: { sessionToken: string; userId?: Id<"users">; scheduleId?: Id<"residentialSchedules">; expectedRevision?: number; settings: Settings }) {
     const actor = await actorFor(ctx, args);
     await requireActiveSubscription(ctx, actor.companyId!);
     await requireSubscriptionOperation(
@@ -197,6 +197,8 @@ export const save = mutation({
     };
     let id: Id<"residentialSchedules">;
     if (current) {
+      if (current.recurringServiceContextId && (cadenceKey({ ...current, ...patch }) !== cadenceKey(current) || current.propertyId !== patch.propertyId || current.timezone !== patch.timezone || current.endDate !== patch.endDate))
+        await reviewRecurringScheduleChange(ctx, current.companyId, current.recurringServiceContextId, "schedule terms changed; prospective consent review required");
       id = current._id;
       await ctx.db.patch(id, patch);
       if (current.currentEpochId && cadenceKey({ ...current, ...patch }) !== cadenceKey(current)) {
@@ -224,8 +226,9 @@ export const save = mutation({
       scheduleId: id,
     });
     return id;
-  },
-});
+}
+export const save = mutation({ args: saveResidentialScheduleForSessionArgs, returns: v.id("residentialSchedules"), handler: saveResidentialScheduleForSession });
+
 export const setStatus = mutation({
   args: {
     ...auth,
@@ -251,6 +254,7 @@ export const setStatus = mutation({
       );
       await validate(ctx, actor, schedule);
     }
+    await syncRecurringScheduleStatus(ctx, schedule.companyId, schedule.recurringServiceContextId, args.status);
     await ctx.db.patch(schedule._id, {
       status: args.status,
       revision: schedule.revision + 1,

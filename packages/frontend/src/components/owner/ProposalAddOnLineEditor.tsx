@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 
-export function ProposalAddOnLineEditor({ line, proposalRevision, onSave, onRemove, onFeedback, t, onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void; line: any; proposalRevision?: number; onSave: (values: any, editedAt?: number) => Promise<any>; onRemove: () => Promise<any>; onFeedback: (message: string, type: "success" | "error") => void; t: any }) {
+export function ProposalAddOnLineEditor({ line, proposalRevision, onSave, onRemove, onFeedback, t, onDirtyChange, recurringPreparation }: { recurringPreparation?: boolean; onDirtyChange?: (dirty: boolean) => void; line: any; proposalRevision?: number; onSave: (values: any, editedAt?: number) => Promise<any>; onRemove: () => Promise<any>; onFeedback: (message: string, type: "success" | "error") => void; t: any }) {
   const [name, setName] = useState(line.name);
   const [method, setMethod] = useState(line.pricingMethod);
   const [price, setPrice] = useState(String(line.unitPriceCents / 100));
@@ -38,7 +38,7 @@ export function ProposalAddOnLineEditor({ line, proposalRevision, onSave, onRemo
        {method === "per_unit" && <label className="text-xs text-gray-600">{t("publicSite.addOns.quantity")}<input className="input-field mt-1" type="number" min={1} max={999} step={1} value={quantity} onChange={(e) => { markEditing(); setQuantity(e.target.value); }} /></label>}
        {method === "per_unit" && <label className="text-xs text-gray-600">{t("proposals.addOns.unitLabel")}<input className="input-field mt-1" value={unitLabel} maxLength={40} onChange={(e) => { markEditing(); setUnitLabel(e.target.value); }} /></label>}
       {method === "starting_at" && <label className="text-xs text-gray-600">{t("proposals.addOns.finalPrice")}<input className="input-field mt-1" type="number" min={price || "0.01"} step="0.01" value={finalPrice} onChange={(e) => { markEditing(); setFinalPrice(e.target.value); }} />{needsFinalPrice && <span className="mt-1 block text-amber-700">{t("proposals.addOns.finalPriceRequired")}</span>}</label>}
-      <label className="text-xs text-gray-600">{t("proposals.addOns.cadence")}<select className="input-field mt-1" value={cadence} onChange={(e) => { markEditing(); setCadence(e.target.value); }}><option value="one_time">{t("proposals.addOns.oneTime")}</option><option value="monthly">{t("proposals.addOns.monthly")}</option></select></label>
+      <label className="text-xs text-gray-600">{t(recurringPreparation ? "recurringBilling.extraGroup" : "proposals.addOns.cadence")}<select className="input-field mt-1" value={cadence} onChange={(e) => { markEditing(); setCadence(e.target.value); }}><option value="one_time">{t(recurringPreparation ? "recurringBilling.serviceGroup" : "proposals.addOns.oneTime")}</option><option value="monthly">{t("proposals.addOns.monthly")}</option></select></label>
     </div>
      <button type="button" disabled={saving} className="btn-secondary mt-3 text-sm" onClick={async () => {
        setSaving(true);

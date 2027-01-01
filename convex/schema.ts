@@ -1,4 +1,6 @@
 import { recurringProposalQuote } from "./lib/proposalWorkspaceModel";
+import { billingIntention } from "./lib/recurringFinancialContract";
+import { recurringFinancialTables, recurringJobSource, recurringInvoiceSource } from "./lib/recurringFinancialModel";
 import { acceptedServiceSnapshot, activationIntent, activationResult } from "./lib/proposalActivationModel";
 import { privateMediaTables, privatePhoto } from "./lib/walkthroughMediaModel";
 import { estimateManagedLine, transferReceipt } from "./lib/estimateProposalTransfer";
@@ -57,6 +59,7 @@ import {
 } from "./lib/securityEvents";
 
 export default defineSchema({
+  ...recurringFinancialTables,
   ...privateMediaTables,
   ...collaborationTables,
   ...exceptionTables,
@@ -1033,6 +1036,8 @@ export default defineSchema({
     .index("by_companyId_active", ["companyId", "active"]),
 
   jobs: defineTable({
+    recurringFinancialSource: v.optional(recurringJobSource),
+    commercialOccurrenceId: v.optional(v.id("commercialOccurrences")),
     acceptedServiceSnapshot: v.optional(acceptedServiceSnapshot),
     executionSnapshotId: v.optional(v.id("jobExecutionSnapshots")),
     companyId: v.id("companies"),
@@ -1817,6 +1822,7 @@ export default defineSchema({
     publicationVersion: v.optional(v.literal(1)),
     portalPublishedIssueId: v.optional(v.id("proposalIssues")),
     recurringQuote: v.optional(recurringProposalQuote),
+    billingIntention: v.optional(billingIntention),
     scopeImport: v.optional(v.object({ walkthroughId: v.id("walkthroughs"), sourceRevision: v.number(), resultScope: v.string() })),
     estimateManagedLines: v.optional(v.array(estimateManagedLine)),
     estimateTransfer: v.optional(transferReceipt),
@@ -2278,6 +2284,7 @@ export default defineSchema({
     .index("by_companyId_status", ["companyId", "status"]),
 
   commercialSchedules: defineTable({
+    recurringServiceContextId: v.optional(v.id("recurringServiceContexts")),
     companyId: v.id("companies"),
     commercialAccountId: v.id("commercialAccounts"),
     propertyId: v.optional(v.id("properties")),
@@ -2345,7 +2352,8 @@ export default defineSchema({
   })
     .index("by_company", ["companyId"])
     .index("by_commercialAccount", ["commercialAccountId"])
-    .index("by_property", ["propertyId"]),
+    .index("by_property", ["propertyId"])
+    .index("by_companyId_propertyId", ["companyId", "propertyId"]),
 
   servicePriceOffers: defineTable({
     companyId: v.id("companies"),
@@ -2368,12 +2376,14 @@ export default defineSchema({
     .index("by_company", ["companyId"]),
 
   invoices: defineTable({
+    recurringAdmissionVersion: v.optional(v.literal(1)),
+    recurringSource: v.optional(recurringInvoiceSource),
     guestDeliveryId: v.optional(v.id("transactionalDocumentDeliveryAttempts")),
     guestRevision: v.optional(v.number()),
     guestRevokedAt: v.optional(v.number()),
     guestRevokedBy: v.optional(v.id("users")),
     companyId: v.id("companies"),
-    invoiceType: v.optional(v.union(v.literal("commercial"), v.literal("job"))),
+    invoiceType: v.optional(v.union(v.literal("commercial"), v.literal("job"), v.literal("recurring"))),
     clientRelationshipId: v.optional(v.id("clientRelationships")),
     commercialAccountId: v.optional(v.id("commercialAccounts")),
     sourceJobId: v.optional(v.id("jobs")),
@@ -2459,7 +2469,7 @@ export default defineSchema({
     guestAccessRevision: v.optional(v.number()),
     guestRecipientRevision: v.optional(v.number()),
     expirationRequested: v.optional(v.boolean()),
-    companyId: v.id("companies"), invoiceId: v.id("invoices"), invoiceType: v.union(v.literal("commercial"), v.literal("job")),
+    companyId: v.id("companies"), invoiceId: v.id("invoices"), invoiceType: v.union(v.literal("commercial"), v.literal("job"), v.literal("recurring")),
     clientRelationshipId: v.id("clientRelationships"), amountCents: v.number(), currency: v.literal("usd"),
     chargeModel: v.optional(v.union(v.literal("destination"), v.literal("direct"))),
     connectedStripeAccountId: v.optional(v.string()),
