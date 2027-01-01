@@ -269,3 +269,38 @@ describe("combined recurring canonical lifecycle under simulated approved admiss
     expect((await historical.t.run(ctx => ctx.db.query("jobs").collect())).every(j => !j.recurringFinancialSource)).toBe(true);
   });
 });
+
+
+describe("legacy pricing exclusion for authoritative recurring jobs", () => {
+  it("rejects direct, request-linked and pre-existing offer writes without changing financial history", async () => {
+    const s = await setup(), result = await activate(s), jobs = await generate(s, result);
+    await approve(s, jobs[0]); await command(s, result.recurringContextId, "draft_service", { jobId: jobs[0]._id });
+    const ids = await s.t.run(async ctx => {
+      const requestId = await ctx.db.insert("clientRequests", { companyId: s.companyId, clientRelationshipId: s.customer,
+        source: "manual", status: "new", requesterName: "Customer", requesterEmail: "client@example.test", propertySnapshot: {}, createdAt: now });
+      const snapshot = { baseChargeCents: 9900, addOns: [{ snapshotId: "legacy", name: "Legacy extra", amountCents: 100 }], totalCents: 10000, currency: "usd" as const, createdAt: now };
+      const offerId = await ctx.db.insert("servicePriceOffers", { companyId: s.companyId, clientRelationshipId: s.customer, clientRequestId: requestId,
+        jobId: jobs[1]._id, version: 1, source: "direct_quote", snapshot, status: "issued", createdByUserId: s.userId, createdAt: now });
+      await ctx.db.patch(jobs[1]._id, { sourceClientRequestId: requestId, customerPriceOfferId: offerId, customerPricingRevision: 1,
+        customerPricingStatus: "accepted", customerPricingSnapshot: snapshot, customerChargeCents: 10000 });
+      await ctx.db.patch(requestId, { currentPriceOfferId: offerId });
+      await ctx.db.patch(result.recurringContextId!, { status: "review_required", reviewReason: "Conflicting legacy pricing requires review" });
+      return { requestId, offerId };
+    });
+    const tables = ["jobs", "servicePriceOffers", "clientRequests", "proposalIssues", "recurringServiceContexts", "recurringContractVersions", "recurringObligations", "invoices", "recurringInvoiceAllocations"] as const;
+    const snapshot = () => s.t.run(async ctx => Object.fromEntries(await Promise.all(tables.map(async table => [table, await ctx.db.query(table).collect()]))));
+    const before = await snapshot();
+    for (const auth of [s.auth, { userId: s.manager, sessionToken: "manager" }]) {
+      for (const target of [{ jobId: jobs[1]._id }, { requestId: ids.requestId }]) await expect(s.t.mutation(api.mutations.servicePriceOffers.issue, { ...auth, ...target, expectedRevision: 1, baseChargeCents: 9900, addOns: [] })).rejects.toThrow("accepted recurring service terms");
+      await expect(s.t.mutation(api.mutations.servicePriceOffers.markNoCharge, { ...auth, jobId: jobs[1]._id, expectedRevision: 1, reason: "waived" })).rejects.toThrow("accepted recurring service terms");
+      await expect(s.t.mutation(api.mutations.servicePriceOffers.recordOutsideAcceptance, { ...auth, offerId: ids.offerId, expectedRevision: 1, evidenceNote: "Original agreement" })).rejects.toThrow("accepted recurring service terms");
+      await expect(s.t.mutation(api.mutations.servicePriceOffers.confirmDeliveredAddOns, { ...auth, jobId: jobs[1]._id, expectedRevision: 1 })).rejects.toThrow("accepted recurring service terms");
+    }
+    for (const decision of ["accepted", "declined"] as const) await expect(s.t.mutation(api.mutations.servicePriceOffers.respond, { ...s.clientAuth, offerId: ids.offerId, decision })).rejects.toThrow("accepted recurring service terms");
+    await expect(s.t.mutation(api.mutations.jobs.update, { ...s.auth, jobId: jobs[1]._id, customerChargeCents: 0 })).rejects.toThrow("pricing workflow");
+    expect(await snapshot()).toEqual(before);
+    expect(await s.t.query(api.queries.servicePriceOffers.forJob, { ...s.auth, jobId: jobs[1]._id })).toMatchObject({ recurring: true });
+    expect(await s.t.query(api.queries.servicePriceOffers.forRequest, { ...s.auth, requestId: ids.requestId })).toMatchObject({ recurring: true });
+    expect(await s.t.query(api.queries.servicePriceOffers.forClientRequest, { ...s.clientAuth, requestId: ids.requestId })).toEqual({ recurring: true, offer: null });
+  });
+});

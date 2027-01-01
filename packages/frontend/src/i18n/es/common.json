@@ -5586,6 +5586,7 @@
     }
   },
   "jobPricing": {
+    "recurringTerms": "El precio sigue las condiciones del servicio recurrente aceptadas. Revise los cargos acordados y cualquier corrección en la facturación recurrente.",
     "title": "Precio para el cliente",
     "states": { "pending": "Precio pendiente", "awaiting_acceptance": "Pendiente de aceptación del precio", "accepted": "Precio final aceptado", "no_charge": "Sin cargo", "legacy_unverified": "Precio anterior pendiente de revisión" },
     "sources": { "direct_quote": "Cotización directa", "accepted_proposal": "Propuesta aceptada", "post_service_quote": "Cotización posterior al servicio", "legacy_unknown": "Precio anterior" },

@@ -286,7 +286,7 @@ export function JobDetailPage() {
         <OwnerFirstWinNextAction goal="schedule" ownerId={user._id} />}
 
       <div className="space-y-6">
-        {sharedWorkAllowed && <ServicePricingPanel jobId={job._id} propertyId={job.sharedFromJobId ? undefined : job.propertyId} commercial={Boolean(job.commercialAccountId)} />}
+        {sharedWorkAllowed && <ServicePricingPanel recurring={Boolean(job.recurringFinancialSource)} jobId={job._id} propertyId={job.sharedFromJobId ? undefined : job.propertyId} commercial={Boolean(job.commercialAccountId)} />}
         {sharedWorkAllowed && <JobInvoiceBillingPanel job={job} />}
         {sharedWorkAllowed && !job.commercialAccountId && !job.recurringFinancialSource && <ResidentialInvoicePanel jobId={job._id} noClient={!job.clientRelationshipId && (user?.role === "owner" || user?.canViewFinancials || user?.canManageSalesAndCommercial)} />}
         {sharedWorkAllowed && <WorkerDeclineReviews jobId={job._id} />}

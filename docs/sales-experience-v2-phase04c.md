@@ -54,3 +54,9 @@ Rollback: close admission in reviewed source first; stop new recurring issuance,
 ## Verification evidence
 
 Focused canonical integrations, existing recurring suites and legacy job-view checks run locally; both TypeScript projects and frontend-only build are required. Full native PDF validation, complete test suite, both typechecks and frontend build run in final GitHub CI. Local browser evidence uses actual components and translations with synthetic reads and mutation rejection: residential/commercial × EN/ES × 390/1280 widths (eight cases), no horizontal overflow, input/select/textarea targets at least 44 px. This is bounded layout evidence, not authenticated QA. See the final PR/checkpoint for exact results.
+
+## Targeted legacy-pricing correction
+
+Recurring-source owner/manager jobs retain their canonical financial workspace and display accepted-terms guidance instead of legacy offers or no-charge controls (EN/ES). Server queries classify current recurring jobs/request links; every reachable legacy offer issue/accept/decline/outside-acceptance/no-charge/delivered-extra write rejects the current recurring source before changing records. Old offers and request-linked jobs do not bypass this guard. Ordinary manual/one-time pricing and recurring recovery remain unchanged. No historical conflicting financial data is deleted or reconciled by this correction.
+
+Focused tests snapshot jobs, requests/offers, accepted issues, contexts/versions, obligations, invoices and allocations across rejected owner/manager/client writes, including old offers and request-linked jobs. Required final CI and authenticated targeted QA are recorded in artifacts/phase04bc-qa/REPORT.md and draft PR #396. Production-equivalent admission remains closed; refreshed QA-only admission is a separate source candidate and must never enter either implementation PR/main.

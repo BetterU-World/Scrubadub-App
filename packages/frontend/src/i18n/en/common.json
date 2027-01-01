@@ -5583,6 +5583,7 @@
     }
   },
   "jobPricing": {
+    "recurringTerms": "Pricing follows the accepted recurring service terms. Review the agreed charges and any corrections in recurring billing.",
     "title": "Client pricing",
     "states": { "pending": "Price pending", "awaiting_acceptance": "Awaiting client price acceptance", "accepted": "Accepted final price", "no_charge": "No charge", "legacy_unverified": "Legacy price needs review" },
     "sources": { "direct_quote": "Direct quote", "accepted_proposal": "Accepted proposal", "post_service_quote": "Post-service quote", "legacy_unknown": "Legacy price" },

@@ -1,14 +1,14 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../../i18n/en/common.json";
 import es from "../../i18n/es/common.json";
 
-const mock = vi.hoisted(() => ({ result: null as any, role: "owner", canManageSalesAndCommercial: true, clientResult: null as any }));
+const mock = vi.hoisted(() => ({ locale: "en", result: null as any, role: "owner", canManageSalesAndCommercial: true, clientResult: null as any }));
 vi.mock("convex/react", () => ({ useQuery: (_query: any, args: any) => args === "skip" ? undefined : args?.clientUserId ? mock.clientResult : mock.result, useMutation: () => async () => undefined }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { _id: "owner", role: mock.role, canManageSalesAndCommercial: mock.canManageSalesAndCommercial }, sessionToken: "token" }) }));
 vi.mock("@/hooks/useClientAuth", () => ({ useClientAuth: () => ({ clientUserId: "client", sessionToken: "token" }) }));
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string, vars?: any) => { const value = key.split(".").reduce((record: any, part) => record?.[part], en as any) ?? key; return String(value).replace("{{version}}", String(vars?.version ?? "")); } }) }));
+vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string, vars?: any) => { const value = key.split(".").reduce((record: any, part) => record?.[part], (mock.locale === "es" ? es : en) as any) ?? key; return String(value).replace("{{version}}", String(vars?.version ?? "")); } }) }));
 
 import { ServicePricingPanel, requestedOfferLines } from "./ServicePricingPanel";
 import { ClientPriceOfferPanel } from "../client/ClientPriceOfferPanel";
@@ -71,5 +71,24 @@ describe("residential pricing presentation", () => {
   it("keeps English and Spanish pricing states and actions aligned", () => {
     expect(Object.keys(en.jobPricing).sort()).toEqual(Object.keys(es.jobPricing).sort());
     for (const key of ["states", "sources", "offerStates", "consent", "readiness", "reasons"] as const) expect(Object.keys(en.jobPricing[key]).sort()).toEqual(Object.keys(es.jobPricing[key]).sort());
+  });
+});
+
+beforeEach(() => { mock.locale = "en"; mock.role = "owner"; mock.canManageSalesAndCommercial = true; });
+describe("accepted recurring pricing presentation", () => {
+  it.each(["owner", "manager"])("retains terms and excludes legacy actions for %s in EN/ES", role => {
+    mock.role = role;
+    for (const locale of ["en", "es"]) {
+      mock.locale = locale; mock.result = { recurring: true, status: "pending", canManage: true, readiness: { ok: false, reason: "recurring_release_closed" } };
+      for (const props of [{ jobId: "job" }, { jobId: "job", recurring: true }, { requestId: "request" }]) {
+        const html = renderToStaticMarkup(createElement(ServicePricingPanel, props));
+        expect(html).toContain((locale === "es" ? es : en).jobPricing.recurringTerms);
+        expect(html).not.toMatch(/<button|<input|<select|<details|recurring_release_closed|Price pending/);
+      }
+      mock.clientResult = { recurring: true, offer: null };
+      const client = renderToStaticMarkup(createElement(ClientPriceOfferPanel, { requestId: "request" }));
+      expect(client).toContain((locale === "es" ? es : en).jobPricing.recurringTerms);
+      expect(client).not.toContain("<button");
+    }
   });
 });
