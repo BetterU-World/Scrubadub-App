@@ -18,7 +18,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(() => { throw Error("No external side effects in isolated integration tests"); }));
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
-async function setup(commercial = false, accepted = true) {
+async function setup(commercial = false, accepted = true, withRequest = false) {
   const t = convexTest(schema, modules);
   const ids = await t.run(async ctx => {
     const companyId = await ctx.db.insert("companies", { name: "Provider", timezone: "America/New_York", tier: "scrub_pro", subscriptionStatus: "active",
@@ -32,7 +32,8 @@ async function setup(commercial = false, accepted = true) {
     const customer = await ctx.db.insert("clientRelationships", { companyId, clientUserId: client, displayName: "Customer", email: "client@example.test", status: "active", clientType: commercial ? "commercial" : "residential", createdAt: now, updatedAt: now });
     const propertyId = await ctx.db.insert("properties", { companyId, clientRelationshipId: customer, name: "Site", address: "1 Main", type: commercial ? "commercial" : "residential", amenities: [], active: true, accessInstructions: "PRIVATE CREDENTIALS" });
     const account = commercial ? await ctx.db.insert("commercialAccounts", { companyId, clientRelationshipId: customer, clientName: "Customer", status: "active", contractAmountCents: 0, createdAt: now, updatedAt: now }) : undefined;
-    return { companyId, userId, manager, client, other, customer, propertyId, account };
+    const requestId = withRequest ? await ctx.db.insert("clientRequests", { companyId, clientRelationshipId: customer, propertyId, source: "manual", status: "new", leadType: "commercial", requesterName: "Customer", requesterEmail: "client@example.test", propertySnapshot: { address: "1 Main" }, createdAt: now }) : undefined;
+    return { companyId, userId, manager, client, other, customer, propertyId, account, requestId };
   });
   const auth = { userId: ids.userId, sessionToken: "owner" };
   const saved = await t.mutation(api.proposalWorkspace.save, { ...auth, operationKey: "integrated_draft_create_01", values: { title: "Cleaning", serviceType: commercial ? "commercial" : "residential",
@@ -42,7 +43,7 @@ async function setup(commercial = false, accepted = true) {
     addOnLineItems: [{ lineItemId: "extra", sourceType: "custom", name: "Service extra", pricingMethod: "flat", unitPriceCents: 1500, billingCadence: "one_time" },
       { lineItemId: "initial", sourceType: "custom", name: "Initial surcharge", pricingMethod: "flat", unitPriceCents: 5000, billingCadence: "one_time" },
       { lineItemId: "monthly", sourceType: "custom", name: "Monthly charge", pricingMethod: "flat", unitPriceCents: 2500, billingCadence: "monthly" }] } });
-  const associated = await t.mutation(api.proposalWorkspace.associate, { ...auth, proposalId: saved.proposalId, expectedRevision: saved.revision, operationKey: "integrated_associate_01", association: { clientRelationshipId: ids.customer, propertyId: ids.propertyId }, acknowledgeDifferences: true });
+  const associated = await t.mutation(api.proposalWorkspace.associate, { ...auth, proposalId: saved.proposalId, expectedRevision: saved.revision, operationKey: "integrated_associate_01", association: { clientRelationshipId: ids.customer, propertyId: ids.propertyId, clientRequestId: ids.requestId }, acknowledgeDifferences: true });
   const args = { ...auth, proposalId: saved.proposalId }, review = await t.query(api.proposalPublishing.review, args);
   if (accepted) {
     const issued = await t.action(api.proposalDeliveryActions.publishProposal, { ...args, expectedRevision: associated.revision, reviewDigest: review.digest, operationKey: "integrated_publish_01", reviewed: true, method: "link", renew: false });
@@ -302,5 +303,26 @@ describe("legacy pricing exclusion for authoritative recurring jobs", () => {
     expect(await s.t.query(api.queries.servicePriceOffers.forJob, { ...s.auth, jobId: jobs[1]._id })).toMatchObject({ recurring: true });
     expect(await s.t.query(api.queries.servicePriceOffers.forRequest, { ...s.auth, requestId: ids.requestId })).toMatchObject({ recurring: true });
     expect(await s.t.query(api.queries.servicePriceOffers.forClientRequest, { ...s.clientAuth, requestId: ids.requestId })).toEqual({ recurring: true, offer: null });
+  });
+});
+
+describe("commercial request pricing backreferences", () => {
+  it("rejects request-only offers and decisions when occurrence jobs link through an activated account", async () => {
+    const s = await setup(true, true, true), a = await activate(s), jobs = await generate(s, a);
+    expect(jobs.every(j => !j.sourceClientRequestId)).toBe(true);
+    const old = await s.t.run(async ctx => {
+      const id = await ctx.db.insert("servicePriceOffers", { companyId: s.companyId, clientRelationshipId: s.customer, clientRequestId: s.requestId!, version: 1, source: "direct_quote", status: "issued", createdByUserId: s.userId, createdAt: now, snapshot: { baseChargeCents: 100, addOns: [], totalCents: 100, currency: "usd", createdAt: now } });
+      await ctx.db.patch(s.requestId!, { currentPriceOfferId: id });
+      await ctx.db.patch(a.recurringContextId!, { status: "review_required", reviewReason: "Retained conflicting legacy offer" });
+      return id;
+    });
+    const snapshot = () => s.t.run(async ctx => ({ request: await ctx.db.get(s.requestId!), offer: await ctx.db.get(old), context: await ctx.db.get(a.recurringContextId!), jobs: await ctx.db.query("jobs").collect(), obligations: await ctx.db.query("recurringObligations").collect(), issues: await ctx.db.query("proposalIssues").collect(), invoices: await ctx.db.query("invoices").collect() }));
+    const before = await snapshot();
+    await expect(s.t.mutation(api.mutations.servicePriceOffers.issue, { ...s.auth, requestId: s.requestId!, expectedRevision: 1, baseChargeCents: 100, addOns: [] })).rejects.toThrow("accepted recurring service terms");
+    await expect(s.t.mutation(api.mutations.servicePriceOffers.recordOutsideAcceptance, { ...s.auth, offerId: old, expectedRevision: 1, evidenceNote: "Old legacy agreement" })).rejects.toThrow("accepted recurring service terms");
+    for (const decision of ["accepted", "declined"] as const) await expect(s.t.mutation(api.mutations.servicePriceOffers.respond, { ...s.clientAuth, offerId: old, decision })).rejects.toThrow("accepted recurring service terms");
+    expect(await s.t.query(api.queries.servicePriceOffers.forRequest, { ...s.auth, requestId: s.requestId! })).toMatchObject({ recurring: true });
+    expect(await s.t.query(api.queries.servicePriceOffers.forClientRequest, { ...s.clientAuth, requestId: s.requestId! })).toEqual({ recurring: true, offer: null });
+    expect(await snapshot()).toEqual(before);
   });
 });

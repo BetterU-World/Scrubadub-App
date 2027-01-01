@@ -136,7 +136,17 @@ export function assertLegacyJobPricing(job: Pick<Doc<"jobs">, "recurringFinancia
 export async function requestHasRecurringPricing(ctx: Pick<QueryCtx, "db">, requestId: Id<"clientRequests">) {
   const jobs = await ctx.db.query("jobs").withIndex("by_sourceClientRequestId", q => q.eq("sourceClientRequestId", requestId)).take(101);
   if (jobs.length > 100) throw new Error("Linked service pricing requires review");
-  return jobs.some(job => !!job.recurringFinancialSource);
+  if (jobs.some(job => !!job.recurringFinancialSource)) return true;
+  // Commercial occurrence jobs link through their account rather than sourceClientRequestId.
+  const request = await ctx.db.get(requestId);
+  if (!request) return false;
+  const proposals = await ctx.db.query("proposals").withIndex("by_clientRequestId", q => q.eq("clientRequestId", requestId)).take(101);
+  if (proposals.length > 100) throw new Error("Linked service pricing requires review");
+  for (const proposal of proposals) if (proposal.companyId === request.companyId && proposal.currentIssueId) {
+    const context = await ctx.db.query("recurringServiceContexts").withIndex("by_companyId_acceptedIssueId", q => q.eq("companyId", request.companyId).eq("acceptedIssueId", proposal.currentIssueId!)).unique();
+    if (context) return true;
+  }
+  return false;
 }
 export async function assertLegacyPricingSubject(ctx: Pick<QueryCtx, "db">, job: Doc<"jobs"> | null | undefined, requestId?: Id<"clientRequests">) {
   assertLegacyJobPricing(job);
