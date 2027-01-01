@@ -5586,6 +5586,7 @@
     }
   },
   "jobPricing": {
+    "recurringTerms": "El precio sigue las condiciones del servicio recurrente aceptadas. Revise los cargos acordados y cualquier corrección en la facturación recurrente.",
     "title": "Precio para el cliente",
     "states": { "pending": "Precio pendiente", "awaiting_acceptance": "Pendiente de aceptación del precio", "accepted": "Precio final aceptado", "no_charge": "Sin cargo", "legacy_unverified": "Precio anterior pendiente de revisión" },
     "sources": { "direct_quote": "Cotización directa", "accepted_proposal": "Propuesta aceptada", "post_service_quote": "Cotización posterior al servicio", "legacy_unknown": "Precio anterior" },
@@ -7037,6 +7038,63 @@
       "finalize": "Finaliza el precio y el período de cada extra.",
       "cadence": "Los extras mensuales deben tener precio mensual en los controles existentes.",
       "invalid": "Revisa el precio positivo, la zona horaria, las identidades de línea y los importes admitidos."
+    }
+  },
+  "recurringOperations": {
+    "title": "Facturación recurrente y revisión",
+    "activate": "Configurar servicio recurrente",
+    "activated": "Las condiciones aceptadas están vinculadas al horario canónico.",
+    "schedule": "Horario para crear o asociar",
+    "createSchedule": "Crear un horario nuevo con los datos siguientes",
+    "associate": "Asociar el horario existente seleccionado. Se conservan su fecha, hora y duración revisadas.",
+    "account": "Cuenta comercial existente compatible",
+    "creates": "Crea o asocia el horario revisado, conserva el contrato aceptado y registra el contexto del servicio. No crea facturas ni pagos.",
+    "ready": "Revisa las obligaciones aceptadas antes de crear borradores de facturas.",
+    "holdNext": "EN ESPERA — se requiere revisión. Conserva los cargos y el historial; corrige los datos de origen u obtén una nueva aceptación antes de reintentar.",
+    "limited": "Esta vista muestra hasta 100 registros. Usa los servicios individuales para cargos anteriores; la conciliación masiva permanece en espera.",
+    "openInvoice": "Abrir factura",
+    "action": "Acción",
+    "job": "Servicio aprobado o programado",
+    "month": "Mes calendario cerrado",
+    "invoice": "Factura existente sin pagar",
+    "acceptedProposal": "Propuesta recién aceptada",
+    "effective": "Fecha de vigencia futura",
+    "note": "Nota de revisión (solo personal)",
+    "confirm": "Revisé los registros seleccionados y las condiciones aceptadas, y confirmo esta acción.",
+    "apply": "Confirmar acción",
+    "completed": "Acción registrada. Se conservan las identidades de los cargos y sus asignaciones.",
+    "uncertain": "El resultado es incierto o requiere revisión. Reintenta la misma acción o comprueba el resultado registrado antes de revisar otra vez.",
+    "reviewAgain": "Comprobar resultado y revisar registros actuales",
+    "monthlyDocument": "Cargo mensual por separado, independiente de la cantidad de servicios.",
+    "serviceDocument": "Servicio facturable aprobado y sus cargos aceptados aplicables.",
+    "actions": {
+      "draft_service": "Crear borrador de factura del servicio",
+      "draft_month": "Crear borrador mensual por separado",
+      "retry_approval": "Recuperar obligaciones de un servicio ya aprobado",
+      "void_rebill": "Anular y reemplazar una factura sin pagar",
+      "reconcile_lifecycle": "Revisar horario y estado compatibles",
+      "amend": "Aplicar una modificación futura recién aceptada",
+      "restore_claims": "Restaurar cargos del servicio aprobado original tras revisión",
+      "rebind_job": "Aplicar condiciones a una ocurrencia movida sin realizar",
+      "hold": "Mantener la facturación EN ESPERA de revisión"
+    },
+    "claimStates": {
+      "ready": "Listo para un borrador",
+      "allocated": "Incluido en una factura",
+      "review_required": "En espera de revisión"
+    },
+    "blockers": {
+      "propertyRequired": "Selecciona una propiedad activa del cliente que coincida con la dirección aceptada y vuelve a revisar la activación.",
+      "billingTimezone": "La zona horaria aceptada difiere de la empresa. Obtén condiciones aceptadas compatibles antes de activar.",
+      "inventoryReview": "Hay más registros de los que esta revisión puede verificar. Revisa el horario específico con soporte.",
+      "accountRequired": "Selecciona o prepara una cuenta comercial real del cliente sin importe mensual ni acuerdo incompatible. No crees una cuenta ficticia.",
+      "historyReview": "El servicio activo o los trabajos históricos requieren revisión. Usa una modificación aceptada o resuelve el horario original antes de crear otro servicio; se conservan los precios anteriores."
+    },
+    "recordedLifecycle": "Cambios registrados en la cuenta comercial para revisar:",
+    "lifecycleStates": {
+      "active": "Activo",
+      "paused": "En pausa",
+      "ended": "Finalizado"
     }
   }
 }

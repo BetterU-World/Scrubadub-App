@@ -1,3 +1,4 @@
+import { assertRecurringInvoiceProvenance } from "./recurringInvoiceProvenance";
 import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
@@ -10,7 +11,7 @@ export const invoiceEmailResponse = v.object({ attemptId: v.id("transactionalDoc
 export const invoiceEmailPayloadValidator = v.object({
   recipientEmail: v.string(), clientName: v.string(), companyName: v.string(), replyTo: v.optional(v.string()),
   relationshipId: v.id("clientRelationships"), clientUserId: v.optional(v.id("clientUsers")),
-  invoice: v.object({ invoiceNumber: v.string(), title: v.string(), dueDate: v.string(), invoiceType: v.union(v.literal("job"), v.literal("commercial")),
+  invoice: v.object({ invoiceNumber: v.string(), title: v.string(), dueDate: v.string(), invoiceType: v.union(v.literal("job"), v.literal("commercial"), v.literal("recurring")),
     baseSubtotalCents: v.number(), addOnSubtotalCents: v.number(), subtotalCents: v.number(), taxCents: v.number(), totalCents: v.number(),
     addOnLineItems: v.array(v.object({ name: v.string(), quantity: v.optional(v.number()), unitLabel: v.optional(v.string()), lineTotalCents: v.number() })) }),
 });
@@ -22,6 +23,7 @@ export async function invoiceEmailPayload(ctx: Ctx, companyId: Id<"companies">, 
   const invoice = await ctx.db.get(invoiceId);
   if (!invoice || invoice.companyId !== companyId) throw new InvoiceEmailIneligible("Access denied");
   const type = assertInvoiceInvariant(invoice);
+  await assertRecurringInvoiceProvenance(ctx, invoice);
   if (invoice.status !== "issued") throw new InvoiceEmailIneligible("Only issued invoices can be sent");
   const relationship = invoice.clientRelationshipId ? await ctx.db.get(invoice.clientRelationshipId) : null;
   if (!relationship || relationship.companyId !== companyId) throw new InvoiceEmailIneligible("A linked client relationship is required");
@@ -41,7 +43,7 @@ export async function invoiceEmailPayload(ctx: Ctx, companyId: Id<"companies">, 
   }
   const totals = calculateInvoiceTotals(invoice.baseSubtotalCents ?? invoice.subtotalCents, invoiceDisplayLines(invoice), invoice.taxCents);
   if (totals.totalCents !== invoice.totalCents || totals.subtotalCents !== invoice.subtotalCents) throw new Error("Invoice totals failed integrity validation");
-  const lines = type === "job" ? invoiceDisplayLines(invoice) : publicInvoiceAddOns(invoice.addOnLineItems);
+  const lines = type !== "commercial" ? invoiceDisplayLines(invoice) : publicInvoiceAddOns(invoice.addOnLineItems);
   return { recipientEmail: email, clientName: invoice.billToSnapshot?.displayName ?? relationship.displayName,
     companyName: company.companyDisplayName ?? company.name ?? "Your Cleaning Company", replyTo,
     relationshipId: relationship._id, clientUserId: client?._id,

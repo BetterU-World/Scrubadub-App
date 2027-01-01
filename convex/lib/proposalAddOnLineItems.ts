@@ -1,3 +1,4 @@
+import { prepareRecurringContract } from "./recurringFinancialContract";
 import { assertRecurringReleaseClosed } from "./recurringAdmission";
 import { assertSupportedProposalLifecycle } from "./proposalLifecycle";
 import { v } from "convex/values";
@@ -133,6 +134,7 @@ export function calculateProposalTotals(proposal: { monthlyPriceCents?: number; 
 }
 
 export function assertProposalReadyForDelivery(proposal: any) {
+  if (proposal.billingIntention && !prepareRecurringContract(proposal).contract) throw Error("Complete recurring billing terms before issuance");
   assertRecurringReleaseClosed(proposal);
   if (proposal.sourceKind !== undefined || proposal.status !== undefined) assertSupportedProposalLifecycle(proposal);
   const totals = calculateProposalTotals(proposal);

@@ -2352,7 +2352,8 @@ export default defineSchema({
   })
     .index("by_company", ["companyId"])
     .index("by_commercialAccount", ["commercialAccountId"])
-    .index("by_property", ["propertyId"]),
+    .index("by_property", ["propertyId"])
+    .index("by_companyId_propertyId", ["companyId", "propertyId"]),
 
   servicePriceOffers: defineTable({
     companyId: v.id("companies"),
@@ -2375,6 +2376,7 @@ export default defineSchema({
     .index("by_company", ["companyId"]),
 
   invoices: defineTable({
+    recurringAdmissionVersion: v.optional(v.literal(1)),
     recurringSource: v.optional(recurringInvoiceSource),
     guestDeliveryId: v.optional(v.id("transactionalDocumentDeliveryAttempts")),
     guestRevision: v.optional(v.number()),
@@ -2467,7 +2469,7 @@ export default defineSchema({
     guestAccessRevision: v.optional(v.number()),
     guestRecipientRevision: v.optional(v.number()),
     expirationRequested: v.optional(v.boolean()),
-    companyId: v.id("companies"), invoiceId: v.id("invoices"), invoiceType: v.union(v.literal("commercial"), v.literal("job")),
+    companyId: v.id("companies"), invoiceId: v.id("invoices"), invoiceType: v.union(v.literal("commercial"), v.literal("job"), v.literal("recurring")),
     clientRelationshipId: v.id("clientRelationships"), amountCents: v.number(), currency: v.literal("usd"),
     chargeModel: v.optional(v.union(v.literal("destination"), v.literal("direct"))),
     connectedStripeAccountId: v.optional(v.string()),

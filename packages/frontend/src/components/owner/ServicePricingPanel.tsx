@@ -13,12 +13,12 @@ export function requestedOfferLines(lines: RequestedLine[]): OfferLine[] {
   return lines.map((line) => ({ name: line.name, amount: line.pricingMethod === "starting_at" ? "" : ((line.priceCents * (line.quantity ?? 1)) / 100).toFixed(2), quantity: line.quantity, unitLabel: line.unitLabel, needsFinalPrice: line.pricingMethod === "starting_at" }));
 }
 
-export function ServicePricingPanel({ requestId, jobId, propertyId, commercial = false }: { propertyId?: string; requestId?: string; jobId?: string; commercial?: boolean }) {
+export function ServicePricingPanel({ requestId, jobId, propertyId, recurring, commercial = false }: { propertyId?: string; requestId?: string; jobId?: string; recurring?: boolean; commercial?: boolean }) {
   const { t } = useTranslation();
   const { user, sessionToken } = useAuth();
   const allowed = user?.role === "owner" || (user?.role === "manager" && (user.canManageSalesAndCommercial || user.canViewFinancials));
   const requestData = useQuery((api as any).queries.servicePriceOffers.forRequest, allowed && requestId ? { userId: user?._id, sessionToken, requestId } : "skip");
-  const jobData = useQuery((api as any).queries.servicePriceOffers.forJob, allowed && jobId ? { userId: user?._id, sessionToken, jobId } : "skip");
+  const jobData = useQuery((api as any).queries.servicePriceOffers.forJob, allowed && jobId && !recurring ? { userId: user?._id, sessionToken, jobId } : "skip");
   const issue = useMutation((api as any).mutations.servicePriceOffers.issue);
   const recordOutside = useMutation((api as any).mutations.servicePriceOffers.recordOutsideAcceptance);
   const markNoCharge = useMutation((api as any).mutations.servicePriceOffers.markNoCharge);
@@ -37,6 +37,7 @@ export function ServicePricingPanel({ requestId, jobId, propertyId, commercial =
     setAddOns(requestedOfferLines(data.requestedAddOns ?? []));
   }, [requestedKey]);
   if (!allowed || commercial) return null;
+  if (recurring || data?.recurring) return <section className="card space-y-2" aria-label={t("jobPricing.title")}><h2 className="font-semibold">{t("jobPricing.title")}</h2><p>{t("jobPricing.recurringTerms")}</p></section>;
   if (!data) return null;
   const offer = data.offer;
   const status = jobId ? jobData?.status : offer?.status === "accepted" ? "accepted" : offer?.status === "issued" ? "awaiting_acceptance" : "pending";

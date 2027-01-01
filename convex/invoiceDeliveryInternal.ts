@@ -1,3 +1,4 @@
+import { assertRecurringInvoiceProvenance } from "./lib/recurringInvoiceProvenance";
 import { accessExpiry, authorizeDelivery, guestEnabled, guestInvoice, guestProjection, matchesDelivery, normalizeRecipient } from "./lib/guestInvoice";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { v } from "convex/values";
@@ -28,6 +29,7 @@ export const getForClientPayment = internalQuery({
     const invoice: any = await ctx.db.get(args.invoiceId);
     if (!invoice || invoice.status !== "issued") throw new Error("Invoice is not payable");
     assertInvoiceInvariant(invoice);
+    await assertRecurringInvoiceProvenance(ctx, invoice);
     const relationship: any = invoice.clientRelationshipId ? await ctx.db.get(invoice.clientRelationshipId) : null;
     if (!relationship || relationship.status !== "active" || relationship.clientUserId !== args.clientUserId || relationship.companyId !== invoice.companyId) throw new Error("Access denied");
     const company: any = await ctx.db.get(invoice.companyId);

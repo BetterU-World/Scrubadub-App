@@ -1,3 +1,4 @@
+import { assertRecurringInvoiceProvenance } from "./lib/recurringInvoiceProvenance";
 import { internal } from "./_generated/api";
 import type { MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
@@ -15,6 +16,7 @@ async function payable(ctx: any, invoiceId: any, clientUserId: any, proofHash?: 
   const invoice = await ctx.db.get(invoiceId);
   if (!invoice || invoice.status !== "issued") throw new Error("Invoice is not payable");
   const type = assertInvoiceInvariant(invoice);
+  await assertRecurringInvoiceProvenance(ctx, invoice);
   const relationship = invoice.clientRelationshipId ? await ctx.db.get(invoice.clientRelationshipId) : null;
   if (!relationship || relationship.status !== "active" || relationship.companyId !== invoice.companyId) throw new Error("Access denied");
   if (proofHash) {

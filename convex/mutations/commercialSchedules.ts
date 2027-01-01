@@ -1,3 +1,5 @@
+import type { MutationCtx } from "../_generated/server";
+import type { Infer } from "convex/values";
 import { bindRecurringJob, reviewRecurringScheduleChange, syncRecurringScheduleStatus } from "../lib/recurringFinancial";
 import { captureJobRequirements, prepareJobRequirements } from "../lib/executionRequirements";
 import { reliabilityEnforced } from "../lib/subscriptionEligibility";
@@ -268,15 +270,14 @@ function durationFromTimes(startTime: string | undefined, dueTime: string | unde
   return due > start ? due - start : 60;
 }
 
-export const create = mutation({
-  args: {
+const createCommercialScheduleForSessionArgs = {
     userId: v.id("users"),
     sessionToken: v.string(),
     commercialAccountId: v.id("commercialAccounts"),
     addOnSelections: addOnSelectionsValidator,
     ...scheduleFields,
-  },
-  handler: async (ctx, args) => {
+  };
+export async function createCommercialScheduleForSession(ctx: MutationCtx, args: Infer<ReturnType<typeof v.object<typeof createCommercialScheduleForSessionArgs>>>) {
     const user = await requireCompanyUser(ctx, args.sessionToken, args.userId);
     await requireSubscriptionOperation(ctx, user.companyId, "operational_configuration");
     const account = await ctx.db.get(args.commercialAccountId);
@@ -294,8 +295,8 @@ export const create = mutation({
       createdAt: now,
       updatedAt: now,
     });
-  },
-});
+}
+export const create = mutation({ args: createCommercialScheduleForSessionArgs, returns: v.id("commercialSchedules"), handler: createCommercialScheduleForSession });
 
 export const update = mutation({
   args: {

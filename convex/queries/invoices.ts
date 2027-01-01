@@ -1,3 +1,4 @@
+import { assertRecurringInvoiceProvenance } from "../lib/recurringInvoiceProvenance";
 import { query } from "../_generated/server";
 import { v } from "convex/values";
 import { requireOwnerManagerSession } from "../lib/sessionAuth";
@@ -12,6 +13,7 @@ import { invoiceEmailSummary } from "../lib/invoiceEmailDelivery";
 
 async function decorateInvoice(ctx: any, invoice: any, diagnostics?: boolean) {
   const type = assertInvoiceInvariant(invoice);
+  await assertRecurringInvoiceProvenance(ctx, invoice);
   const displayLines = invoiceDisplayLines(invoice);
   const computedTotals = calculateInvoiceTotals(invoice.baseSubtotalCents ?? invoice.subtotalCents, displayLines, invoice.taxCents);
   const account = invoice.commercialAccountId ? await ctx.db.get(invoice.commercialAccountId) : null;
