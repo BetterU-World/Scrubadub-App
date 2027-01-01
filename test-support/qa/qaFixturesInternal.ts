@@ -1,6 +1,6 @@
 import { v } from "convex/values";
-import { internalMutation, internalQuery } from "./_generated/server";
-import { assertQaFixtureEnvironment, QA_COMPANY_NAME, QA_FIXTURE_KEY, QA_PERSONAS } from "./lib/qaFixture";
+import { internalMutation, internalQuery } from "../../convex/_generated/server";
+import { assertQaFixtureEnvironment, QA_COMPANY_NAME, QA_FIXTURE_KEY, QA_PERSONAS } from "./qaFixture";
 
 const hashesValidator = v.object({ owner: v.string(), manager: v.string(), worker: v.string(), worker2: v.string(), client: v.string(), proposalTokenHash: v.string() });
 const fail = (message: string): never => { throw new Error(`QA fixture refused: ${message}`); };
@@ -222,3 +222,4 @@ export const reset = internalMutation({ args: {}, handler: async (ctx) => {
   await ctx.db.delete(companyId); deletedRecords++;
   return { deleted: true, fixtureKey: QA_FIXTURE_KEY, companyId, deletedRecords };
 } });
+

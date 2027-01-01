@@ -2,6 +2,7 @@
   "trailingSlash": false,
   "git": {
     "deploymentEnabled": {
+      "codex/sales-recurring-release": false,
       "codex/sales-phase04c": false,
       "codex/sales-phase04b": false,
       "codex/sales-phase04a": false,

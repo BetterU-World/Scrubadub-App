@@ -10,9 +10,17 @@ import { allocateRecurringInvoice, appendRecurringVersion, approveRecurringOblig
   claimMonthlyObligations, commitRecurringActivation, flagRecurringCorrection, planRecurringActivation, transitionRecurringContext,
   voidRecurringInvoice } from "../recurringFinancial";
 import { assertInvoiceInvariant } from "../invoiceModel";
+const release = vi.hoisted(() => ({ approved: true }));
+vi.mock("../recurringAdmission", async () => {
+  const actual = await vi.importActual<typeof import("../recurringAdmission")>("../recurringAdmission");
+  return { recurringReleaseApproved: () => release.approved && actual.recurringReleaseApproved(),
+    assertRecurringAdmission: () => { if (!release.approved) throw Error("Recurring invoice admission is closed pending integrated approval"); actual.assertRecurringAdmission(); },
+    assertRecurringReleaseClosed: (v: any) => { if ((v.billingIntention || v.recurringQuote || v.financialContract) && !release.approved) throw Error("Recurring admission is closed"); actual.assertRecurringReleaseClosed(v); } };
+});
 const modules = import.meta.glob("../../**/*.ts");
 const now = Date.parse("2099-01-01T12:00:00Z");
 beforeEach(() => {
+  release.approved = true;
   vi.useFakeTimers(); vi.setSystemTime(now);
   vi.stubEnv("TOKEN_PEPPER", "recurring-tests");
   vi.stubEnv("APP_URL", "https://example.test");
@@ -195,6 +203,7 @@ describe("recurring financial contract and obligation mechanics (isolated; relea
     await expect(s.t.run(ctx => planRecurringActivation(ctx, s.input))).rejects.toThrow("permission");
   });
   it("rejects new recurring issuance and direct activation/invoice calls server-side", async () => {
+    release.approved = false; // Compatible source rollback still closes new writers.
     const s = await setup(); const auth = { userId: s.userId, sessionToken: "session", proposalId: s.proposalId };
     const p = await s.t.query(api.proposalActivation.plan, auth); expect(p?.basis).toBe("per_service"); expect(p?.actions.every(a => !!a.result || !a.allowed)).toBe(true);
     const financial = await s.t.query(api.recurringFinancialOperations.workspace, { userId: s.userId, sessionToken: "session", contextId: s.contextId });

@@ -6,10 +6,13 @@ import { hashTokenForLookup } from "../tokenHash";
 import { invoiceEmailPayload } from "../invoiceEmailDelivery";
 import { assertRecurringInvoiceProvenance } from "../recurringInvoiceProvenance";
 const release = vi.hoisted(() => ({ approved: true }));
-// Simulate the later source-approved release in isolated tests only; no deploy/env/fixture endpoint exists.
-vi.mock("../recurringAdmission", () => ({ recurringReleaseApproved: () => release.approved,
-  assertRecurringAdmission: () => { if (!release.approved) throw Error("Recurring invoice admission is closed pending integrated approval"); },
-  assertRecurringReleaseClosed: (v: any) => { if ((v.billingIntention || v.recurringQuote || v.financialContract) && !release.approved) throw Error("Recurring admission is closed"); } }));
+// Positive journeys use the actual release decision. Only rollback closure is simulated.
+vi.mock("../recurringAdmission", async () => {
+  const actual = await vi.importActual<typeof import("../recurringAdmission")>("../recurringAdmission");
+  return { recurringReleaseApproved: () => release.approved && actual.recurringReleaseApproved(),
+    assertRecurringAdmission: () => { if (!release.approved) throw Error("Recurring invoice admission is closed pending integrated approval"); actual.assertRecurringAdmission(); },
+    assertRecurringReleaseClosed: (v: any) => { if ((v.billingIntention || v.recurringQuote || v.financialContract) && !release.approved) throw Error("Recurring admission is closed"); actual.assertRecurringReleaseClosed(v); } };
+});
 const modules = import.meta.glob("../../**/*.ts"), now = Date.parse("2099-01-01T12:00:00Z");
 beforeEach(() => {
   release.approved = true; vi.useFakeTimers({ now });
