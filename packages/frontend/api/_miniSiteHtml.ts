@@ -85,11 +85,13 @@ export function renderMiniSiteHtml(template: string, site: MiniSiteFacts & {
     if (id === "services" && site.services.length) {
       body = `<ul>${site.services.map((service, index) => {
         const detail = presentation?.serviceDetails?.find((item) => item.index === index);
-        if (!detail) return `<li>${escapeHtml(service)}</li>`;
+        const serviceId = site.requestServiceIds?.[index];
+        const requestLink = serviceId && site.publicRequestToken ? `<a href="/r/${escapeHtml(site.publicRequestToken)}?service=${escapeHtml(encodeURIComponent(service))}&amp;serviceId=${escapeHtml(encodeURIComponent(serviceId))}">Request service</a>` : "";
+        if (!detail) return `<li>${escapeHtml(service)}${requestLink}</li>`;
         const description = detail.description ? `<p>${escapeHtml(detail.description)}</p>` : "";
         const included = detail.included ? `<h4>What's included</h4><p>${escapeHtml(detail.included)}</p>` : "";
         const excluded = detail.excluded ? `<h4>What's not included</h4><p>${escapeHtml(detail.excluded)}</p>` : "";
-        return `<li><h3>${escapeHtml(service)}</h3>${description}${included}${excluded}</li>`;
+        return `<li><h3>${escapeHtml(service)}</h3>${description}${included}${excluded}${requestLink}</li>`;
       }).join("")}</ul>`;
     }
     if ((id === "faq" || id === "policies") && entries?.length) {

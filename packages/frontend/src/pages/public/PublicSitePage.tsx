@@ -128,6 +128,7 @@ interface SiteData {
   managedLogo?: boolean;
   heroImageUrl?: string | null;
   services: string[];
+  requestServiceIds?: (string | null)[];
   publicEmail?: string | null;
   publicPhone?: string | null;
   metaDescription?: string | null;
@@ -357,7 +358,7 @@ export function MiniSiteContent({
           case "resources":
             return <ResourceCards key={section.id} heading={heading} entries={site.resources ?? []} isDark={isDark} preview={preview} />;
           case "services":
-            return site.services.length ? <ServicesSection key={section.id} heading={heading} services={site.services} details={presentation?.serviceDetails} requestHref={requestHref} isDark={isDark} designed={designed} /> : null;
+            return site.services.length ? <ServicesSection key={section.id} heading={heading} services={site.services} serviceIds={site.requestServiceIds} details={presentation?.serviceDetails} requestHref={requestHref} isDark={isDark} designed={designed} /> : null;
           case "addOns":
             return <AddOnsSection key={section.id} heading={heading} addOns={addOns} isDark={isDark} locale={i18n.resolvedLanguage ?? i18n.language} t={t} requestHref={requestHref} />;
           case "serviceArea":
@@ -625,6 +626,7 @@ const SERVICE_ICONS = [Sparkles, Home, Truck, Building2, HardHat, ClipboardCheck
 function ServicesSection({
   heading,
   services,
+  serviceIds,
   details,
   requestHref,
   isDark,
@@ -632,6 +634,7 @@ function ServicesSection({
 }: {
   heading: string;
   services: string[];
+  serviceIds?: (string | null)[];
   details?: PublicMiniSitePresentation["serviceDetails"];
   designed: boolean;
   requestHref: string | null;
@@ -700,7 +703,7 @@ function ServicesSection({
               )}
               {requestHref && (
                 <SiteLink
-                  href={`${requestHref}?service=${encodeURIComponent(card.name)}`}
+                  href={`${requestHref}?service=${encodeURIComponent(card.name)}${serviceIds?.[card.index] ? `&serviceId=${encodeURIComponent(serviceIds[card.index]!)}` : ""}`}
                   className={`inline-flex items-center gap-1 text-sm font-medium text-primary-500 ${designed ? "hover:underline underline-offset-4" : "hover:text-primary-400"}`}
                 >
                   {t("sitePresentation.serviceQuote")} <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

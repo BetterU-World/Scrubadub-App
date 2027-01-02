@@ -6,6 +6,9 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useParams } from "wouter";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../../../../convex/_generated/api";
+import type { FunctionArgs } from "convex/server";
+import { ConvexError } from "convex/values";
+import { companyLocalDate } from "../../../../../convex/lib/publicRequestSubmission";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { toFriendlyMessage } from "@/lib/friendlyError";
 import { useTranslation } from "react-i18next";
@@ -45,15 +48,20 @@ function validationMessageKey(field: HTMLInputElement) {
 }
 
 export function PublicRequestPage() {
+  const params = useParams<{ token: string }>();
+  return <PublicRequestForm key={params.token} token={params.token ?? ""} />;
+}
+
+function PublicRequestForm({ token }: { token: string }) {
   const { refreshKey } = usePublicRefresh();
   const { t, i18n } = useTranslation();
-  const params = useParams<{ token: string }>();
-  const token = params.token ?? "";
 
-  const company = useQuery(
+  const companyQuery = useQuery(
     api.queries.clientRequests.getCompanyByRequestToken,
     token ? { token, refreshKey } : "skip"
   );
+  const [recoveryCompany, setRecoveryCompany] = useState<typeof companyQuery>();
+  const company = companyQuery ?? recoveryCompany ?? companyQuery;
   const availableAddOns = useQuery(
     (api as any).queries.companyAddOns.listPublic,
     token ? { publicRequestToken: token, refreshKey } : "skip"
@@ -68,6 +76,12 @@ export function PublicRequestPage() {
     const sp = new URLSearchParams(window.location.search);
     return sp.get("service") ?? "";
   });
+  const [serviceIdParam] = useState(() => new URLSearchParams(window.location.search).get("serviceId") ?? "");
+  const [configuredChoice, setConfiguredChoice] = useState<string | null>(null);
+  const configured = company?.configuredServices;
+  const matchingNames = configured?.filter(item => item.name.toLocaleLowerCase() === serviceFromParam.toLocaleLowerCase()) ?? [];
+  const defaultChoice = serviceIdParam ? configured?.find(item => item.id === serviceIdParam)?.id ?? "" : matchingNames.length === 1 ? matchingNames[0].id : "";
+  const activeChoice = configuredChoice ?? defaultChoice;
 
   // Form state
   const [name, setName] = useState("");
@@ -99,6 +113,10 @@ export function PublicRequestPage() {
   const [loading, setLoading] = useState(false);
   const [errorKey, setErrorKey] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  type Submission = FunctionArgs<typeof api.mutations.clientRequests.createClientRequestByToken>;
+  const submissionRef = useRef<Submission | null>(null);
+  const sendingRef = useRef(false);
+  const [recovering, setRecovering] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     for (const field of formRef.current?.querySelectorAll("input") ?? []) {
@@ -177,21 +195,31 @@ export function PublicRequestPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (sendingRef.current) return;
     setErrorKey("");
-    if (staleSelectionIds.length) {
+    if (!submissionRef.current && configured !== undefined && activeChoice && activeChoice !== "__custom" && !configured.some(item => item.id === activeChoice)) {
+      setErrorKey("publicQuote.serviceHint"); return;
+    }
+    if (!submissionRef.current && staleSelectionIds.length) {
       setErrorKey("publicSite.addOns.reviewChanged");
       return;
     }
+    sendingRef.current = true;
     setLoading(true);
     try {
       // Resolve the final service value
-      const finalService =
+      const finalService = configured !== undefined
+        ? configuredChoice === "__custom" || serviceIdParam && !configured.some(item => item.id === activeChoice)
+          ? undefined
+          : (configured.find(item => item.id === activeChoice)?.name ?? serviceFromParam) || undefined
+        :
         selectedService === "Other"
           ? serviceFromParam || undefined
           : selectedService || undefined;
 
-      await createRequest({
+      submissionRef.current ??= {
         token,
+        submissionKey: crypto.randomUUID(),
         requesterName: name.trim(),
         requesterEmail: email.trim().toLowerCase(),
         requesterPhone: phone.trim() || undefined,
@@ -203,13 +231,26 @@ export function PublicRequestPage() {
         timeWindow: timeWindow || undefined,
         notes: notes.trim() || undefined,
         requestedService: finalService,
+        requestedServiceId: configured?.some(item => item.id === activeChoice) ? activeChoice : undefined,
         requestedAddOns: Object.entries(selectedAddOns).map(([companyAddOnId, selection]) => ({ companyAddOnId, ...selection })) as any,
         clientNotes: specialInstructions.trim() || undefined,
-      });
+      };
+      setRecoveryCompany(company);
+      setRecovering(true);
+      await createRequest(submissionRef.current);
       setSubmitted(true);
     } catch (err) {
-      setErrorKey(toFriendlyMessage(err, "publicQuote.submissionError", (key) => key));
+      const data = err instanceof ConvexError ? err.data : undefined;
+      if (data && typeof data === "object" && "code" in data && data.code === "PUBLIC_REQUEST_REJECTED") {
+        submissionRef.current = null; setRecovering(false); setRecoveryCompany(undefined);
+        const reason = "reason" in data ? data.reason : "";
+        setErrorKey(reason === "rate_limited" ? "errors.rateLimited" : reason === "service_unavailable" ? "publicQuote.serviceHint"
+          : reason === "add_on_changed" ? "publicSite.addOns.reviewChanged" : reason === "invalid_schedule" ? "publicQuote.invalidDate" : "publicQuote.submissionError");
+      } else {
+        setErrorKey(toFriendlyMessage(err, "publicQuote.submissionError", (key) => key));
+      }
     } finally {
+      sendingRef.current = false;
       setLoading(false);
     }
   };
@@ -236,6 +277,8 @@ export function PublicRequestPage() {
         }}
         className="card space-y-5"
       >
+        {recovering && !loading && <div role="status" className="rounded-lg border border-amber-300 p-3 text-sm">{t("publicQuote.retryOriginal")}</div>}
+        <fieldset disabled={loading || recovering} className="min-w-0 space-y-5">
         {/* Contact info */}
         <fieldset className="space-y-4">
           <legend className="text-sm font-semibold text-gray-900">
@@ -292,11 +335,17 @@ export function PublicRequestPage() {
           <legend className="text-sm font-semibold text-gray-900">{t("publicQuote.service")}</legend>
           <div>
             <label htmlFor="quote-servicePrompt" className="block text-sm font-medium text-gray-700 mb-1">{t("publicQuote.servicePrompt")}</label>
-            <select id="quote-servicePrompt" className="input-field" value={selectedService} onChange={(e) => setSelectedService(e.target.value)}>
-              {SERVICE_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{t("publicQuote.services." + opt.label)}</option>)}
+            <select id="quote-servicePrompt" className="input-field" value={configured !== undefined ? activeChoice : selectedService} onChange={(e) => configured !== undefined ? setConfiguredChoice(e.target.value) : setSelectedService(e.target.value)}>
+              {configured !== undefined ? <>
+                <option value="">{t("publicQuote.services.choose")}</option>
+                {configured.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                <option value="__custom">{t("publicQuote.customRequest")}</option>
+              </> : SERVICE_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{t("publicQuote.services." + opt.label)}</option>)}
             </select>
+            {configured !== undefined && (serviceIdParam && !configured.some(item => item.id === serviceIdParam) || serviceFromParam && matchingNames.length !== 1 && !serviceIdParam) && <p role="status" className="mt-2 text-sm text-gray-600">{t("publicQuote.serviceHint")}</p>}
+            {configured?.find(item => item.id === activeChoice)?.description && <p className="mt-2 text-sm text-gray-600">{configured.find(item => item.id === activeChoice)!.description}</p>}
           </div>
-          {serviceFromParam && selectedService === "Other" && (
+          {serviceFromParam && (configured !== undefined ? !configured.some(item => item.id === activeChoice) : selectedService === "Other") && (
             <div className="p-3 bg-primary-50 border border-primary-200 rounded-lg text-sm text-primary-800">{t("publicQuote.requested")} <strong>{serviceFromParam}</strong></div>
           )}
         </fieldset>
@@ -404,7 +453,7 @@ export function PublicRequestPage() {
               value={requestedDate}
               onChange={(e) => setRequestedDate(e.target.value)}
               required
-              min={new Date().toISOString().split("T")[0]}
+              min={companyLocalDate(company.timezone || "UTC")}
             />
           </div>
 
@@ -461,6 +510,7 @@ export function PublicRequestPage() {
           />
         </div>
 
+        </fieldset>
         {/* Submit */}
         <div className="pt-2">
           <button
@@ -472,6 +522,9 @@ export function PublicRequestPage() {
             {t(loading ? "publicQuote.submitting" : "publicQuote.submit")}
           </button>
         </div>
+        {recovering && !loading && <button type="button" className="btn-secondary w-full" onClick={() => {
+          if (window.confirm(t("publicQuote.startAgainWarning"))) { submissionRef.current = null; setRecoveryCompany(undefined); setRecovering(false); setErrorKey(""); }
+        }}>{t("publicQuote.editAfterFailure")}</button>}
       </form>
     </Shell>
   );

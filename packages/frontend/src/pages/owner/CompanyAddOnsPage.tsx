@@ -148,6 +148,7 @@ export function CompanyAddOnsPage() {
   if (user.role !== "owner" && !user.canManageBusinessConfiguration) return <p className="card text-red-700">{t("addOns.noPermission")}</p>;
   return <div>
     <PageHeader title={t("addOns.title")} description={t("addOns.description")} back={{ href: user.role === "owner" ? "/owner/settings" : "/", label: t("addOns.back") }} />
+    <a className="btn-secondary mb-4 inline-flex" href="/owner/settings/services">{t("companyServices.title")}</a>
     {sessionToken && <div className="mb-5"><SmartPricingProfiles auth={{ userId: user._id, sessionToken }} /></div>}
     <div className="mb-5 flex flex-wrap gap-2">
       <button className="btn-primary flex items-center gap-2" onClick={() => openEditor({ kind: "create" })}><Plus className="h-4 w-4" />{t("addOns.create")}</button>

@@ -1,4 +1,5 @@
 import { feedbackSource, feedbackCompany } from "../lib/feedbackModel";
+import { configuredServicesEnabled, publicRequestServices, serviceCategory, serviceIcon } from "../lib/companyServices";
 import { publicBrandingUrl } from "../lib/micrositeMedia";
 import { restrictedOperations } from "../lib/subscriptionOperations";
 import { query } from "../_generated/server";
@@ -27,7 +28,8 @@ const PIPELINE_LINKED_RECORD_CAP = 5_000;
  */
 export const getCompanyByRequestToken = query({
   args: { token: v.string(), refreshKey: v.optional(v.number()) },
-  returns: v.union(v.null(), v.object({ companyName: v.string(), appearance: v.optional(miniSiteAppearanceValidator) })),
+  returns: v.union(v.null(), v.object({ companyName: v.string(), appearance: v.optional(miniSiteAppearanceValidator),
+    timezone: v.optional(v.string()), configuredServices: v.optional(v.array(v.object({ id: v.string(), name: v.string(), description: v.optional(v.string()), category: serviceCategory, icon: serviceIcon }))) })),
   handler: async (ctx, args) => {
     const company = await ctx.db
       .query("companies")
@@ -42,6 +44,8 @@ export const getCompanyByRequestToken = query({
       .withIndex("by_companyId", q => q.eq("companyId", company._id)).first();
     return {
       companyName: company.name,
+      timezone: company.timezone || "UTC",
+      ...(configuredServicesEnabled(company._id) ? { configuredServices: publicRequestServices(site) } : {}),
       ...(site?.appearance && isMiniSitePublished(site) ? { appearance: site.appearance } : {}),
     };
   },

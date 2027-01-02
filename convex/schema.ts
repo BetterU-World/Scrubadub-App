@@ -1,3 +1,4 @@
+import { companyService, serviceSnapshot } from "./lib/companyServices";
 import { recurringProposalQuote } from "./lib/proposalWorkspaceModel";
 import { billingIntention } from "./lib/recurringFinancialContract";
 import { recurringFinancialTables, recurringJobSource, recurringInvoiceSource } from "./lib/recurringFinancialModel";
@@ -1558,6 +1559,8 @@ export default defineSchema({
   // Owner Mini Sites (v1)
 
   companySites: defineTable({
+    serviceDefinitions: v.optional(v.array(companyService)),
+    serviceRevision: v.optional(v.number()),
     appearance: v.optional(miniSiteAppearanceValidator),
     companyId: v.id("companies"),
     slug: v.string(),
@@ -2498,6 +2501,9 @@ export default defineSchema({
   }).index("by_stripeCheckoutSessionId", ["stripeCheckoutSessionId"]).index("by_invoiceIdCandidate", ["invoiceIdCandidate"]),
 
   clientRequests: defineTable({
+    requestedServiceSnapshot: v.optional(serviceSnapshot),
+    publicSubmissionKey: v.optional(v.string()),
+    publicSubmissionIdentity: v.optional(v.string()),
     companyId: v.id("companies"),
     clientRelationshipId: v.optional(v.id("clientRelationships")),
     currentPriceOfferId: v.optional(v.id("servicePriceOffers")),
@@ -2613,6 +2619,7 @@ export default defineSchema({
       "clientRelationshipId",
       "createdAt",
     ])
+    .index("by_companyId_publicSubmissionKey", ["companyId", "publicSubmissionKey"])
     .index("by_originClientUserId_idempotencyKey", [
       "originClientUserId",
       "idempotencyKey",

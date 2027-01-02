@@ -27,7 +27,7 @@ import { DEFAULT_SITE_ACCENT, normalizeSiteAccent, type MiniSiteAppearance } fro
 import { MiniSiteAppearanceFields } from "./MiniSiteAppearanceFields";
 import { useMicrositeImages } from "./useMicrositeImages";
 
-type ServiceDraft = Pick<NonNullable<MiniSitePresentation["serviceDetails"]>[number], "name" | "description" | "included" | "excluded">;
+type ServiceDraft = Pick<NonNullable<MiniSitePresentation["serviceDetails"]>[number], "name" | "description" | "included" | "excluded"> & { id?: string };
 type PresentationDraft = Omit<MiniSitePresentation, "serviceDetails">;
 
 export function SiteSetupPage() {
@@ -54,6 +54,7 @@ export function SiteSetupPage() {
   const [logoUrl, setLogoUrl] = useState("");
   const [heroImageUrl, setHeroImageUrl] = useState("");
   const [services, setServices] = useState<ServiceDraft[]>([]);
+  const [serviceRevision, setServiceRevision] = useState(0);
   const [presentation, setPresentation] = useState<PresentationDraft>({});
   const [publicEmail, setPublicEmail] = useState("");
   const [publicPhone, setPublicPhone] = useState("");
@@ -122,9 +123,10 @@ export function SiteSetupPage() {
       setLogoUrl(site.logoUrl ?? "");
       setHeroImageUrl(site.heroImageUrl ?? "");
       const { serviceDetails, ...savedPresentation } = site.presentation ?? {};
+      setServiceRevision(site.serviceRevision ?? 0);
       setServices((site.services ?? []).map((name, index) => {
         const details = serviceDetails?.find((item) => item.index === index && item.name === name);
-        return { name, description: details?.description, included: details?.included, excluded: details?.excluded };
+        return { id: site.serviceDefinitions?.filter(item => !item.archived)[index]?.id, name, description: details?.description, included: details?.included, excluded: details?.excluded };
       }));
       setPresentation(savedPresentation);
       setTestimonialSelection(site.testimonialSelection);
@@ -144,7 +146,7 @@ export function SiteSetupPage() {
   const serviceNames = configuredServices.map(({ name }) => name);
   const currentPresentation = {
     ...presentation,
-    serviceDetails: configuredServices.map((service, index) => ({ ...service, index }))
+    serviceDetails: configuredServices.map(({ id: _id, ...service }, index) => ({ ...service, index }))
       .filter(({ description, included, excluded }) => description?.trim() || included?.trim() || excluded?.trim()),
   };
 
@@ -177,6 +179,8 @@ export function SiteSetupPage() {
         logoUrl: logoUrl.trim() || undefined,
         heroImageUrl: heroImageUrl.trim() || undefined,
         services: serviceNames,
+        serviceIds: configuredServices.map(service => service.id ?? null),
+        expectedServiceRevision: serviceRevision,
         publicEmail: publicEmail.trim() || undefined,
         publicPhone: publicPhone.trim() || undefined,
         metaDescription: metaDescription.trim() || undefined,

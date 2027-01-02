@@ -2449,6 +2449,11 @@
     "invalidLink": "Este enlace de solicitud ya no está disponible."
   },
   "publicQuote": {
+    "customRequest": "Otro / cuéntanos qué necesitas",
+    "serviceHint": "Elige un servicio disponible o describe tu solicitud en las notas.",
+    "retryOriginal": "No se pudo confirmar el resultado. Reintenta para recuperar la solicitud original sin duplicarla.",
+    "editAfterFailure": "Editar respuestas y comenzar de nuevo",
+    "startAgainWarning": "Es posible que la empresa ya haya recibido esta solicitud. Consulta con ella antes de comenzar de nuevo. ¿Iniciar un nuevo envío?",
     "title": "Solicita un servicio de limpieza",
     "loading": "Cargando el formulario de solicitud…",
     "expired": "Este enlace ha caducado",
@@ -2478,7 +2483,7 @@
     "notes": "Notas",
     "notesPlaceholder": "¿Hay algo más que debamos saber?",
     "instructions": "Instrucciones especiales",
-    "instructionsPlaceholder": "p. ej., el código de la puerta es 1234. Usa la entrada lateral…",
+    "instructionsPlaceholder": "Ej.: Presta especial atención a la cocina. No incluyas códigos de acceso, datos de pago ni otra información sensible.",
     "submit": "Enviar solicitud",
     "submitting": "Enviando solicitud…",
     "required": "Completa este campo.",
@@ -7095,6 +7100,43 @@
       "active": "Activo",
       "paused": "En pausa",
       "ended": "Finalizado"
+    }
+  },
+  "companyServices": {
+    "title": "Servicios de la empresa",
+    "intro": "Administra los servicios que ofreces, incluidas las solicitudes desde tu sitio web. No necesitas un micrositio de SCRUB.",
+    "publicationHelp": "Los servicios habilitados para solicitudes pueden mostrarse públicamente cuando tu empresa use solicitudes configuradas. Guardar no publica tu micrositio.",
+    "name": "Nombre del servicio",
+    "category": "Categoría",
+    "icon": "Icono",
+    "requestEnabled": "Disponible para solicitudes públicas",
+    "archived": "Archivado",
+    "up": "Subir",
+    "down": "Bajar",
+    "add": "Agregar servicio",
+    "reload": "Descartar cambios y recargar",
+    "changed": "Los servicios cambiaron en otra sesión. Recarga antes de guardar.",
+    "saved": "Servicios guardados.",
+    "saveError": "No se pudo guardar. Revisa los límites o recarga si los servicios cambiaron en otra sesión.",
+    "addOns": "Administrar complementos",
+    "categories": {
+      "residential": "Residencial",
+      "deep_clean": "Limpieza profunda",
+      "str": "Alquiler vacacional",
+      "move_in_out": "Mudanza",
+      "commercial": "Comercial",
+      "carpet": "Limpieza de alfombras",
+      "organizing": "Organización",
+      "restocking": "Reposición",
+      "custom": "Personalizado"
+    },
+    "icons": {
+      "sparkles": "Destellos",
+      "home": "Casa",
+      "building": "Edificio",
+      "key": "Llave",
+      "laundry": "Lavandería",
+      "box": "Caja"
     }
   }
 }

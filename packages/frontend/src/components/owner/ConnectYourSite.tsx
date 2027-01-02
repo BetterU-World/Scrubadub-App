@@ -57,6 +57,7 @@ function ConnectYourSiteContent() {
     {error && <div role="alert" className="mt-3 text-red-700">{t("connectSite.error")} <button type="button" disabled={busy} className="underline" onClick={() => void run(retry)}>{t("connectSite.retry")}</button></div>}
     <a className="btn-secondary mt-4 inline-block" href="/feedback#connect-testimonials">{t("connectTestimonials.navigation")}</a>
     <p className="mt-4 text-sm text-gray-600">{t("connectSite.instructions")}</p>
+    <a className="btn-secondary mt-4 inline-block" href="/owner/settings/services">{t("companyServices.title")}</a>
     <p className="mt-2 text-sm text-gray-600">{t("connectSite.restriction")}</p>
   </section>;
 }

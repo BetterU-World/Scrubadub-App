@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { getFunctionName } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Route } from "wouter";
+import { ConvexError } from "convex/values";
 import i18n from "@/i18n";
 import { publicMiniSiteSections } from "../../../../../convex/lib/miniSiteSections";
 import { PublicRequestPage } from "./PublicRequestPage";
@@ -14,11 +15,12 @@ import { MiniSiteContent } from "./PublicSitePage";
 const { createRequest } = vi.hoisted(() => ({ createRequest: vi.fn() }));
 const company = { companyName: "Synthetic Cleaning" };
 const addOn = { addOnId: "windows", name: "Interior windows", pricingMethod: "per_unit", priceCents: 800, unitLabel: "window", selectionVersion: "v1" };
-let companyResult: (typeof company & { appearance?: { theme: "light" | "dark"; accent?: string } }) | null | undefined;
+let companyResult: (typeof company & { appearance?: { theme: "light" | "dark"; accent?: string }; configuredServices?: { id: string; name: string; description?: string; category: string; icon: string }[] }) | null | undefined;
+let addOnResult = [addOn];
 
 vi.mock("convex/react", () => ({
   useQuery: (ref: Parameters<typeof getFunctionName>[0]) =>
-    getFunctionName(ref) === "queries/clientRequests:getCompanyByRequestToken" ? companyResult : [addOn],
+    getFunctionName(ref) === "queries/clientRequests:getCompanyByRequestToken" ? companyResult : addOnResult,
   useMutation: () => createRequest,
 }));
 
@@ -35,6 +37,7 @@ describe("public quote localization", () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     createRequest.mockReset().mockResolvedValue(undefined);
     companyResult = company;
+    addOnResult = [addOn];
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
@@ -52,6 +55,55 @@ describe("public quote localization", () => {
     window.history.replaceState(null, "", href);
     await act(async () => root.render(createElement(Route, { path: "/r/:token", component: PublicRequestPage })));
   }
+
+  it("uses configured service IDs and keeps the legacy options for non-activated companies", async () => {
+    companyResult = { ...company, configuredServices: [{ id: "stable-id", name: "Office care", category: "commercial", icon: "building" }] };
+    await renderQuote("/r/synthetic-token?serviceId=stable-id&service=Old%20name");
+    expect(host.querySelector<HTMLSelectElement>("#quote-servicePrompt")?.value).toBe("stable-id");
+    expect(host.querySelector("#quote-servicePrompt")?.textContent).not.toContain("Deep Clean");
+    await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    expect(createRequest).toHaveBeenCalledWith(expect.objectContaining({ requestedServiceId: "stable-id", requestedService: "Office care", submissionKey: expect.any(String) }));
+  });
+
+  it.each(["en", "es"])("offers a custom fallback without inventing services (%s)", async lang => {
+    await i18n.changeLanguage(lang);
+    companyResult = { ...company, configuredServices: [] };
+    await renderQuote("/r/synthetic-token?serviceId=foreign-id");
+    const select = host.querySelector<HTMLSelectElement>("#quote-servicePrompt")!;
+    expect(select.options.length).toBe(2);
+    expect(select.value).toBe("");
+    expect(select.textContent).toContain(i18n.t("publicQuote.customRequest"));
+    expect(host.textContent).not.toMatch(/fixture|staging|debug|mock/i);
+  });
+
+  it("recovers the original payload after catalog changes and suppresses synchronous double submits", async () => {
+    companyResult = { ...company, configuredServices: [{ id: "stable-id", name: "Office care", category: "commercial", icon: "building" }] };
+    createRequest.mockRejectedValueOnce(new Error("Network interrupted"));
+    await renderQuote("/r/synthetic-token?serviceId=stable-id&addOn=windows~v1~1");
+    await act(async () => {
+      const form = host.querySelector("form")!;
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(createRequest).toHaveBeenCalledTimes(1);
+    const original = structuredClone(createRequest.mock.calls[0][0]);
+    companyResult = null; addOnResult = [];
+    await i18n.changeLanguage("es");
+    await renderQuote("/r/synthetic-token?serviceId=stable-id");
+    expect(host.textContent).toContain(i18n.t("publicQuote.retryOriginal"));
+    await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    expect(createRequest.mock.calls[1][0]).toEqual(original);
+    expect(host.textContent).toContain(i18n.t("publicQuote.received"));
+  });
+
+  it("keeps answers editable after a confirmed server rejection", async () => {
+    createRequest.mockRejectedValueOnce(new ConvexError({ code: "PUBLIC_REQUEST_REJECTED", reason: "rate_limited" }));
+    await renderQuote("/r/synthetic-token");
+    await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    expect(host.querySelector('fieldset[disabled]')).toBeNull();
+    expect(host.textContent).toContain(i18n.t("errors.rateLimited"));
+    expect(host.textContent).not.toContain(i18n.t("publicQuote.retryOriginal"));
+  });
 
   it("scopes the quote appearance to the public company and preserves legacy defaults", async () => {
     companyResult = { ...company, appearance: { theme: "light", accent: "#000000" } };
