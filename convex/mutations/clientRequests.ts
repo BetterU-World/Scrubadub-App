@@ -1,9 +1,11 @@
 import { feedbackContent, feedbackCompany } from "../lib/feedbackModel";
 import { hasPublicationConsent } from "../lib/feedbackConsent";
 import { restrictedOperations, requireSubscriptionOperation } from "../lib/subscriptionOperations";
-import { publicText, publicEmail } from "../lib/publicIntakeValidation";
+import { publicText } from "../lib/publicIntakeValidation";
+import { configuredServicesEnabled, resolveRequestedService } from "../lib/companyServices";
+import { normalizePublicSubmission, publicSubmissionIdentity, validatePublicSchedule } from "../lib/publicRequestSubmission";
 import { mutation } from "../_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import {
   requireOwnerManagerSession,
   requireOwnerOrManagerCapability,
@@ -208,6 +210,8 @@ export const createClientRequestByToken = mutation({
   returns: v.id("clientRequests"),
   args: {
     token: v.string(),
+    submissionKey: v.optional(v.string()),
+    requestedServiceId: v.optional(v.string()),
     requesterName: v.string(),
     requesterEmail: v.string(),
     requesterPhone: v.optional(v.string()),
@@ -236,89 +240,111 @@ export const createClientRequestByToken = mutation({
     clientNotes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    // Rate limit: 3 public form submissions per 10 min per token/email
-    await checkRateLimit(ctx, {
-      key: `t:${args.token}:createClientRequest`,
-      limit: 3,
-      windowMs: 600_000,
-    });
-    await checkRateLimit(ctx, {
-      key: `e:${args.requesterEmail.trim().toLowerCase()}:createClientRequest`,
-      limit: 3,
-      windowMs: 600_000,
-    });
+    try {
+      publicText(args.token, 200, true);
+      // Resolve company from token – never trust a client-supplied companyId
+      const company = await ctx.db
+        .query("companies")
+        .withIndex("by_publicRequestToken", (q) =>
+          q.eq("publicRequestToken", args.token),
+        )
+        .first();
 
-    // Resolve company from token – never trust a client-supplied companyId
-    const company = await ctx.db
-      .query("companies")
-      .withIndex("by_publicRequestToken", (q) =>
-        q.eq("publicRequestToken", args.token),
-      )
-      .first();
+      if (!company) {
+        throw new Error("Request link is temporarily unavailable. Contact the service provider.");
+      }
+      const normalized = normalizePublicSubmission(args);
+      const identity = publicSubmissionIdentity(normalized);
+      const key = args.submissionKey;
+      if (key !== undefined && !/^[A-Za-z0-9_-]{16,128}$/.test(key)) throw Error("Invalid submission key");
+      if (key) {
+        const existing = await ctx.db.query("clientRequests")
+          .withIndex("by_companyId_publicSubmissionKey", q => q.eq("companyId", company._id).eq("publicSubmissionKey", key)).unique();
+        if (existing) {
+          if (existing.publicSubmissionIdentity !== identity) throw new ConvexError({ code: "PUBLIC_REQUEST_CONFLICT", reason: "Submission key conflicts with a different request" });
+          // Recovery is read-only and bounded: do not revalidate today's catalog/date or consume new-submission limits.
+          return existing._id;
+        }
+      }
+      if (await restrictedOperations(ctx, company._id)) throw Error("Request link is temporarily unavailable. Contact the service provider.");
+      await checkRateLimit(ctx, { key: `t:${company._id}:createClientRequest`, limit: 60, windowMs: 600_000 });
+      await checkRateLimit(ctx, { key: `e:${normalized.requesterEmail}:createClientRequest`, limit: 3, windowMs: 600_000 });
+      validatePublicSchedule(normalized, company.timezone || "UTC");
+      const enabled = configuredServicesEnabled(company._id);
+      const site = enabled ? await ctx.db.query("companySites").withIndex("by_companyId", q => q.eq("companyId", company._id)).unique() : null;
+      if (normalized.requestedServiceId && !enabled) throw Error("Selected service is unavailable");
+      const service = enabled ? resolveRequestedService(site, normalized.requestedServiceId, normalized.requestedService) : undefined;
+      const snapshot = service ? { id: service.id, name: service.name, category: service.category,
+        description: service.description, included: service.included, excluded: service.excluded } : undefined;
 
-    if (!company || await restrictedOperations(ctx, company._id)) {
-      throw new Error("Request link is temporarily unavailable. Contact the service provider.");
-    }
+      const requestedAddOnSnapshots = await createRequestedAddOnSnapshots(
+        ctx,
+        company._id,
+        normalized.requestedAddOns,
+      );
 
-    publicText(args.requesterName, 200, true); publicEmail(args.requesterEmail);
-    publicText(args.requesterPhone, 80); publicText(args.requestedService, 200);
-    for (const value of [args.notes, args.clientNotes, args.propertySnapshot?.notes]) publicText(value, 2000);
-    publicText(args.propertySnapshot?.name, 200); publicText(args.propertySnapshot?.address, 500);
-    for (const value of [args.requestedDate, args.requestedStart, args.requestedEnd, args.timeWindow]) publicText(value, 100);
-
-    const requestedAddOnSnapshots = await createRequestedAddOnSnapshots(
-      ctx,
-      company._id,
-      args.requestedAddOns ?? [],
-    );
-
-    const requestId = await ctx.db.insert("clientRequests", {
-      companyId: company._id,
-      createdAt: Date.now(),
-      status: "new",
-      requesterName: args.requesterName,
-      requesterEmail: args.requesterEmail,
-      requesterPhone: args.requesterPhone,
-      propertySnapshot: args.propertySnapshot ?? {},
-      requestedDate: args.requestedDate,
-      requestedStart: args.requestedStart,
-      requestedEnd: args.requestedEnd,
-      timeWindow: args.timeWindow,
-      notes: args.notes,
-      requestedService: args.requestedService || undefined,
-      requestedAddOnSnapshots: requestedAddOnSnapshots.length
-        ? requestedAddOnSnapshots
-        : undefined,
-      leadType: "booking_request",
-      clientNotes: args.clientNotes
-        ? args.clientNotes.trim().slice(0, 2000)
-        : undefined,
-      source: "public_link",
-    });
-
-    // Notify all active owners in this company
-    const owners = await ctx.db
-      .query("users")
-      .withIndex("by_companyId", (q) => q.eq("companyId", company._id))
-      .collect();
-
-    const activeOwners = owners.filter(
-      (u) => u.role === "owner" && u.status === "active",
-    );
-
-    for (const owner of activeOwners) {
-      await ctx.db.insert("notifications", {
+      const requestId = await ctx.db.insert("clientRequests", {
+        publicSubmissionKey: key,
+        publicSubmissionIdentity: key ? identity : undefined,
+        requestedServiceSnapshot: snapshot,
         companyId: company._id,
-        userId: owner._id,
-        type: "new_client_request",
-        title: "New booking request",
-        message: `${args.requesterName} submitted a new service request.`,
-        read: false,
-        relatedClientRequestId: requestId,
+        createdAt: Date.now(),
+        status: "new",
+        requesterName: normalized.requesterName,
+        requesterEmail: normalized.requesterEmail,
+        requesterPhone: normalized.requesterPhone,
+        propertySnapshot: normalized.propertySnapshot,
+        requestedDate: normalized.requestedDate,
+        requestedStart: normalized.requestedStart,
+        requestedEnd: normalized.requestedEnd,
+        timeWindow: normalized.timeWindow,
+        notes: normalized.notes,
+        requestedService: service?.name ?? normalized.requestedService,
+        requestedAddOnSnapshots: requestedAddOnSnapshots.length
+          ? requestedAddOnSnapshots
+          : undefined,
+        leadType: "booking_request",
+        clientNotes: normalized.clientNotes,
+        source: "public_link",
       });
-    }
 
-    return requestId;
+      // Notify all active owners in this company
+      const owners = await ctx.db
+        .query("users")
+        .withIndex("by_companyId", (q) => q.eq("companyId", company._id))
+        .collect();
+
+      const activeOwners = owners.filter(
+        (u) => u.role === "owner" && u.status === "active",
+      );
+
+      for (const owner of activeOwners) {
+        await ctx.db.insert("notifications", {
+          companyId: company._id,
+          userId: owner._id,
+          type: "new_client_request",
+          title: "New booking request",
+          message: `${normalized.requesterName} submitted a new service request.`,
+          read: false,
+          relatedClientRequestId: requestId,
+        });
+      }
+
+      return requestId;
+    } catch (error) {
+      if (error instanceof ConvexError && typeof error.data === "object" && error.data !== null && "code" in error.data && error.data.code === "PUBLIC_REQUEST_CONFLICT") throw error;
+      // A returned mutation failure means the transaction rolled back. Distinguish it
+      // from a transport failure, where the browser must retain the original payload.
+      const message = error instanceof Error ? error.message : "";
+      const reason = /rate limit/i.test(message) ? "rate_limited"
+        : /temporarily unavailable/i.test(message) ? "temporarily_unavailable"
+        : /service is unavailable/i.test(message) ? "service_unavailable"
+        : /add-on|quantity/i.test(message) ? "add_on_changed"
+        : /preferred date|preferred time|time window/i.test(message) ? "invalid_schedule"
+        : "invalid_submission";
+      throw new ConvexError({ code: "PUBLIC_REQUEST_REJECTED", reason,
+        ...(reason === "temporarily_unavailable" ? { message: "Request link is temporarily unavailable. Contact the service provider." } : {}) });
+    }
   },
 });
 

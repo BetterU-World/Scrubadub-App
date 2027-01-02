@@ -883,7 +883,7 @@ describe("microsite appearance boundaries", () => {
     const quote = (token = "bright-token") => test.query(api.queries.clientRequests.getCompanyByRequestToken, { token });
     const payload = { ...siteFields, ...owner, companyId };
     expect((await publicSite())?.appearance).toBeUndefined();
-    expect(await quote()).toEqual({ companyName: "Bright Homes" });
+    expect(await quote()).toEqual({ companyName: "Bright Homes", timezone: "America/New_York" });
     await test.mutation(upsert, { ...payload, bio: "Edited legacy copy" });
     expect((await publicSite())?.appearance).toBeUndefined();
     const appearance = { theme: "dark", accent: "#ABCDEF" } as const;
@@ -896,21 +896,21 @@ describe("microsite appearance boundaries", () => {
     await test.mutation(upsert, { ...payload, appearance: { ...appearance, accent: " #abcdef " } });
     await test.mutation(upsert, { ...payload, templateId: "B" });
     expect((await publicSite())?.appearance).toEqual(appearance);
-    expect(await quote()).toEqual({ companyName: "Bright Homes", appearance });
+    expect(await quote()).toEqual({ companyName: "Bright Homes", timezone: "America/New_York", appearance });
     expect((await test.query(api.queries.companySites.getMySite, { ...owner, companyId }))?.appearance).toEqual(appearance);
 
     const { token: otherToken } = await test.mutation(api.mutations.companySites.ensurePublicRequestToken, { ...otherOwner, companyId: otherCompany });
     await test.mutation(upsert, { ...siteFields, ...otherOwner, companyId: otherCompany, slug: "other-cleaners" });
     expect((await publicSite("other-cleaners"))?.appearance).toBeUndefined();
-    expect(await quote(otherToken)).toEqual({ companyName: "Other Company" });
+    expect(await quote(otherToken)).toEqual({ companyName: "Other Company", timezone: "America/New_York" });
     expect(await quote("invalid")).toBeNull();
 
     await test.mutation(upsert, { ...payload, isPublished: false });
     expect(await publicSite()).toBeNull();
-    expect(await quote()).toEqual({ companyName: "Bright Homes" });
+    expect(await quote()).toEqual({ companyName: "Bright Homes", timezone: "America/New_York" });
     await test.mutation(upsert, { ...payload, appearance: null });
     expect((await publicSite())?.appearance).toBeUndefined();
-    expect(await quote()).toEqual({ companyName: "Bright Homes" });
+    expect(await quote()).toEqual({ companyName: "Bright Homes", timezone: "America/New_York" });
     expect(await test.run(ctx => ctx.db.system.query("_scheduled_functions").take(1))).toEqual([]);
     expect(fetch).not.toHaveBeenCalled();
   });

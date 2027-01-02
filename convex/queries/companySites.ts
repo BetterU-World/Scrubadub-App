@@ -1,4 +1,7 @@
 import {selectionInput,listPresentationTestimonials} from "../lib/testimonialSelection";
+import { companyService, configuredServicesEnabled, legacyServices } from "../lib/companyServices";
+import { canManageBusinessConfiguration } from "../lib/auth";
+import { requireOwnerManagerSession } from "../lib/sessionAuth";
 import { restrictedOperations } from "../lib/subscriptionOperations";
 import { companySubscriptionEligibility } from "../lib/subscriptionGating";
 import { reliabilityEnforced } from "../lib/subscriptionEligibility";
@@ -49,6 +52,7 @@ export const getBySlug = query({
     managedLogo: v.optional(v.boolean()),
     publicRequestToken: v.union(v.string(), v.null()),
     services: v.array(v.string()),
+    requestServiceIds: v.optional(v.array(v.union(v.string(), v.null()))),
     publicEmail: v.union(v.string(), v.null()),
     publicPhone: v.union(v.string(), v.null()),
     metaDescription: v.union(v.string(), v.null()),
@@ -96,6 +100,9 @@ export const getBySlug = query({
       ...(branding?.logo && logoUrl ? { managedLogo: true } : {}),
       publicRequestToken: company.publicRequestToken ?? null,
       services: miniSiteSectionEnabled(site.sections, "services") ? site.services ?? [] : [],
+      ...(configuredServicesEnabled(company._id) && miniSiteSectionEnabled(site.sections, "services") ? {
+        requestServiceIds: site.serviceDefinitions?.filter(item => !item.archived).map(item => item.requestEnabled ? item.id : null) ?? [],
+      } : {}),
       publicEmail: site.publicEmail ?? null,
       publicPhone: site.publicPhone ?? null,
       metaDescription: site.metaDescription ?? null,
@@ -249,5 +256,16 @@ export const getIntakeLinks = query({
     return { token: company.publicRequestToken ?? null, slug: site?.slug ?? null,
       applicationsEnabled: site ? applicationsAvailable(site) : false,
       websitePublished: site ? isMiniSitePublished(site) : false, companyName: company.name };
+  },
+});
+
+export const getMyServices = query({
+  args: { sessionToken: v.string() },
+  returns: v.object({ revision: v.number(), services: v.array(companyService) }),
+  handler: async (ctx, args) => {
+    const actor = await requireOwnerManagerSession(ctx, args.sessionToken);
+    if (!canManageBusinessConfiguration(actor)) throw Error("Business configuration permission required");
+    const site = await ctx.db.query("companySites").withIndex("by_companyId", q => q.eq("companyId", actor.companyId)).unique();
+    return { revision: site?.serviceRevision ?? 0, services: site?.serviceDefinitions ?? legacyServices(site) };
   },
 });

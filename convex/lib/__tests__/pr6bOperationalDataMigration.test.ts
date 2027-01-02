@@ -149,7 +149,7 @@ describe("PR 6B ordinary operational data migration", () => {
     const t = backend();
     await seed(t);
     await expect(t.query(api.queries.companySites.getBySlug, { slug: "pr6b-a" })).resolves.toMatchObject({ slug: "pr6b-a" });
-    await expect(t.query(api.queries.clientRequests.getCompanyByRequestToken, { token: "public-request-a" })).resolves.toEqual({ companyName: "PR 6B A" });
+    await expect(t.query(api.queries.clientRequests.getCompanyByRequestToken, { token: "public-request-a" })).resolves.toEqual({ companyName: "PR 6B A", timezone: "America/New_York" });
     const publicFeedback = await t.query(api.queries.clientRequests.getClientPortalByToken, { token: "portal-a" });
     expect(publicFeedback).toEqual({ companyName: "PR 6B", companyLogoUrl: null });
     for (const field of [
@@ -173,8 +173,8 @@ describe("PR 6B ordinary operational data migration", () => {
     const source = backendFiles.map((path) => readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), "utf8")).join("\n");
     expect(source).not.toMatch(/\b(requireAuth|assertCompanyAccess|requireOwner)\s*\(/);
     // Original 55 plus missing acknowledgement, classification, microsite preview,
-    // and the two owner-only Connect Your Site endpoints.
-    expect((source.match(/sessionToken:\s*v\.string\(\)/g) ?? [])).toHaveLength(60);
+    // the two owner-only Connect Your Site endpoints, and shared service read/write.
+    expect((source.match(/sessionToken:\s*v\.string\(\)/g) ?? [])).toHaveLength(62);
 
     const cleanerLeads = readFileSync(fileURLToPath(new URL("../../mutations/cleanerLeads.ts", import.meta.url)), "utf8");
     const companySites = readFileSync(fileURLToPath(new URL("../../queries/companySites.ts", import.meta.url)), "utf8");

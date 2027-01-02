@@ -13,6 +13,7 @@ export type MiniSiteFacts = {
   serviceArea: string;
   additionalServiceAreas: string[];
   services: string[];
+  requestServiceIds?: (string | null)[];
   logoUrl: string | null;
   heroImageUrl: string | null;
   publicEmail: string | null;

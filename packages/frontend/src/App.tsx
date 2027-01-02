@@ -62,6 +62,7 @@ import { CreateInvoicePage } from "@/pages/owner/CreateInvoicePage";
 import { CommercialInvoiceListPage } from "@/pages/owner/CommercialInvoiceListPage";
 import { CommercialInvoiceDetailPage } from "@/pages/owner/CommercialInvoiceDetailPage";
 import { SiteSetupPage } from "@/pages/owner/SiteSetupPage";
+import { CompanyServicesPage } from "@/pages/owner/CompanyServicesPage";
 import { CleanerLeadsPage } from "@/pages/owner/CleanerLeadsPage";
 import { AffiliatePage } from "@/pages/owner/AffiliatePage";
 import { FeedbackInboxPage } from "@/pages/owner/FeedbackInboxPage";
@@ -462,6 +463,7 @@ function StaffAuthApp() {
                 <Route path="/owner/settings/documents" component={CompanyDocumentsPage} />
                 <Route path="/owner/settings/company" component={CompanyProfilePage} />
                 <Route path="/owner/settings/add-ons" component={CompanyAddOnsPage} />
+                <Route path="/owner/settings/services" component={CompanyServicesPage} />
                 <Route path="/owner/settings" component={OwnerSettingsPage} />
               </>
             ) : (
@@ -525,6 +527,7 @@ function StaffAuthApp() {
                 {user?.canManageDocuments && <Route path="/owner/settings/onboarding" component={CompanyOnboardingDocumentsPage} />}
                 {(user?.canManageDocuments || user?.canManageSalesAndCommercial) && <Route path="/owner/settings/documents" component={CompanyDocumentsPage} />}
                 {user?.canManageBusinessConfiguration && <Route path="/owner/settings/add-ons" component={CompanyAddOnsPage} />}
+                {user?.canManageBusinessConfiguration && <Route path="/owner/settings/services" component={CompanyServicesPage} />}
               </>
             ) : (
               <Route>

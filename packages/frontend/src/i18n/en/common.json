@@ -2448,6 +2448,11 @@
     "invalidLink": "This application link is no longer available."
   },
   "publicQuote": {
+    "customRequest": "Other / tell us what you need",
+    "serviceHint": "Please choose an available service or describe your request in the notes.",
+    "retryOriginal": "Your submission result is uncertain. Retry to recover the original request without sending a duplicate.",
+    "editAfterFailure": "Edit answers and start again",
+    "startAgainWarning": "The company may already have received this request. Check with them before starting again. Start a new submission?",
     "title": "Request a Clean",
     "loading": "Loading request form…",
     "expired": "This link has expired",
@@ -2477,7 +2482,7 @@
     "notes": "Notes",
     "notesPlaceholder": "Anything else we should know?",
     "instructions": "Special instructions",
-    "instructionsPlaceholder": "e.g. Gate code is 1234, please use side entrance...",
+    "instructionsPlaceholder": "e.g. Please focus on the kitchen. Do not include entry codes, payment details, or other sensitive information.",
     "submit": "Submit request",
     "submitting": "Submitting request…",
     "required": "Fill out this field.",
@@ -7080,6 +7085,43 @@
       "active": "Active",
       "paused": "Paused",
       "ended": "Ended"
+    }
+  },
+  "companyServices": {
+    "title": "Company services",
+    "intro": "Manage the services you offer, including requests from your own website. A SCRUB microsite is not required.",
+    "publicationHelp": "Services marked for requests may be shown publicly when your company uses configured service requests. Saving does not publish your microsite.",
+    "name": "Service name",
+    "category": "Category",
+    "icon": "Icon",
+    "requestEnabled": "Make available to public requests",
+    "archived": "Archived",
+    "up": "Move up",
+    "down": "Move down",
+    "add": "Add service",
+    "reload": "Discard edits and reload",
+    "changed": "Services changed elsewhere. Reload before saving.",
+    "saved": "Services saved.",
+    "saveError": "Could not save. Check service limits or reload if services changed elsewhere.",
+    "addOns": "Manage add-ons",
+    "categories": {
+      "residential": "Residential",
+      "deep_clean": "Deep cleaning",
+      "str": "Short-term rental",
+      "move_in_out": "Move-in / move-out",
+      "commercial": "Commercial",
+      "carpet": "Carpet cleaning",
+      "organizing": "Organizing",
+      "restocking": "Restocking",
+      "custom": "Custom"
+    },
+    "icons": {
+      "sparkles": "Sparkles",
+      "home": "Home",
+      "building": "Building",
+      "key": "Key",
+      "laundry": "Laundry",
+      "box": "Box"
     }
   }
 }
