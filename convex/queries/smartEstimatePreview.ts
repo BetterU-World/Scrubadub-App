@@ -92,7 +92,7 @@ export const profiles = query({
   },
 });
 
-const observation = { value: v.number(), source: v.union(v.literal("walkthrough"), v.literal("property")) };
+const observation = { value: v.number(), source: v.union(v.literal("walkthrough"), v.literal("property"), v.literal("customer_reported")) };
 const fact = v.optional(v.object({ ...observation, alternative: v.optional(v.object(observation)) }));
 
 export const workspace = query({

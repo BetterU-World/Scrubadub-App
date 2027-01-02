@@ -615,7 +615,8 @@
     "sources": {
       "walkthrough": "la visita de evaluación",
       "property": "el registro actual de la propiedad",
-      "request": "la solicitud original"
+      "request": "la solicitud original",
+      "customer_reported": "datos del cliente (sin verificar)"
     },
     "prefill": "Valor sugerido de {{source}}: {{value}}",
     "useFacts": "Usar los datos sugeridos en esta cotización",
@@ -7138,5 +7139,99 @@
       "laundry": "Lavandería",
       "box": "Caja"
     }
+  },
+  "guided": {
+    "fullName": "Nombre completo",
+    "useReported": "Usar el valor del cliente",
+    "useReportedValue": "Usar el valor del cliente: {{value}}",
+    "reportedValue": "Dato del cliente, {{field}}: {{value}}",
+    "intro": "Cuéntanos qué necesitas. La empresa revisará tu solicitud y se pondrá en contacto contigo.",
+    "progress": "Progreso de la solicitud",
+    "steps": [
+      "Servicio y propiedad",
+      "Preferencias y extras",
+      "Contacto y ubicación",
+      "Revisar y enviar"
+    ],
+    "chooseService": "Elige un servicio",
+    "custom": "Otra necesidad",
+    "customHelp": "Describe lo que necesitas para que la empresa pueda revisarlo.",
+    "property": "Sobre la propiedad",
+    "propertyHelp": "Puedes dar respuestas aproximadas. Deja en blanco lo que desconozcas o elige No estoy seguro/a.",
+    "unknown": "No estoy seguro/a",
+    "required": "Obligatorio",
+    "optional": "Opcional",
+    "choose": "Elige una opción",
+    "sqFt": "pies cuadrados",
+    "dateChoice": "¿Cuándo te gustaría recibir el servicio?",
+    "dateHelp": "La fecha preferida es una solicitud, no una reserva.",
+    "flexibility": {
+      "preferred": "Tengo una fecha preferida",
+      "flexible": "Mis fechas son flexibles",
+      "unsure": "Todavía no lo sé"
+    },
+    "frequencyTitle": "Frecuencia solicitada",
+    "frequencyNotes": "Describe la frecuencia que prefieres",
+    "frequency": {
+      "one_time": "Una vez",
+      "weekly": "Cada semana",
+      "every_two_weeks": "Cada dos semanas",
+      "every_four_weeks": "Cada cuatro semanas",
+      "monthly": "Cada mes",
+      "quarterly": "Cada tres meses",
+      "other": "Otra",
+      "unknown": "No estoy seguro/a"
+    },
+    "frequencyHelp": "La frecuencia es informativa. El servicio recurrente requiere una revisión y un acuerdo por separado con la empresa.",
+    "extras": "Servicios adicionales opcionales",
+    "quantity": "Cantidad",
+    "removeUnavailable": "Quitar selecciones no disponibles",
+    "interestsTitle": "Otros intereses para consultar",
+    "interests": {
+      "laundry": "Lavandería",
+      "linens": "Ropa de cama",
+      "restocking": "Reposición de suministros"
+    },
+    "interestsHelp": "Estos intereses y necesidades de la propiedad son solo información. No añaden cargos ni duplican los servicios adicionales seleccionados.",
+    "city": "Ciudad",
+    "postalCode": "Código postal",
+    "address": "Dirección completa del servicio",
+    "contactMethod": "Método de contacto preferido",
+    "method": {
+      "email": "Correo electrónico",
+      "phone": "Llamada telefónica"
+    },
+    "privacy": "No incluyas códigos de acceso, datos de tarjetas de pago, números de identificación oficial ni otros datos sensibles innecesarios.",
+    "preferences": "Horario y frecuencia",
+    "location": "Ubicación del servicio",
+    "contactBy": "Contacto preferido:",
+    "contactTitle": "Contacto y ubicación",
+    "editService": "Editar servicio y propiedad",
+    "editPreferences": "Editar preferencias y extras",
+    "editContact": "Editar contacto y ubicación",
+    "quoteHelp": "Los precios de los servicios adicionales no son un precio total de limpieza garantizado. La empresa revisará tu solicitud y se pondrá en contacto contigo.",
+    "continue": "Continuar",
+    "back": "Atrás",
+    "retry": "Reintentar solicitud original",
+    "reviewError": "Revisa el servicio, las respuestas, los datos de contacto y los extras antes de enviar. Es posible que algunos datos hayan cambiado.",
+    "uncertain": "El resultado no está confirmado. Reintenta la solicitud original para recuperarla de forma segura sin duplicarla.",
+    "success": "La empresa ha recibido tu solicitud y la revisará antes de ponerse en contacto contigo. No se ha confirmado ninguna cita ni precio.",
+    "reported": "Datos proporcionados por el cliente",
+    "unverified": "Información del cliente; las cantidades de la propiedad son aproximadas y no se han verificado.",
+    "applyTitle": "Revisar los datos del cliente",
+    "applyHelp": "Selecciona los valores que deseas reutilizar. Compara primero los datos existentes de la propiedad, la visita y la estimación. Solo se reemplazan los valores seleccionados del borrador; guarda el espacio de trabajo para conservarlos. No cambian la propiedad ni las notas del alcance.",
+    "currentEstimate": "Dato de la estimación",
+    "existingFact": "Dato guardado existente",
+    "currentWalkthrough": "Dato de la visita",
+    "applyEstimate": "Aplicar selección a la estimación",
+    "applyWalkthrough": "Aplicar selección a la visita",
+    "facts": {
+      "areaHundredths": "Pies cuadrados aproximados",
+      "bedrooms": "Habitaciones",
+      "bathHalves": "Baños"
+    },
+    "answerError": "Completa las respuestas obligatorias del servicio y la propiedad.",
+    "contactError": "Revisa tu nombre, correo, ciudad y código postal. Para una llamada también necesitas un teléfono válido.",
+    "numberError": "Introduce un valor dentro del rango permitido."
   }
 }

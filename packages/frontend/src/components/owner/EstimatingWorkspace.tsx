@@ -1,3 +1,4 @@
+import { ReportedFactReview } from "./ReportedFactReview";
 import { WalkthroughPhotos } from "./WalkthroughPhotos";
 import { EstimateAddOnEditor } from "./EstimateAddOnEditor";
 import { EstimateQuoteBreakdown } from "./EstimateQuoteBreakdown";
@@ -186,7 +187,7 @@ export function WorkspaceEditor({
     !!row.estimate || (!startWalkthrough && !row.walkthroughId),
   );
   const [mediaBusy, setMediaBusy] = useState(false);
-  const [observations, setObservations] = useState<Observations>(
+  const [observations, setObservationsState] = useState<Observations>(
     row.observations ?? { title: "" },
   );
   const [showObservations, setShowObservations] = useState(startWalkthrough);
@@ -318,8 +319,15 @@ export function WorkspaceEditor({
     outcome.walkthroughRevision === pending.current.committedWalkthrough &&
     canonical.estimateRevision === outcome.estimateRevision &&
     canonical.walkthroughRevision === outcome.walkthroughRevision;
+  function changeObservations(value: Observations | ((old: Observations) => Observations)) {
+    setObservationsState(old => { const next = typeof value === "function" ? value(old) : value; const use = next.customerFactUse;
+      const fields = use?.fields.filter(f => {const n = f === "areaHundredths" ? next.squareFootage === undefined ? undefined : Math.round(next.squareFootage * 100) : f === "bathHalves" ? next.bathrooms === undefined ? undefined : Math.round(next.bathrooms * 2) : next.bedrooms; return n === row.reportedIntake?.propertyFacts[f];});
+      return {...next, customerFactUse: use && fields?.length ? {...use, fields} : undefined}; });
+  }
   function changeEstimate(values: Estimate) {
-    setEstimate(values);
+    const use = values.customerFactUse;
+    const fields = use?.fields.filter(f => values.input[f] === row.reportedIntake?.propertyFacts[f]);
+    setEstimate({ ...values, customerFactUse: use && fields?.length ? { ...use, fields } : undefined });
     setEnabled(true);
     if (!pending.current) setError(undefined);
   }
@@ -327,7 +335,7 @@ export function WorkspaceEditor({
     setEstimate(values);
     if (!pending.current) setError(undefined);
     if (!enabled)
-      setObservations((previous) => ({
+      changeObservations((previous) => ({
         ...previous,
         walkthroughType: values.context.serviceType,
         title: values.context.title ?? previous.title,
@@ -648,6 +656,7 @@ export function WorkspaceEditor({
           </button>
         </section>
       )}
+      <ReportedFactReview row={row} estimate={estimate} observations={observations} disabled={!!disabled} onEstimate={changeEstimate} onObservations={value=>{changeObservations(value);setShowObservations(true)}} />
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0 space-y-4">
           <section className="card space-y-5">
@@ -692,7 +701,7 @@ export function WorkspaceEditor({
                 calculator
                 facts={row.facts}
                 input={estimate.input}
-                onChange={(input) => changeEstimate({ ...estimate, input })}
+                onChange={(input, reportedField) => changeEstimate({ ...estimate, input, customerFactUse: reportedField && row.reportedRequestId ? { requestId: row.reportedRequestId, fields: [...new Set([...(estimate.customerFactUse?.fields ?? []), reportedField])] } : estimate.customerFactUse })}
               />
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block text-sm font-medium">
@@ -911,7 +920,7 @@ export function WorkspaceEditor({
                 <button
                   className="btn-secondary min-h-11"
                   onClick={() =>
-                    setObservations({
+                    changeObservations({
                       ...observations,
                       squareFootage:
                         estimate.input.areaHundredths === undefined
@@ -945,7 +954,7 @@ export function WorkspaceEditor({
                       }
                       value={observations[key] ?? ""}
                       onChange={(e) =>
-                        setObservations({
+                        changeObservations({
                           ...observations,
                           [key]:
                             e.target.value === ""
@@ -964,7 +973,7 @@ export function WorkspaceEditor({
                   maxLength={200}
                   value={observations.title}
                   onChange={(e) =>
-                    setObservations({ ...observations, title: e.target.value })
+                    changeObservations({ ...observations, title: e.target.value })
                   }
                 />
               </label>
@@ -986,7 +995,7 @@ export function WorkspaceEditor({
                     maxLength={4000}
                     value={observations[key] ?? ""}
                     onChange={(e) =>
-                      setObservations({
+                      changeObservations({
                         ...observations,
                         [key]: e.target.value || undefined,
                         ...(key === "scopeNotes"
@@ -1007,7 +1016,7 @@ export function WorkspaceEditor({
                       : Math.round(observations.estimatedHours * 60)
                   }
                   onChange={(n) =>
-                    setObservations({
+                    changeObservations({
                       ...observations,
                       estimatedHours: n === undefined ? undefined : n / 60,
                     })
@@ -1018,7 +1027,7 @@ export function WorkspaceEditor({
                   scale={1}
                   value={observations.recommendedCleanerCount}
                   onChange={(recommendedCleanerCount) =>
-                    setObservations({
+                    changeObservations({
                       ...observations,
                       recommendedCleanerCount,
                     })
@@ -1036,7 +1045,7 @@ export function WorkspaceEditor({
                   }
                   disabled={!observations.scopeNotes?.trim()}
                   onChange={(e) =>
-                    setObservations({
+                    changeObservations({
                       ...observations,
                       proposalReadyScopeText: e.target.checked
                         ? observations.scopeNotes?.trim()
@@ -1048,13 +1057,13 @@ export function WorkspaceEditor({
               </label>
               <WalkthroughIntelligenceFields
                 value={observations}
-                onChange={setObservations}
+                onChange={changeObservations}
                 linkedProperty={!!row.propertyId}
               />
               <button
                 className="btn-secondary min-h-11"
                 onClick={() =>
-                  setObservations({
+                  changeObservations({
                     ...observations,
                     rooms: [
                       ...(observations.rooms ?? []),
@@ -1073,7 +1082,7 @@ export function WorkspaceEditor({
                       className="input-field"
                       value={room.name}
                       onChange={(e) =>
-                        setObservations({
+                        changeObservations({
                           ...observations,
                           rooms: observations.rooms!.map((r, i) =>
                             i === index ? { ...r, name: e.target.value } : r,
@@ -1089,7 +1098,7 @@ export function WorkspaceEditor({
                         className="input-field"
                         value={room[key] ?? ""}
                         onChange={(e) =>
-                          setObservations({
+                          changeObservations({
                             ...observations,
                             rooms: observations.rooms!.map((r, i) =>
                               i === index ? { ...r, [key]: e.target.value } : r,
@@ -1102,7 +1111,7 @@ export function WorkspaceEditor({
                   <button
                     className="btn-secondary min-h-11"
                     onClick={() =>
-                      setObservations({
+                      changeObservations({
                         ...observations,
                         rooms: observations.rooms!.filter(
                           (_, i) => i !== index,
@@ -1121,7 +1130,7 @@ export function WorkspaceEditor({
                 savedIds={row.observations?.privatePhotos?.map(p => p.mediaId)}
                 disabled={!!disabled}
                 onBusyChange={setMediaBusy}
-                onChange={privatePhotos => setObservations(current => ({ ...current, privatePhotos }))}
+                onChange={privatePhotos => changeObservations(current => ({ ...current, privatePhotos }))}
               />
               {!!observations.photos?.length && (<details>
                 <summary className="min-h-11 cursor-pointer py-3 font-medium">
@@ -1143,7 +1152,7 @@ export function WorkspaceEditor({
                         type="url"
                         value={photo.url}
                         onChange={(e) =>
-                          setObservations({
+                          changeObservations({
                             ...observations,
                             photos: observations.photos!.map((p, i) =>
                               i === index ? { ...p, url: e.target.value } : p,
@@ -1158,7 +1167,7 @@ export function WorkspaceEditor({
                         className="input-field"
                         value={photo.caption ?? ""}
                         onChange={(e) =>
-                          setObservations({
+                          changeObservations({
                             ...observations,
                             photos: observations.photos!.map((p, i) =>
                               i === index
@@ -1172,7 +1181,7 @@ export function WorkspaceEditor({
                     <button
                       className="btn-secondary min-h-11"
                       onClick={() =>
-                        setObservations({
+                        changeObservations({
                           ...observations,
                           photos: observations.photos!.filter(
                             (_, i) => i !== index,

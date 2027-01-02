@@ -1,3 +1,4 @@
+import { validateRequestFactUse, retainedFactUse } from "../lib/guidedIntake";
 import { commitPrivatePhotos } from "../lib/walkthroughMediaAccess";
 import { planEstimateTransfer, stablePricingFingerprint, transferResolution, transferView } from "../lib/estimateProposalTransfer";
 import { estimateAddOnSelection, validateEstimateSelections } from "../lib/estimateAddOns";
@@ -250,6 +251,7 @@ export const saveDraft = internalMutation({
     await validateDraftProfile(ctx, estimate.companyId, args.profileRevisionId, estimate.profileRevisionId);
     const draftRevision = estimate.draftRevision + 1;
     await ctx.db.patch(estimate._id, {
+      customerFactUse: retainedFactUse(estimate.customerFactUse, estimate.input, args.input),
       draftRevision, input: args.input, override: args.override, profileRevisionId: args.profileRevisionId,
       walkthroughId: estimate.walkthroughId ?? args.walkthroughId,
       propertyId: walkthrough?.propertyId ?? propertyId,
@@ -326,6 +328,7 @@ export const approve = internalMutation({
         walkthroughId: estimate.walkthroughId,
         propertyId: context.propertyId,
         clientRelationshipId: context.relationshipId,
+        customerFactUse: estimate.customerFactUse,
         input: estimate.input,
         override: base.override,
         proposalId: proposal?._id,
@@ -349,6 +352,7 @@ export const approve = internalMutation({
     return await ctx.db.insert("smartEstimateRevisions", {
       companyId: estimate.companyId, estimateId: estimate._id, draftRevision: estimate.draftRevision,
       walkthroughId: estimate.walkthroughId, propertyId: context.propertyId, clientRelationshipId: context.relationshipId,
+      customerFactUse: estimate.customerFactUse,
       input: estimate.input, override: calculated.override, proposalId: proposal?._id, profileRevisionId: estimate.profileRevisionId,
       serviceContext: estimate.serviceContext, addOnSnapshot: lines, engineVersion: calculated.engineVersion,
       recommendedBaseCents: calculated.recommendedBaseCents, approvedBaseCents: calculated.approvedBaseCents,
@@ -721,6 +725,8 @@ export const getWork = query({
     return {
       ...identity,
       attachmentRequired: !!e && !!w && e.walkthroughId !== w._id,
+      reportedIntake: rows.request?.guidedIntake,
+      reportedRequestId: rows.request?._id,
       requestedAddOns: rows.request?.requestedAddOnSnapshots?.map((item) => ({
         line: {
           lineItemId: "requested_" + item.sourceCompanyAddOnId,
@@ -739,6 +745,7 @@ export const getWork = query({
       })),
       estimate: e
         ? {
+            customerFactUse: e.customerFactUse,
             addOnSelections: e.addOnSelections,
             input: e.input,
             override: e.override,
@@ -848,6 +855,7 @@ async function persistWork(
     true,
   );
   if (args.estimate) {
+    validateRequestFactUse(args.estimate.customerFactUse, rows.request, args.estimate.input);
     validateEstimateDraft(args.estimate.input, args.estimate.override);
     await validateDraftProfile(
       ctx,
@@ -867,6 +875,7 @@ async function persistWork(
   const observations = args.observations
     ? cleanObservations(args.observations, rows.walkthrough)
     : undefined;
+  if (observations) validateRequestFactUse(observations.customerFactUse, rows.request, { areaHundredths: observations.squareFootage === undefined ? undefined : Math.round(observations.squareFootage * 100), bedrooms: observations.bedrooms, bathHalves: observations.bathrooms === undefined ? undefined : Math.round(observations.bathrooms * 2) });
   if (observations && !rows.walkthrough && !meaningfulObservation(observations))
     throw Error("Capture meaningful walkthrough observations first");
   if ((!rows.estimate && args.estimate) || (!rows.walkthrough && observations))
@@ -950,6 +959,7 @@ async function persistWork(
       propertyId: refs.propertyId,
       clientRelationshipId: refs.clientRelationshipId,
       addOnSelections: selections,
+      customerFactUse: values.customerFactUse,
       input: values.input,
       override: values.override,
       profileRevisionId: values.profileRevisionId,
@@ -970,6 +980,7 @@ async function persistWork(
       ...(values
         ? {
             addOnSelections: selections,
+            customerFactUse: values.customerFactUse,
             input: values.input,
             override: values.override,
             profileRevisionId: values.profileRevisionId,

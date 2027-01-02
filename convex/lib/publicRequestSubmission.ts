@@ -1,7 +1,9 @@
+import { normalizeGuided, type GuidedInput } from "./guidedIntake";
 import { publicEmail, publicText } from "./publicIntakeValidation";
 import type { RequestedAddOnSelection } from "./companyAddOnSelection";
 
 export type PublicSubmission = {
+  guidedIntake?: GuidedInput;
   requesterName: string; requesterEmail: string; requesterPhone?: string;
   propertySnapshot?: { name?: string; address?: string; notes?: string };
   requestedDate?: string; requestedStart?: string; requestedEnd?: string; timeWindow?: string;
@@ -24,13 +26,14 @@ export function normalizePublicSubmission(input: PublicSubmission) {
     requestedDate: optional(input.requestedDate, 100), requestedStart: optional(input.requestedStart, 100), requestedEnd: optional(input.requestedEnd, 100),
     timeWindow: optional(input.timeWindow, 100), notes: optional(input.notes, 2000), clientNotes: optional(input.clientNotes, 2000),
     requestedService: optional(input.requestedService, 200), requestedServiceId: optional(input.requestedServiceId, 100), requestedAddOns: addOns,
+    ...(input.guidedIntake ? { guidedIntake: normalizeGuided(input.guidedIntake) } : {}),
   };
 }
 
 export function publicSubmissionIdentity(input: ReturnType<typeof normalizePublicSubmission>) {
   // Fixed field order above and sorted add-on selections give deterministic identity.
   // Store the bounded normalized input itself, not mutable service/add-on snapshots.
-  const identity = JSON.stringify({ version: 1, input });
+  const identity = JSON.stringify({ version: input.guidedIntake ? 2 : 1, input });
   if (new TextEncoder().encode(identity).length > 40_000) throw Error("Request is too large");
   return identity;
 }

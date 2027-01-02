@@ -26,7 +26,7 @@ export function EstimateNumber({ label, value, scale, onChange, hint, alignLabel
 }
 
 export function SmartEstimateFields({ input, onChange, facts, calculator = false }: {
-  input: EstimateInput; onChange: (input: EstimateInput) => void; facts?: EstimateFacts; calculator?: boolean;
+  input: EstimateInput; onChange: (input: EstimateInput, reportedField?: keyof EstimateFacts) => void; facts?: EstimateFacts; calculator?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   function number(field: Exclude<keyof EstimateInput, "strategy" | "cadence">, scale: number) {
@@ -45,12 +45,12 @@ export function SmartEstimateFields({ input, onChange, facts, calculator = false
       {field === "areaHundredths" && suggestion && <p className="mt-1 text-xs text-gray-600">{t("smartEstimates.areaHelp")}</p>}
       {field === "bedrooms" && suggestion?.source === "property" && <p className="mt-1 text-xs text-gray-600">{t("smartEstimates.roomListHelp")}</p>}
       {alternative && <button type="button" className="btn-secondary mt-2 w-full whitespace-normal text-xs sm:w-auto"
-        disabled={input[field] === alternative.value} onClick={() => onChange({ ...input, [field]: alternative.value })}>
-        {t("smartEstimates.useWalkthroughFact", { value: format(alternative.value) })}
+        disabled={input[field] === alternative.value} onClick={() => alternative.source === "customer_reported" ? onChange({ ...input, [field]: alternative.value }, field as keyof EstimateFacts) : onChange({ ...input, [field]: alternative.value })}>
+        {t(alternative.source === "customer_reported" ? "guided.useReportedValue" : "smartEstimates.useWalkthroughFact", { value: format(alternative.value) })}
       </button>}
       {calculator && suggestion && <div className="mt-2 flex flex-wrap gap-2">
         <span className="text-xs text-gray-600">{t("workspace.keepAssumption")}</span>
-        <button type="button" className="btn-secondary min-h-11 text-xs" disabled={input[field] === suggestion.value} onClick={() => onChange({ ...input, [field]: suggestion.value })}>{t(suggestion.source === "property" ? "workspace.useProperty" : "workspace.useObservation")}</button>
+        <button type="button" className="btn-secondary min-h-11 text-xs" disabled={input[field] === suggestion.value} onClick={() => suggestion.source === "customer_reported" ? onChange({ ...input, [field]: suggestion.value }, field as keyof EstimateFacts) : onChange({ ...input, [field]: suggestion.value })}>{t(suggestion.source === "property" ? "workspace.useProperty" : suggestion.source === "customer_reported" ? "guided.useReported" : "workspace.useObservation")}</button>
       </div>}
     </div>;
   }

@@ -222,8 +222,8 @@ function StoredWalkthroughFacts({ walkthrough }: { walkthrough: any }) {
   const labels = { areaHundredths: "squareFootage", bedrooms: "bedrooms", bathHalves: "bathrooms" } as const;
   const differences = (Object.keys(estimateFactScales) as Array<keyof typeof estimateFactScales>).flatMap(field => {
     const fact = facts[field];
-    const saved = fact?.alternative ?? (fact?.source === "walkthrough" ? fact : undefined);
-    return saved ? [t("walkthroughs.observedFact", {
+    const saved = fact?.alternative ?? (fact?.source === "walkthrough" || fact?.source === "customer_reported" ? fact : undefined);
+    return saved ? [t(saved.source === "customer_reported" ? "guided.reportedValue" : "walkthroughs.observedFact", {
       field: t(`walkthroughs.fields.${labels[field]}`),
       value: new Intl.NumberFormat(i18n?.language).format(saved.value / estimateFactScales[field]),
     })] : [];

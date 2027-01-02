@@ -1,3 +1,4 @@
+import { guidedSnapshot, requestFactUse } from "./guidedIntake";
 import { privatePhoto } from "./walkthroughMediaModel";
 import { estimateAddOnSelection } from "./estimateAddOns";
 import { v, type Infer } from "convex/values";
@@ -43,6 +44,7 @@ export const workSelector = {
   requestId: v.optional(v.id("clientRequests")),
 };
 export const workEstimate = v.object({
+  customerFactUse: v.optional(requestFactUse),
   addOnSelections: v.optional(v.array(estimateAddOnSelection)),
   input: estimateBaseValidator,
   override: v.optional(estimateOverrideValidator),
@@ -53,6 +55,7 @@ export const workEstimate = v.object({
   clientRelationshipId: v.optional(v.id("clientRelationships")),
 });
 export const observation = v.object({
+  customerFactUse: v.optional(requestFactUse),
   privatePhotos: v.optional(v.array(privatePhoto)),
   walkthroughType: v.optional(serviceType),
   contactName: v.optional(v.string()),
@@ -92,16 +95,18 @@ export const workResult = v.object({
 const fact = v.optional(
   v.object({
     value: v.number(),
-    source: v.union(v.literal("property"), v.literal("walkthrough")),
+    source: v.union(v.literal("property"), v.literal("walkthrough"), v.literal("customer_reported")),
     alternative: v.optional(
       v.object({
         value: v.number(),
-        source: v.union(v.literal("property"), v.literal("walkthrough")),
+        source: v.union(v.literal("property"), v.literal("walkthrough"), v.literal("customer_reported")),
       }),
     ),
   }),
 );
 export const workView = v.object({
+  reportedIntake: v.optional(guidedSnapshot),
+  reportedRequestId: v.optional(v.id("clientRequests")),
   requestedAddOns: v.optional(v.array(estimateAddOnSelection)),
   attachmentRequired: v.optional(v.boolean()),
   ...workSelector,
@@ -125,6 +130,7 @@ export type WorkView = Infer<typeof workView>;
 export type Observations = Infer<typeof observation>;
 export function meaningfulObservation(value: Observations) {
   return !!(
+    value.customerFactUse?.fields.length ||
     value.scopeNotes?.trim() ||
     value.riskNotes?.trim() ||
     value.accessNotes?.trim() ||
