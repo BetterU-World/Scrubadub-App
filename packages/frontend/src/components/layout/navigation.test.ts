@@ -163,3 +163,14 @@ describe("role mobile navigation", () => {
     expect(sidebarSource).toContain("triggerRef?.current?.focus()");
   });
 });
+
+describe("Company Services discovery", () => {
+ it("uses desktop and mobile More navigation with the business configuration permission", () => {
+  const all = (role: string, allowed = false) => getNavSectionsForRole(role, allowed).flatMap(s => s.items).map(i => i.href);
+  expect(all("owner")).toContain("/owner/settings/services");
+  expect(all("manager", true)).toContain("/owner/settings/services");
+  expect(all("manager")).not.toContain("/owner/settings/services");
+  expect(hrefs(getMoreNavItemsForRole("owner"))).toContain("/owner/settings/services");
+  expect(hrefs(getMoreNavItemsForRole("manager", true))).toContain("/owner/settings/services");
+ });
+});
