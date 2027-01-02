@@ -41,6 +41,7 @@ interface ShowcaseDisposition {
 }
 
 const ownerDispositions: Record<string, ShowcaseDisposition> = {
+  "/owner/settings/services": { relativePath: "/owner/settings/services", availability: "hidden" },
   "/": implemented("/"),
   "/properties": implemented("/properties"),
   "/inventory-templates": placeholder("/inventory-templates", "standardize property inventory", ["Create reusable inventory templates", "Set expected supplies and quantities", "Apply consistent standards across properties"]),
