@@ -1,3 +1,4 @@
+import { GuidedPublicRequest } from "./GuidedPublicRequest";
 import { usePublicRefresh } from "@/hooks/usePublicRefresh";
 import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher";
 import { siteAppearanceScope } from "@/lib/siteAppearanceScope";
@@ -49,7 +50,17 @@ function validationMessageKey(field: HTMLInputElement) {
 
 export function PublicRequestPage() {
   const params = useParams<{ token: string }>();
-  return <PublicRequestForm key={params.token} token={params.token ?? ""} />;
+  return <PublicRequestEntry key={params.token} token={params.token ?? ""} />;
+}
+
+function PublicRequestEntry({ token }: { token: string }) {
+  const { refreshKey } = usePublicRefresh();
+  const company = useQuery(api.queries.clientRequests.getCompanyByRequestToken, token ? {token, refreshKey} : "skip");
+  const retained = useRef<NonNullable<typeof company>>();
+  if (company?.configuredServices !== undefined) retained.current = company;
+  const guided = retained.current;
+  if (guided) return <Shell wide companyName={guided.companyName} appearance={guided.appearance}><GuidedPublicRequest branded={!!guided.appearance} token={token} services={guided.configuredServices ?? []} timezone={guided.timezone ?? "UTC"} available={company?.configuredServices !== undefined}/></Shell>;
+  return <PublicRequestForm token={token}/>;
 }
 
 function PublicRequestForm({ token }: { token: string }) {
@@ -532,10 +543,12 @@ function PublicRequestForm({ token }: { token: string }) {
 
 /** Minimal page shell \u2014 no sidebar, no auth chrome. */
 function Shell({
+  wide = false,
   companyName,
   appearance,
   children,
 }: {
+  wide?: boolean;
   companyName?: string;
   appearance?: MiniSiteAppearance;
   children: React.ReactNode;
@@ -544,7 +557,7 @@ function Shell({
   return (
     <div {...siteAppearanceScope(appearance)} className="site-form min-h-screen bg-gray-50" lang={i18n.resolvedLanguage ?? i18n.language}>
       <header className="bg-white border-b border-gray-200">
-        <div className="max-w-lg mx-auto px-4 py-4">
+        <div className={`${wide ? "max-w-3xl" : "max-w-lg"} mx-auto px-4 py-4`}>
           <h1 className="text-lg font-bold text-gray-900">
             {t("publicQuote.title")}
             {companyName && (
@@ -556,7 +569,7 @@ function Shell({
           </h1>
         </div>
       </header>
-      <main className="max-w-lg mx-auto px-4 py-8">{children}
+      <main className={`${wide ? "max-w-3xl" : "max-w-lg"} mx-auto px-4 py-8`}>{children}
         <p className="mt-6 text-sm text-gray-600">{t("connectSite.privacy")} <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">{t("connectSite.policy")}</a></p>
         <LanguageSwitcher />
       </main>

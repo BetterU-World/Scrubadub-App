@@ -1,3 +1,4 @@
+import { guidedSnapshot, requestFactUse } from "./lib/guidedIntake";
 import { companyService, serviceSnapshot } from "./lib/companyServices";
 import { recurringProposalQuote } from "./lib/proposalWorkspaceModel";
 import { billingIntention } from "./lib/recurringFinancialContract";
@@ -1778,6 +1779,7 @@ export default defineSchema({
   }),
 
   smartEstimates: defineTable({
+    customerFactUse: v.optional(requestFactUse),
     addOnSelections: v.optional(v.array(estimateAddOnSelection)),
     companyId: v.id("companies"),
     clientRequestId: v.optional(v.id("clientRequests")),
@@ -1796,6 +1798,7 @@ export default defineSchema({
     .index("by_companyId_walkthroughId", ["companyId", "walkthroughId"]),
 
   smartEstimateRevisions: defineTable({
+    customerFactUse: v.optional(requestFactUse),
     approvalVersion: v.optional(v.literal(2)),
     selectionSnapshot: v.optional(v.array(estimateAddOnSelection)),
     quoteBreakdown: v.optional(quoteBreakdown),
@@ -1960,6 +1963,7 @@ export default defineSchema({
     .index("by_document_request", ["documentKind", "documentId", "requestKey"]),
 
   walkthroughs: defineTable({
+    customerFactUse: v.optional(requestFactUse),
     privatePhotos: v.optional(v.array(privatePhoto)),
     editRevision: v.optional(v.number()),
     creationReceipt: v.optional(v.string()),
@@ -2501,6 +2505,7 @@ export default defineSchema({
   }).index("by_stripeCheckoutSessionId", ["stripeCheckoutSessionId"]).index("by_invoiceIdCandidate", ["invoiceIdCandidate"]),
 
   clientRequests: defineTable({
+    guidedIntake: v.optional(guidedSnapshot),
     requestedServiceSnapshot: v.optional(serviceSnapshot),
     publicSubmissionKey: v.optional(v.string()),
     publicSubmissionIdentity: v.optional(v.string()),

@@ -1,3 +1,4 @@
+import { Simulate } from "react-dom/test-utils";
 // @vitest-environment jsdom
 import { MINI_SITE_TEMPLATE_IDS } from "../../../../../convex/lib/miniSiteTemplates";
 import { act, createElement } from "react";
@@ -56,44 +57,34 @@ describe("public quote localization", () => {
     await act(async () => root.render(createElement(Route, { path: "/r/:token", component: PublicRequestPage })));
   }
 
-  it("uses configured service IDs and keeps the legacy options for non-activated companies", async () => {
-    companyResult = { ...company, configuredServices: [{ id: "stable-id", name: "Office care", category: "commercial", icon: "building" }] };
-    await renderQuote("/r/synthetic-token?serviceId=stable-id&service=Old%20name");
-    expect(host.querySelector<HTMLSelectElement>("#quote-servicePrompt")?.value).toBe("stable-id");
-    expect(host.querySelector("#quote-servicePrompt")?.textContent).not.toContain("Deep Clean");
-    await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
-    expect(createRequest).toHaveBeenCalledWith(expect.objectContaining({ requestedServiceId: "stable-id", requestedService: "Office care", submissionKey: expect.any(String) }));
+  async function field(id:string,value:string) {
+    const el=host.querySelector<HTMLInputElement>("#"+id)!;await act(async()=>{el.value=value;Simulate.change(el)});
+  }
+  async function advance(){await act(async()=>host.querySelector("form")!.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true})));}
+  async function review(){
+    if(host.querySelector("#guided-facilityType"))await field("guided-facilityType","office");
+    if(host.querySelector("#guided-propertyType"))await field("guided-propertyType","house");
+    await advance();await advance();
+    for(const [id,value]of [["name","Jordan Lee"],["email","jordan@example.test"],["city","Harbor City"],["postalCode","12345"]])await field("guided-"+id,value);await advance();
+  }
+  it("preselects stable service cards and preserves the legacy form for non-activated companies", async()=>{
+    companyResult={...company,configuredServices:[{id:"stable-id",name:"Office care",category:"commercial",icon:"building"}]};await renderQuote("/r/synthetic-token?serviceId=stable-id&service=Old%20name");
+    expect(host.querySelector<HTMLInputElement>('input[value="stable-id"]')?.checked).toBe(true);expect(host.textContent).not.toContain("Deep Clean");await review();await advance();
+    expect(createRequest).toHaveBeenCalledWith(expect.objectContaining({requestedServiceId:"stable-id",requestedService:"Office care",submissionKey:expect.any(String),guidedIntake:expect.objectContaining({version:1})}));
+    companyResult=company;await renderQuote("/r/another-token");expect(host.querySelector<HTMLSelectElement>("#quote-servicePrompt")?.options.length).toBe(7);
+  });
+  it.each(["en","es"])("offers only a custom fallback without inventing services (%s)",async lang=>{
+    await i18n.changeLanguage(lang);companyResult={...company,configuredServices:[]};await renderQuote("/r/synthetic-token?serviceId=foreign-id");
+    const radios=host.querySelectorAll<HTMLInputElement>('input[name="guided-service"]');expect(radios.length).toBe(1);expect(radios[0].value).toBe("__custom");expect(host.textContent).toContain(i18n.t("guided.custom"));expect(host.textContent).not.toMatch(/fixture|staging|debug|mock/i);
+  });
+  it("recovers the original guided payload after catalog and eligibility changes without double submitting",async()=>{
+    companyResult={...company,configuredServices:[{id:"stable-id",name:"Office care",category:"commercial",icon:"building"}]};createRequest.mockRejectedValueOnce(new Error("Network interrupted"));await renderQuote("/r/synthetic-token?serviceId=stable-id&addOn=windows~v1~1");await review();
+    await act(async()=>{const form=host.querySelector("form")!;form.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));form.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));});expect(createRequest).toHaveBeenCalledTimes(1);const original=structuredClone(createRequest.mock.calls[0][0]);
+    companyResult=null;addOnResult=[];await i18n.changeLanguage("es");await renderQuote("/r/synthetic-token?serviceId=stable-id");expect(host.textContent).toContain(i18n.t("guided.uncertain"));await advance();expect(createRequest.mock.calls[1][0]).toEqual(original);expect(host.textContent).toContain(i18n.t("publicQuote.received"));
   });
 
-  it.each(["en", "es"])("offers a custom fallback without inventing services (%s)", async lang => {
-    await i18n.changeLanguage(lang);
-    companyResult = { ...company, configuredServices: [] };
-    await renderQuote("/r/synthetic-token?serviceId=foreign-id");
-    const select = host.querySelector<HTMLSelectElement>("#quote-servicePrompt")!;
-    expect(select.options.length).toBe(2);
-    expect(select.value).toBe("");
-    expect(select.textContent).toContain(i18n.t("publicQuote.customRequest"));
-    expect(host.textContent).not.toMatch(/fixture|staging|debug|mock/i);
-  });
-
-  it("recovers the original payload after catalog changes and suppresses synchronous double submits", async () => {
-    companyResult = { ...company, configuredServices: [{ id: "stable-id", name: "Office care", category: "commercial", icon: "building" }] };
-    createRequest.mockRejectedValueOnce(new Error("Network interrupted"));
-    await renderQuote("/r/synthetic-token?serviceId=stable-id&addOn=windows~v1~1");
-    await act(async () => {
-      const form = host.querySelector("form")!;
-      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    });
-    expect(createRequest).toHaveBeenCalledTimes(1);
-    const original = structuredClone(createRequest.mock.calls[0][0]);
-    companyResult = null; addOnResult = [];
-    await i18n.changeLanguage("es");
-    await renderQuote("/r/synthetic-token?serviceId=stable-id");
-    expect(host.textContent).toContain(i18n.t("publicQuote.retryOriginal"));
-    await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
-    expect(createRequest.mock.calls[1][0]).toEqual(original);
-    expect(host.textContent).toContain(i18n.t("publicQuote.received"));
+  it("preserves legacy-name hints and excludes incompatible answers when switching services", async()=>{
+    companyResult={...company,configuredServices:[{id:"home-id",name:"Home care",category:"residential",icon:"home"},{id:"office-id",name:"Office care",category:"commercial",icon:"building"}]};await renderQuote("/r/synthetic-token?service=Home%20care");expect(host.querySelector<HTMLInputElement>('input[value="home-id"]')?.checked).toBe(true);await field("guided-propertyType","house");await field("guided-bedrooms","2");await field("guided-areaSqFt","1000");await act(async()=>host.querySelector<HTMLInputElement>('input[value="office-id"]')!.click());expect(host.querySelector("#guided-bedrooms")).toBeNull();expect(host.querySelector<HTMLInputElement>("#guided-areaSqFt")?.value).toBe("1000");await review();await advance();const answers=createRequest.mock.calls[0][0].guidedIntake.answers;expect(answers.some((a:any)=>["bedrooms","propertyType"].includes(a.questionId))).toBe(false);expect(answers).toContainEqual({questionId:"areaSqFt",value:1000});
   });
 
   it("keeps answers editable after a confirmed server rejection", async () => {

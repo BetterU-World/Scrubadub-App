@@ -1,3 +1,4 @@
+import { StructuredIntakeDetails } from "@/components/owner/StructuredIntakeDetails";
 import { useFeedbackState } from "@/components/ui/FeedbackProvider";
 import { useState, useEffect, useRef } from "react";
 import { Link, useParams, useLocation } from "wouter";
@@ -1096,6 +1097,7 @@ export function RequestDetailPage() {
           )}
         </div>
 
+        {request.guidedIntake && <div className="border-t pt-4"><StructuredIntakeDetails intake={request.guidedIntake} /></div>}
         {((request as any).requestedAddOnSnapshots?.length ?? 0) > 0 && (
           <div className="border-t pt-3">
             <p className="mb-2 text-sm font-medium text-gray-700">{t("publicSite.addOns.requestedTitle")}</p>

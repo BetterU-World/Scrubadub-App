@@ -1,3 +1,4 @@
+import { guidedInput, snapshotGuided } from "../lib/guidedIntake";
 import { feedbackContent, feedbackCompany } from "../lib/feedbackModel";
 import { hasPublicationConsent } from "../lib/feedbackConsent";
 import { restrictedOperations, requireSubscriptionOperation } from "../lib/subscriptionOperations";
@@ -211,6 +212,7 @@ export const createClientRequestByToken = mutation({
   args: {
     token: v.string(),
     submissionKey: v.optional(v.string()),
+    guidedIntake: v.optional(guidedInput),
     requestedServiceId: v.optional(v.string()),
     requesterName: v.string(),
     requesterEmail: v.string(),
@@ -274,6 +276,8 @@ export const createClientRequestByToken = mutation({
       const site = enabled ? await ctx.db.query("companySites").withIndex("by_companyId", q => q.eq("companyId", company._id)).unique() : null;
       if (normalized.requestedServiceId && !enabled) throw Error("Selected service is unavailable");
       const service = enabled ? resolveRequestedService(site, normalized.requestedServiceId, normalized.requestedService) : undefined;
+      if (normalized.guidedIntake && !enabled) throw Error("Guided requests are unavailable");
+      const intakeSnapshot = normalized.guidedIntake ? snapshotGuided(normalized.guidedIntake, service?.category ?? "custom", { phone: normalized.requesterPhone, requestedDate: normalized.requestedDate }) : undefined;
       const snapshot = service ? { id: service.id, name: service.name, category: service.category,
         description: service.description, included: service.included, excluded: service.excluded } : undefined;
 
@@ -284,6 +288,7 @@ export const createClientRequestByToken = mutation({
       );
 
       const requestId = await ctx.db.insert("clientRequests", {
+        guidedIntake: intakeSnapshot,
         publicSubmissionKey: key,
         publicSubmissionIdentity: key ? identity : undefined,
         requestedServiceSnapshot: snapshot,

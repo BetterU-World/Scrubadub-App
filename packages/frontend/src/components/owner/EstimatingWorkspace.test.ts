@@ -347,3 +347,22 @@ describe("calculator-first connected workspace", () => {
   });
 
 });
+
+describe("customer-reported fact review", () => {
+ it.each(["en", "es"])("requires explicit selected application and preserves existing inputs in %s", async locale => {
+  state.locale=locale;const copy=locale==="es"?es:en;
+  const intake:any={version:1,configurationVersion:1,category:"residential",answers:[{questionId:"bedrooms",value:2}],questions:[{id:"bedrooms",label:{en:"Original bedroom question",es:"Pregunta original de habitaciones"},options:[]}],propertyFacts:{source:"customer_reported",approximate:true,bedrooms:2,areaHundredths:120000},contact:{city:"Harbor City",postalCode:"12345",method:"email"},preferences:{dateFlexibility:"flexible",frequency:"every_four_weeks"},interests:[]};
+  const row:WorkView={...saved,requestId:"request" as any,reportedRequestId:"request" as any,reportedIntake:intake,facts:{bedrooms:{value:4,source:"property"}},estimate:{...saved.estimate!,input:{...saved.estimate!.input,bedrooms:3,areaHundredths:150000}}};
+  await mount(row);expect(state.save).not.toHaveBeenCalled();expect(container.textContent).toContain(locale==="es"?"Pregunta original":"Original bedroom");expect(container.textContent).toContain(copy.guided.frequency.every_four_weeks);
+  const label=[...container.querySelectorAll("label")].find(l=>l.textContent?.includes(copy.guided.facts.bedrooms)&&l.querySelector("input[type=checkbox]"))!;const checkbox=label.querySelector("input")!;await act(async()=>{checkbox.checked=true;Simulate.change(checkbox)});
+  await act(async()=>button(copy.guided.applyEstimate).click());expect(state.save).not.toHaveBeenCalled();
+  state.save.mockResolvedValue({status:"saved",requestId:"request",estimateId:"estimate",estimateRevision:2});await act(async()=>button(copy.workspace.save).click());
+  const submitted=state.save.mock.calls[0][0];expect(submitted.estimate.input).toMatchObject({bedrooms:2,areaHundredths:150000,baseCents:20000});expect(submitted.estimate.customerFactUse).toEqual({requestId:"request",fields:["bedrooms"]});expect(submitted.observations).toBeUndefined();
+ });
+});
+
+it("keeps customer-reported provenance when using the shared property-fact control",async()=>{
+ const intake:any={version:1,configurationVersion:1,category:"residential",answers:[],questions:[],propertyFacts:{source:"customer_reported",approximate:true,bedrooms:2},contact:{city:"Harbor City",postalCode:"12345",method:"email"},preferences:{dateFlexibility:"unsure",frequency:"unknown"},interests:[]};
+ await mount({...saved,requestId:"request" as any,reportedRequestId:"request" as any,reportedIntake:intake,facts:{bedrooms:{value:4,source:"property",alternative:{value:2,source:"customer_reported"}}}});
+ await act(async()=>button(en.guided.useReportedValue).click());state.save.mockResolvedValue({status:"saved",estimateId:"estimate",estimateRevision:2});await act(async()=>button(en.workspace.save).click());expect(state.save.mock.calls[0][0].estimate.customerFactUse).toEqual({requestId:"request",fields:["bedrooms"]});
+});

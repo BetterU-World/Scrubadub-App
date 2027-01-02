@@ -1,3 +1,4 @@
+import { retainedFactUse } from "../lib/guidedIntake";
 import { checkWalkthroughRevision, guardWalkthroughContext } from "../lib/workspaceGuards";
 import { requireSubscriptionOperation } from "../lib/subscriptionOperations";
 import { mutation, type MutationCtx } from "../_generated/server";
@@ -435,6 +436,8 @@ export const update = mutation({
 
     const wasScheduled = walkthrough.appointmentStatus === "scheduled";
     const patch = buildWalkthroughPatch(args);
+    const quantities = (row: {squareFootage?:number;bedrooms?:number;bathrooms?:number}) => ({areaHundredths: row.squareFootage === undefined ? undefined : Math.round(row.squareFootage*100),bedrooms:row.bedrooms,bathHalves:row.bathrooms===undefined?undefined:Math.round(row.bathrooms*2)});
+    const customerFactUse = args.clientRequestId === walkthrough.clientRequestId ? retainedFactUse(walkthrough.customerFactUse, quantities(walkthrough), quantities(patch)) : undefined;
     const scheduleChanged = walkthrough.scheduledDate !== patch.scheduledDate ||
       walkthrough.scheduledStartTime !== patch.scheduledStartTime ||
       walkthrough.scheduledEndTime !== patch.scheduledEndTime;
@@ -442,6 +445,7 @@ export const update = mutation({
       clientRequestId: args.clientRequestId,
       editRevision: (walkthrough.editRevision ?? 0) + 1,
       ...patch,
+      customerFactUse,
       scheduledAt: !wasScheduled && args.appointmentStatus === "scheduled" ? Date.now() : walkthrough.scheduledAt,
       rescheduledAt: wasScheduled && args.appointmentStatus === "scheduled" && scheduleChanged ? Date.now() : walkthrough.rescheduledAt,
       cancelledAt: args.appointmentStatus === "cancelled" ? Date.now() : walkthrough.cancelledAt,

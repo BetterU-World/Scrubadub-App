@@ -615,7 +615,8 @@
     "sources": {
       "walkthrough": "walkthrough",
       "property": "current property record",
-      "request": "request intake"
+      "request": "request intake",
+      "customer_reported": "customer-reported (unverified)"
     },
     "prefill": "Suggested from {{source}}: {{value}}",
     "useFacts": "Use suggested values for this quote",
@@ -7123,5 +7124,99 @@
       "laundry": "Laundry",
       "box": "Box"
     }
+  },
+  "guided": {
+    "fullName": "Full name",
+    "useReported": "Use customer-reported value",
+    "useReportedValue": "Use customer-reported value: {{value}}",
+    "reportedValue": "Customer-reported {{field}}: {{value}}",
+    "intro": "Tell us what you need. The company will review your request and follow up.",
+    "progress": "Request progress",
+    "steps": [
+      "Service & property",
+      "Preferences & extras",
+      "Contact & location",
+      "Review & submit"
+    ],
+    "chooseService": "Choose a service",
+    "custom": "Something else",
+    "customHelp": "Describe what you need so the company can review it.",
+    "property": "About the property",
+    "propertyHelp": "Approximate answers are welcome. Leave unknown values blank or choose Not sure.",
+    "unknown": "Not sure",
+    "required": "Required",
+    "optional": "Optional",
+    "choose": "Choose an option",
+    "sqFt": "sq ft",
+    "dateChoice": "When would you like service?",
+    "dateHelp": "Your preferred date is a request, not a reservation.",
+    "flexibility": {
+      "preferred": "I have a preferred date",
+      "flexible": "My dates are flexible",
+      "unsure": "I am not sure yet"
+    },
+    "frequencyTitle": "Requested frequency",
+    "frequencyNotes": "Describe your preferred frequency",
+    "frequency": {
+      "one_time": "One time",
+      "weekly": "Weekly",
+      "every_two_weeks": "Every two weeks",
+      "every_four_weeks": "Every four weeks",
+      "monthly": "Monthly",
+      "quarterly": "Quarterly",
+      "other": "Other",
+      "unknown": "Not sure"
+    },
+    "frequencyHelp": "Frequency is informational. Recurring service requires the company’s separate review and agreement.",
+    "extras": "Optional add-ons",
+    "quantity": "Quantity",
+    "removeUnavailable": "Remove unavailable selections",
+    "interestsTitle": "Other interests to discuss",
+    "interests": {
+      "laundry": "Laundry",
+      "linens": "Linens",
+      "restocking": "Restocking"
+    },
+    "interestsHelp": "These interests and property requirements are information only. They do not add charges or duplicate selected add-ons.",
+    "city": "City",
+    "postalCode": "ZIP / postal code",
+    "address": "Full service address",
+    "contactMethod": "Preferred contact method",
+    "method": {
+      "email": "Email",
+      "phone": "Phone call"
+    },
+    "privacy": "Please leave out door/access codes, payment card details, government identification numbers and other unnecessary sensitive information.",
+    "preferences": "Scheduling & frequency",
+    "location": "Service location",
+    "contactBy": "Preferred contact:",
+    "contactTitle": "Contact & location",
+    "editService": "Edit service & property",
+    "editPreferences": "Edit preferences & extras",
+    "editContact": "Edit contact & location",
+    "quoteHelp": "Displayed add-on prices are not a guaranteed total cleaning quote. The company will review your request and contact you.",
+    "continue": "Continue",
+    "back": "Back",
+    "retry": "Retry original request",
+    "reviewError": "Please review your service, answers, contact details and extras before submitting. Some information may have changed.",
+    "uncertain": "The result is not confirmed. Retry the original request to recover it safely without creating a duplicate.",
+    "success": "The company has received your request and will review it before following up. No appointment or price is confirmed.",
+    "reported": "Customer-reported details",
+    "unverified": "Reported by the customer; property quantities are approximate and have not been verified.",
+    "applyTitle": "Review customer-reported facts",
+    "applyHelp": "Select the values you want to reuse. Compare existing inputs and property/walkthrough facts first. Applying replaces only selected draft values; save the workspace to persist. Property records and scope notes stay unchanged.",
+    "currentEstimate": "Estimate input",
+    "existingFact": "Existing saved fact",
+    "currentWalkthrough": "Walkthrough input",
+    "applyEstimate": "Apply selected to estimate",
+    "applyWalkthrough": "Apply selected to walkthrough",
+    "facts": {
+      "areaHundredths": "Approximate square feet",
+      "bedrooms": "Bedrooms",
+      "bathHalves": "Bathrooms"
+    },
+    "answerError": "Complete the required service and property answers.",
+    "contactError": "Check your name, email, city and postal code. Phone contact also needs a valid phone number.",
+    "numberError": "Enter a value within the allowed range."
   }
 }
